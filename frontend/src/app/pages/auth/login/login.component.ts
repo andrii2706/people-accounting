@@ -22,7 +22,6 @@ import { FormAlertComponent } from '../../../shared/components/form-alert/form-a
 import { LoginPreviewComponent } from './login-preview/login-preview.component';
 import { AccountService } from '../../../shared/services/account.service';
 import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { AuthService } from '../../../shared/services/auth.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { CodeInputComponent } from '../../../shared/components/code-input/code-input.component';
@@ -31,17 +30,18 @@ import { TwoFactorSetupComponent } from '../../../shared/components/two-factor-s
 import type { LoginStep, SsoFailure } from '../../../shared/interfaces/auth.interface';
 import { isCodeLike, normalizeCode } from '../../../shared/utils/two-factor.utils';
 import type { LoginChallenge, TwoFactorSetup } from '../../../../platform/contracts/session';
-import { UiBusyDirective } from '@mr/ui';
+import { UiAppIconComponent, UiBusyDirective, UiLeaveDirective } from '@mr/ui';
 
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     UiBusyDirective,
+    UiLeaveDirective,
     PasswordInputComponent,
     FormField,
     FormFieldComponent,
-    AppIconComponent,
+    UiAppIconComponent,
     RouterLink,
     CodeInputComponent,
     RecoveryCodesComponent,

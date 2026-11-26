@@ -93,7 +93,6 @@ function render(baseHref = '/oblik/', auth: Record<string, unknown> = {}) {
 }
 
 type State = {
-  otherApps: () => { id: string; title: string; path: string }[];
   navGroups: () => { title: string; items: { path: string }[] }[];
   inboxOpen: () => boolean;
   profileOpen: { set: (v: boolean) => void };
@@ -109,21 +108,15 @@ const item = (over: Partial<InboxItem>): InboxItem =>
   ({ key: 'k', kind: 'TCK', link: 'NOTICES', title: 't', employeeId: 'e1', ...over }) as InboxItem;
 
 describe('ShellComponent — оболонка «Військового обліку»', () => {
-  it('за шлюзом домену (/oblik/): посилання на портал та інші модулі користувача', () => {
-    const { fixture, el } = render('/oblik/');
-    const apps = internals<State>(fixture.componentInstance).otherApps();
-    expect(apps[0]).toEqual({ id: 'portal', title: 'Портал', path: '/' });
-    expect(apps.some((a) => a.id === 'oblik')).toBe(false);
-    expect(el.querySelector('nav[aria-label="Застосунки"] a[href="/"]')).not.toBeNull();
-    expect(el.querySelector('a[aria-label="Повернутись на портал"]')?.getAttribute('href')).toBe(
-      '/',
-    );
+  it('за шлюзом домену (/oblik/): перемикач застосунків угорі меню, без окремого «Портал» унизу', () => {
+    const { el } = render('/oblik/');
+    expect(el.querySelector('ui-app-switcher')).not.toBeNull();
+    expect(el.querySelector('a[aria-label="Повернутись на портал"]')).toBeNull();
   });
 
-  it('застосунок сам на домені (/) — інших застосунків немає', () => {
-    const { fixture, el } = render('/');
-    expect(internals<State>(fixture.componentInstance).otherApps()).toEqual([]);
-    expect(el.querySelector('a[aria-label="Повернутись на портал"]')).toBeNull();
+  it('застосунок сам на домені (/) — перемикача застосунків немає', () => {
+    const { el } = render('/');
+    expect(el.querySelector('ui-app-switcher')).toBeNull();
   });
 
   it('меню: розділи роботи, звітності й довідників; без юрософи — порожнє', () => {

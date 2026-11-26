@@ -13,7 +13,7 @@
   ></div>
 
   <div class="relative flex items-center gap-3">
-    <app-app-icon app="oblik" [size]="40" />
+    <ui-app-icon app="oblik" [size]="40" />
     <div class="leading-tight">
       <p class="text-[15px] font-semibold">Військовий облік</p>
       <p class="text-[12px] text-white/55">персональний облік на підприємстві</p>
@@ -60,7 +60,7 @@
 
 <main id="main" tabindex="-1" class="outline-none flex min-w-0 flex-1 flex-col">
   <header class="flex items-center gap-3 px-5 pt-5 sm:px-8 lg:hidden">
-    <app-app-icon app="oblik" [size]="36" />
+    <ui-app-icon app="oblik" [size]="36" />
     <span class="text-[15px] font-semibold">Військовий облік</span>
   </header>
 
@@ -170,7 +170,11 @@
           @if (ssoMessage(); as text) {
             <app-form-alert class="mt-6" tone="warning" heading="Не вдалося увійти з порталу">
               {{ text }}
-              <a [href]="portalHome" class="mt-1 block cursor-pointer font-medium underline"
+              <a
+                [href]="portalHome"
+                uiLeave="Портал"
+                uiLeaveApp="portal"
+                class="mt-1 block cursor-pointer font-medium underline"
                 >Повернутись на портал</a
               >
             </app-form-alert>

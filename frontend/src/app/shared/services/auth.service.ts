@@ -4,7 +4,7 @@ import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { uiIdlePortalUrl } from '@mr/ui';
+import { UiActivityService, uiIdlePortalUrl } from '@mr/ui';
 import type {
   AuthUser,
   LogoutOptions,
@@ -25,6 +25,8 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  /** The cover «Повертаємо на портал…» while the portal loads. */
+  private readonly activity = inject(UiActivityService);
 
   private readonly _user = signal<AuthUser | null>(null);
   private readonly _checked = signal(false);
@@ -215,6 +217,7 @@ export class AuthService {
     this._user.set(null);
     // came in from the portal (the module behind /oblik/) — back to the portal, still signed in there
     if (fromPortal && this.document.baseURI.endsWith('/oblik/')) {
+      this.activity.leave('Портал', 'portal');
       this.document.location.assign(PORTAL_HOME);
       return;
     }

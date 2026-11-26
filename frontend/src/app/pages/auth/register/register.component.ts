@@ -13,7 +13,6 @@ import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
 import { CopyrightComponent } from '../../../shared/components/copyright/copyright.component';
 import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { KepSignComponent } from '../../../shared/components/kep-sign/kep-sign.component';
 import {
   EMPTY_SIGNUP_FORM,
@@ -31,7 +30,7 @@ import {
   formSubmitErrors,
 } from '../../../shared/utils/api-error.utils';
 import { fromBase64 } from '../../../shared/utils/file.utils';
-import { UiBusyDirective, UiPageLoaderComponent } from '@mr/ui';
+import { UiAppIconComponent, UiBusyDirective, UiPageLoaderComponent } from '@mr/ui';
 
 /**
  * Sign-up of a company by its head: the code of the legal entity + the work e-mail → the statement signed with
@@ -46,7 +45,7 @@ import { UiBusyDirective, UiPageLoaderComponent } from '@mr/ui';
     UiPageLoaderComponent,
     FormField,
     FormFieldComponent,
-    AppIconComponent,
+    UiAppIconComponent,
     RouterLink,
     CopyrightComponent,
     KepSignComponent,

@@ -16,26 +16,16 @@
     <div
       class="flex items-center gap-3 px-5 py-5 lg:justify-center lg:px-0 xl:justify-start xl:px-5"
     >
-      <app-app-icon app="oblik" [size]="36" />
+      <ui-app-icon app="oblik" [size]="36" />
       <div class="min-w-0 leading-tight lg:hidden xl:block">
         <p class="text-sm font-semibold">Військовий облік</p>
         <p class="truncate text-xs text-muted">{{ orgName() || 'персонал підприємства' }}</p>
       </div>
     </div>
-    @if (otherApps().length) {
-      <!-- the other applications of the domain: plain links, the session is shared — no sign-in again -->
-      <nav
-        class="mx-3 mb-1 rounded-xl bg-sunken p-1 text-[13px] lg:hidden xl:block"
-        aria-label="Застосунки"
-      >
-        @for (a of otherApps(); track a.path) {
-          <a
-            [href]="a.path"
-            class="flex items-center gap-2.5 truncate rounded-lg px-2 py-1.5 text-muted hover:bg-surface hover:text-ink"
-            ><app-app-icon [app]="a.id" [size]="20" /><span class="truncate">{{ a.title }}</span></a
-          >
-        }
-      </nav>
+    @if (behindPortal()) {
+      <!-- the portal and the other modules of the account: plain links (the session is shared — no sign-in again)
+           with the cover of leaving; only icons on the rail (1024–1279 px) -->
+      <ui-app-switcher current="oblik" [rail]="true" class="mx-3 mb-1" />
     }
 
     <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 py-1" aria-label="Головне меню">
@@ -83,18 +73,6 @@
         <app-icon name="settings" [size]="17" />
         <span class="lg:hidden xl:inline">Налаштування</span>
       </a>
-      @if (behindPortal()) {
-        <!-- back to the portal at every width (the icon rail too); the session is shared — no sign-in again -->
-        <a
-          href="/"
-          title="Повернутись на портал"
-          aria-label="Повернутись на портал"
-          class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-sunken hover:text-ink lg:justify-center xl:justify-start"
-        >
-          <app-app-icon app="portal" [size]="18" />
-          <span class="lg:hidden xl:inline">Портал</span>
-        </a>
-      }
     </div>
   </aside>
 

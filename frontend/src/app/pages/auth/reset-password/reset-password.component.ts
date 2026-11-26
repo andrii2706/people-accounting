@@ -12,14 +12,13 @@ import {
 import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import type { NewPasswordForm } from '../../../shared/interfaces/auth.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { orEmpty } from '../../../shared/utils/router.utils';
 import { passwordProblems } from '../../../shared/validators/password.validators';
-import { UiBusyDirective } from '@mr/ui';
+import { UiAppIconComponent, UiBusyDirective } from '@mr/ui';
 
 /**
  * «Set a new password» by the link from a letter (the password expires soon, or the administrator asked
@@ -33,7 +32,7 @@ import { UiBusyDirective } from '@mr/ui';
     PasswordInputComponent,
     FormField,
     FormFieldComponent,
-    AppIconComponent,
+    UiAppIconComponent,
     RouterLink,
     UaDateTimePipe,
     CopyrightComponent,

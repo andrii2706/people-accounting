@@ -1,4 +1,4 @@
-import { UiIdleHostComponent, UiIdleService } from '@mr/ui';
+import { UiAppIconComponent, UiIdleHostComponent, UiIdleService } from '@mr/ui';
 import { PlatformLocation } from '@angular/common';
 import { REPORT_NAMES } from '../../shared/constants/lists.constants';
 import { CopyrightComponent } from '../../shared/components/copyright/copyright.component';
@@ -16,7 +16,6 @@ import {
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
-import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { AccountService } from '../../shared/services/account.service';
 import { AuthService } from '../../shared/services/auth.service';
@@ -31,9 +30,13 @@ import { NavigationStateService } from '../../shared/services/navigation-state.s
 import { CommandPaletteComponent } from '../command-palette/command-palette.component';
 import { DictionariesService } from '../../shared/services/dictionaries.service';
 import { legalEntitiesCount, legalEntityName } from '../../shared/utils/legal-entity.utils';
-import { readyAppsOf } from '../../../platform/contracts/apps';
 import type { NavGroup } from '../../shared/interfaces/ui.interface';
-import { A11Y_SETTINGS_URL, A11ySettingsService, UiIconComponent } from '@mr/ui';
+import {
+  A11Y_SETTINGS_URL,
+  A11ySettingsService,
+  UiAppSwitcherComponent,
+  UiIconComponent,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-shell',
@@ -41,10 +44,11 @@ import { A11Y_SETTINGS_URL, A11ySettingsService, UiIconComponent } from '@mr/ui'
   imports: [
     UiIdleHostComponent,
     UiIconComponent,
+    UiAppSwitcherComponent,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
-    AppIconComponent,
+    UiAppIconComponent,
     IconComponent,
     InboxListComponent,
     CommandPaletteComponent,
@@ -96,17 +100,11 @@ export class ShellComponent {
     return entities.length ? legalEntitiesCount(entities.length) : '';
   });
   private readonly baseHref = inject(PlatformLocation).getBaseHrefFromDOM() || '/';
-  /** The application behind the gateway of the domain (/oblik/): the portal is there. */
-  protected readonly behindPortal = () => this.baseHref !== '/';
   /**
-   * Behind the gateway of the domain (base href «/oblik/») — links to the portal and the other applications
-   * of the account; when the application has the domain to itself there are none.
+   * The application behind the gateway of the domain (/oblik/): the portal and the other modules are there — the
+   * switcher at the top of the menu; when the application has the domain to itself there is none.
    */
-  protected readonly otherApps = computed(() => {
-    if (this.baseHref === '/') return [];
-    const apps = readyAppsOf(this.auth.user()?.modules).filter((a) => a.id !== 'oblik');
-    return [{ id: 'portal', title: 'Портал', path: '/' }, ...apps];
-  });
+  protected readonly behindPortal = () => this.baseHref !== '/';
   protected readonly welcomeOpen = signal(false);
   private readonly billingService = inject(BillingService);
   /** Debt check after a sign-in; null — not loaded (the window then shows only the notifications). */

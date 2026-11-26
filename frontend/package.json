@@ -30,7 +30,7 @@
     "@angular/ssr": "^22.2.4",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
-    "@mr/ui": "npm:@andrii2706/mr-ui@^0.2.0",
+    "@mr/ui": "npm:@andrii2706/mr-ui@^0.3.0",
     "compression": "^1.8.2",
     "express": "^5.1.0",
     "helmet": "^8.3.0",

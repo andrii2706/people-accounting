@@ -4,7 +4,12 @@ import { ConfirmHostComponent } from './shared/components/confirm-host/confirm-h
 import { SnackbarHostComponent } from './shared/components/snackbar-host/snackbar-host.component';
 import { ConfirmService } from './shared/services/confirm.service';
 import { ToastService } from './shared/services/toast.service';
-import { A11ySettingsService, UiLongActionHostComponent, UiSkipLinkComponent } from '@mr/ui';
+import {
+  A11ySettingsService,
+  UiActivityHostComponent,
+  UiLongActionHostComponent,
+  UiSkipLinkComponent,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-root',
@@ -12,6 +17,7 @@ import { A11ySettingsService, UiLongActionHostComponent, UiSkipLinkComponent } f
   imports: [
     UiSkipLinkComponent,
     UiLongActionHostComponent,
+    UiActivityHostComponent,
     RouterOutlet,
     SnackbarHostComponent,
     ConfirmHostComponent,
