@@ -11,6 +11,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { createHash } from 'node:crypto';
 import { BlockList, isIP } from 'node:net';
 import { join } from 'node:path';
+import { themeFromCookieHeader, withThemeAttribute } from '@mr/ui';
 import { LOCAL_API_URL } from './app/shared/constants/dev.constants';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
@@ -256,7 +257,11 @@ app.use((req, res, next) => {
       if (!response.headers.get('content-type')?.includes('text/html') || !response.body) {
         return writeResponseToNodeResponse(response, res);
       }
-      const html = await response.text();
+      // light or dark as the person chose (cookie mr_mode): drawn right away, no flash of the other theme
+      const html = withThemeAttribute(
+        await response.text(),
+        themeFromCookieHeader(req.headers.cookie),
+      );
       const headers = new Headers(response.headers);
       headers.set('Content-Security-Policy', csp(inlineScriptHashes(html)));
       return writeResponseToNodeResponse(

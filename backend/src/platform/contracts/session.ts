@@ -93,9 +93,14 @@ export interface TwoFactorEnabled<U = SessionUser> {
 }
 
 /**
- * The ticket the portal gives a module for one sign-in (SSO): ES256, signed with the session key of the portal,
- * for one module (`aud`), valid for a minute and once (`jti`). The module checks it with the portal's JWKS,
- * finds (or adds) its own account by the email and issues its own session.
+ * The ticket the portal gives a module for one sign-in (SSO): ES256, signed with the ticket key of the portal (its
+ * own key, kept apart from the session key — in Cloud KMS in production), for one module (`aud`), valid for a
+ * minute and once (`jti`). The module checks it with the public key pinned in its own settings
+ * (PORTAL_TICKET_JWKS) — never with keys the portal hands out at the moment of the sign-in.
+ *
+ * The ticket says only WHO signed in to the portal (with the password and the code). WHAT the person may do in a
+ * module is decided by the module itself: an account of the module, invited by the administrator of the company
+ * there; the role and the company of the ticket never create or widen an account of a module.
  */
 export interface SsoTicketClaims {
   typ: 'sso';
@@ -103,14 +108,59 @@ export interface SsoTicketClaims {
   email: string;
   name: string;
   role: string;
-  /** The company of the account: ЄДРПОУ and name — the module ties its account to its own legal entity. */
+  /** The company of the account in the portal: ЄДРПОУ and name (an invitation of a module must match it). */
   company: { code: string; name: string } | null;
   /** Where to go in the module after it (a path on the domain, /oblik/…). */
   next: string;
+  /**
+   * The support access of the main administrator of the portal to a company that is not his: why and until when
+   * (seconds). The module opens it read-only, until that time at the latest, and shows it in its journal.
+   */
+  support?: SupportGrant | null;
+  /**
+   * The module is open only until this time (seconds) — the temporary access of the vendor after a missed payment
+   * (TEMPORARY_ACCESS_HOURS). The module ends its session then, however active the person is.
+   */
+  accessUntil?: number | null;
   jti: string;
   iss?: string;
   aud?: string | string[];
   exp?: number;
+}
+
+/** The support access of the main administrator: the reason (shown to the company) and the end (seconds). */
+export interface SupportGrant {
+  reason: string;
+  until: number;
+}
+
+/** How long a support access lasts at most, minutes (the module caps a longer one). */
+export const SUPPORT_ACCESS_MINUTES = 60;
+/** The reason of a support access: from 10 to 300 characters. */
+export const SUPPORT_REASON_MIN = 10;
+export const SUPPORT_REASON_MAX = 300;
+
+/** A support grant as a module accepts it: a real reason, not over, never longer than SUPPORT_ACCESS_MINUTES. */
+export function acceptSupportGrant(
+  grant: SupportGrant | null | undefined,
+  now = Math.floor(Date.now() / 1000),
+): SupportGrant | null {
+  if (!grant || typeof grant.reason !== 'string' || typeof grant.until !== 'number') return null;
+  const reason = grant.reason.trim();
+  if (reason.length < SUPPORT_REASON_MIN || reason.length > SUPPORT_REASON_MAX || grant.until <= now) return null;
+  return { reason, until: Math.min(grant.until, now + SUPPORT_ACCESS_MINUTES * 60) };
+}
+
+/** The temporary access the vendor gives a company after a missed payment, hours. */
+export const TEMPORARY_ACCESS_HOURS = 8;
+
+/**
+ * The end of the temporary access in a ticket as a module accepts it: a time still ahead, never further than
+ * TEMPORARY_ACCESS_HOURS; null — no limit (the module is paid).
+ */
+export function acceptAccessUntil(until: unknown, now = Math.floor(Date.now() / 1000)): number | null {
+  if (typeof until !== 'number' || !Number.isFinite(until) || until <= now) return null;
+  return Math.min(Math.floor(until), now + TEMPORARY_ACCESS_HOURS * 3600);
 }
 
 export const SSO_TICKET_TYPE = 'sso';
@@ -166,3 +216,88 @@ export function safeNextPath(next: string | null | undefined, within: string, fa
     ? next
     : fallback;
 }
+
+// ── the portal asking a module itself ──────────────────────────────────────────────────────────────
+/**
+ * The portal asks a module itself (not on behalf of a person): read-only data the main administrator of the
+ * portal checks — for now whether the companies signed the offer of «Військовий облік».
+ *
+ * The request carries `Authorization: Bearer <service token>`: a JWT ES256 signed with the same ticket key of
+ * the portal the modules already pin (PORTAL_TICKET_JWKS), `typ: 'svc'`, `aud` — the module, `scope` — what may be
+ * read, at most SERVICE_TOKEN_SECONDS. A module never takes a person's session or SSO ticket for this.
+ */
+
+export const SERVICE_TOKEN_TYPE = 'svc';
+export const SERVICE_TOKEN_SECONDS = 60;
+/** Who asks — always the portal. */
+export const SERVICE_SUBJECT = 'portal';
+
+export const SERVICE_SCOPES = {
+  /** The acceptance of the offer by the companies and the signed documents. */
+  offers: 'offers:read',
+} as const;
+export type ServiceScope = (typeof SERVICE_SCOPES)[keyof typeof SERVICE_SCOPES];
+
+export interface ServiceTokenClaims {
+  iss: typeof SESSION_ISSUER;
+  sub: typeof SERVICE_SUBJECT;
+  aud: string;
+  typ: typeof SERVICE_TOKEN_TYPE;
+  scope: ServiceScope;
+  iat: number;
+  exp: number;
+  jti: string;
+}
+
+/**
+ * The claims of a service token a module accepts: the type, the issuer, this module, the scope, not expired and
+ * not longer than SERVICE_TOKEN_SECONDS (the signature is checked before, with the pinned key).
+ */
+export function acceptServiceToken(
+  claims: Partial<ServiceTokenClaims> & { aud?: string | string[] },
+  module: string,
+  scope: ServiceScope,
+  now = Math.floor(Date.now() / 1000),
+): boolean {
+  const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  return (
+    claims.typ === SERVICE_TOKEN_TYPE &&
+    claims.iss === SESSION_ISSUER &&
+    claims.sub === SERVICE_SUBJECT &&
+    audience.includes(module) &&
+    claims.scope === scope &&
+    typeof claims.exp === 'number' &&
+    claims.exp > now &&
+    typeof claims.iat === 'number' &&
+    claims.exp - claims.iat <= SERVICE_TOKEN_SECONDS &&
+    claims.iat <= now + 30
+  );
+}
+
+/** GET /api/integration/offers?codes=… — the offer of the module for these companies (by ЄДРПОУ). */
+export interface ModuleOffersAnswer {
+  module: string;
+  /** The edition in force: a company that signed an older one signs again. */
+  currentVersion: string;
+  companies: ModuleOfferStatus[];
+}
+
+export interface ModuleOfferStatus {
+  code: string;
+  /** The company is in the module at all. */
+  known: boolean;
+  /** The edition the head signed; null — never signed. */
+  version: string | null;
+  /** The edition in force is signed. */
+  signed: boolean;
+  signedAt: string | null;
+  /** From the KEP certificate. */
+  signerName: string;
+  kepLevel: string | null;
+  /** The signed document and its signature can be downloaded (GET /api/integration/offers/:code/document|signature). */
+  hasFiles: boolean;
+}
+
+/** What of a signed offer can be downloaded: the text the head signed and his signature (CMS, .p7s). */
+export const OFFER_FILE_KINDS = ['document', 'signature'] as const;
+export type OfferFileKind = (typeof OFFER_FILE_KINDS)[number];

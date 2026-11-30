@@ -108,14 +108,19 @@ const item = (over: Partial<InboxItem>): InboxItem =>
   ({ key: 'k', kind: 'TCK', link: 'NOTICES', title: 't', employeeId: 'e1', ...over }) as InboxItem;
 
 describe('ShellComponent — оболонка «Військового обліку»', () => {
-  it('за шлюзом домену (/oblik/): перемикач застосунків угорі меню, без окремого «Портал» унизу', () => {
-    const { el } = render('/oblik/');
+  it('зайшов із порталу (/oblik/): перемикач застосунків угорі меню, без окремого «Портал» унизу', () => {
+    const { el } = render('/oblik/', { fromPortal: () => true });
     expect(el.querySelector('ui-app-switcher')).not.toBeNull();
     expect(el.querySelector('a[aria-label="Повернутись на портал"]')).toBeNull();
   });
 
+  it('увійшов на сторінці входу модуля — ні порталу, ні інших модулів', () => {
+    const { el } = render('/oblik/', { fromPortal: () => false });
+    expect(el.querySelector('ui-app-switcher')).toBeNull();
+  });
+
   it('застосунок сам на домені (/) — перемикача застосунків немає', () => {
-    const { el } = render('/');
+    const { el } = render('/', { fromPortal: () => true });
     expect(el.querySelector('ui-app-switcher')).toBeNull();
   });
 
@@ -131,6 +136,26 @@ describe('ShellComponent — оболонка «Військового облі�
         render('/oblik/', { needsEntity: () => true }).fixture.componentInstance,
       ).navGroups(),
     ).toEqual([]);
+  });
+
+  it('«Оплата» в меню: керівник — завжди; кадровик — лише коли юрособа платить у модулі', () => {
+    const titles = (auth: Record<string, unknown> = {}) => {
+      TestBed.resetTestingModule();
+      return internals<State>(render('/oblik/', auth).fixture.componentInstance)
+        .navGroups()
+        .map((g) => g.title);
+    };
+    expect(titles()).not.toContain('Юрособа');
+    expect(
+      titles({
+        user: () => ({ id: 'u2', fullName: 'Директор', role: 'DIRECTOR', legalEntityId: 'le1' }),
+      }),
+    ).toContain('Юрособа');
+    expect(
+      titles({
+        user: () => ({ id: 'u3', fullName: 'Адмін', role: 'ADMIN', legalEntityId: 'le1' }),
+      }),
+    ).not.toContain('Юрособа');
   });
 
   it('сповіщення: відкрити / закрити; Ctrl K — пошук; вихід', () => {

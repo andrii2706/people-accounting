@@ -1,10 +1,45 @@
 @let d = data();
+<section class="card mb-6 p-5">
+  <h2 class="font-semibold">Увімкнути оплату в модулі</h2>
+  <p class="mt-1 text-sm text-muted">
+    Юрособи, які додав адміністратор або портал, працюють за окремим договором. Увімкніть оплату —
+    з'явиться пробний період від сьогодні, а керівник побачить «Оплата» в меню й обере тариф.
+  </p>
+  @if (notPaying().length) {
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <select
+        class="input w-auto max-w-full min-w-64 flex-1 sm:flex-none"
+        aria-label="Юрособа"
+        [value]="entityToBill()"
+        (change)="entityToBill.set(text($event))"
+      >
+        <option value="">Оберіть юрособу…</option>
+        @for (e of notPaying(); track e.id) {
+          <option [value]="e.id">{{ e.name }} · {{ e.code }}</option>
+        }
+      </select>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm cursor-pointer"
+        [uiBusy]="busy()"
+        [disabled]="busy() || !entityToBill()"
+        (click)="turnOn()"
+      >
+        Увімкнути оплату
+      </button>
+    </div>
+  } @else {
+    <p class="mt-3 text-sm text-muted">Усі юрособи вже платять у модулі.</p>
+  }
+</section>
+
 <section class="card mb-6 overflow-x-auto">
   <div class="border-b border-line px-5 py-4">
     <h1 class="text-xl font-semibold">Підписки</h1>
     <p class="mt-1 text-sm text-muted">
-      Юрособи, що зареєструвалися самі. Натисніть рядок — продовжити пробний період або виставити
-      рахунок вручну (Enterprise, особливі умови).
+      Юрособи, що платять у модулі: зареєструвалися самі або ви ввімкнули їм оплату. Натисніть рядок
+      — продовжити пробний період, виставити рахунок вручну (Enterprise, особливі умови) чи вимкнути
+      оплату.
     </p>
   </div>
   <table class="table-base">
@@ -43,11 +78,15 @@
             }
           </td>
           <td class="text-sm">
-            <span
-              [class.text-danger]="s.state === 'EXPIRED'"
-              [class.text-ok]="s.state === 'ACTIVE'"
-              >{{ stateLabels[s.state] }}</span
-            >
+            @if (s.billingRequired) {
+              <span
+                [class.text-danger]="s.state === 'EXPIRED'"
+                [class.text-ok]="s.state === 'ACTIVE'"
+                >{{ stateLabels[s.state] }}</span
+              >
+            } @else {
+              <span class="text-muted">оплату вимкнено</span>
+            }
           </td>
           <td class="text-sm whitespace-nowrap">{{ s.trialUntil | uaDate }}</td>
           <td class="text-sm whitespace-nowrap">{{ s.paidUntil | uaDate: '—' }}</td>
@@ -59,6 +98,29 @@
               @if (s.enterpriseNote) {
                 <p class="mb-3 text-sm"><b>Побажання клієнта:</b> {{ s.enterpriseNote }}</p>
               }
+              <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+                @if (s.billingRequired) {
+                  <span class="text-muted">Юрособа платить у модулі.</span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm cursor-pointer text-danger"
+                    [disabled]="busy()"
+                    (click)="setRequired(s, false)"
+                  >
+                    Вимкнути оплату
+                  </button>
+                } @else {
+                  <span class="text-muted">Оплату вимкнено — працює за окремим договором.</span>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm cursor-pointer"
+                    [disabled]="busy()"
+                    (click)="setRequired(s, true)"
+                  >
+                    Увімкнути знову
+                  </button>
+                }
+              </div>
               <div class="grid gap-4 md:grid-cols-[auto_1fr]">
                 <div class="space-y-2">
                   <p class="text-sm font-semibold">Пробний період до</p>
@@ -167,9 +229,13 @@
           </td>
           <td class="text-right whitespace-nowrap tabular-nums">{{ money(i.total) }}</td>
           <td class="text-sm">
-            {{ statusLabels[i.status] }}
+            <span [class.text-danger]="i.overdue">{{
+              i.overdue ? 'прострочено' : statusLabels[i.status]
+            }}</span>
             @if (i.paidAt) {
-              <p class="text-xs text-muted">{{ i.paidAt | uaDate }}</p>
+              <p class="text-xs text-muted">
+                {{ i.paidAt | uaDate }}{{ i.paidHow === 'bank' ? ' · з виписки банку' : '' }}
+              </p>
             }
           </td>
           <td class="text-right whitespace-nowrap">

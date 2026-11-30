@@ -1,9 +1,7 @@
 @let d = data();
 <div class="card p-5 sm:p-8">
   @if (auth.user()?.signupSource === 'SELF') {
-    <p class="mb-2 text-xs font-semibold tracking-wider text-brand-600 uppercase">
-      Крок 2/3 · оферта
-    </p>
+    <p class="mb-2 text-xs font-semiboldr text-brand-600">Крок 2/3 · оферта</p>
   }
   <h1 class="text-xl font-semibold">Публічна оферта</h1>
   <p class="mt-1 mb-4 text-sm text-muted">
@@ -16,7 +14,7 @@
   </div>
 
   @if (d.status.signed) {
-    <p class="mt-5 rounded-lg bg-[#e3f1e5] px-3 py-2 text-sm text-ok" role="status">
+    <p class="mt-5 rounded-lg bg-ok/10 px-3 py-2 text-sm text-ok" role="status">
       Оферту підписано КЕП
       @if (d.status.signerName) {
         ({{ d.status.signerName }})
@@ -25,7 +23,7 @@
     </p>
   } @else if (!d.status.canSign) {
     <div
-      class="mt-5 rounded-lg border border-warning/30 bg-[#fdf9f2] px-4 py-3 text-sm"
+      class="mt-5 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm"
       role="status"
     >
       <p class="font-medium text-warning">Очікується підпис керівника</p>

@@ -1,7 +1,13 @@
 import type { Request } from 'express';
+import type { SupportGrant } from '../../platform/contracts/session.js';
 
 import type { User } from '../../users/user.entity.js';
 export type SessionEntry = 'portal' | 'login';
+
+/** A support access as the screens see it: the company, why and until when (seconds). */
+export interface SupportAccess extends SupportGrant {
+  legalEntityId: string;
+}
 
 export interface AuthUser {
   id: string;
@@ -23,6 +29,8 @@ export interface AuthUser {
   modules?: string[];
   /** How this session began (GET /api/auth/me only). */
   via?: SessionEntry;
+  /** A support access of the main administrator (read-only, until a time, to one company); absent — none. */
+  support?: SupportAccess | null;
 }
 
 export type SignupSource = 'ADMIN' | 'SELF';
@@ -41,6 +49,13 @@ export interface SessionPayload {
   via?: SessionEntry;
   /** The shared session (ES256): the legal entity and the applications — for the other applications. */
   ent?: string | null;
+  /**
+   * A support access of the main administrator from the portal: the company is `ent`, read-only, ends at
+   * `until` at the latest, with its reason in the journal.
+   */
+  sup?: SupportGrant;
+  /** The temporary access of the vendor after a missed payment (from the portal): the session ends then (seconds). */
+  lim?: number;
   mods?: string[];
   iss?: string;
   aud?: string;
@@ -185,8 +200,9 @@ export interface MfaStatus {
 
 /**
  * Why the entrance from the portal (SSO) was refused — goes to the sign-in page of the module as ?sso=…:
- * off — PORTAL_JWKS_URL is not set; keys — the keys of the portal could not be fetched or do not know the ticket;
- * expired / used — the ticket is old or opened already; invalid — not a ticket of the portal for this module;
- * account — the account of this module is switched off.
+ * off — the key of the portal is not set (PORTAL_TICKET_JWKS); keys — the key does not know the ticket (locally: the
+ * keys of the portal could not be fetched); expired / used — the ticket is old or opened already; invalid — not a
+ * ticket of the portal for this module; account — no account of this module for this person (an administrator
+ * adds it here) or it is switched off; support — the main administrator without a support access of the portal.
  */
-export type SsoFailure = 'off' | 'keys' | 'expired' | 'used' | 'invalid' | 'account';
+export type SsoFailure = 'off' | 'keys' | 'expired' | 'used' | 'invalid' | 'account' | 'support';

@@ -31,7 +31,7 @@ export const PREVIEW_NOTICE = {
 
 /** The chips: soft background, dark text (readable on the white card). */
 export const PREVIEW_TONES: Record<string, string> = {
-  blue: 'bg-[#e8f0f8] text-[#2a5d8f]',
-  green: 'bg-[#e9f3ea] text-[#2f7a3b]',
-  amber: 'bg-[#fbf0e4] text-[#9a4a0b]',
+  blue: 'bg-info/10 text-info',
+  green: 'bg-ok/10 text-ok',
+  amber: 'bg-warning/10 text-warning',
 };

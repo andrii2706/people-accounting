@@ -53,7 +53,7 @@ import { SecurityService } from '../security/security.service.js';
 import { actorOf, clientIp } from '../security/utils/security.utils.js';
 import type { User } from '../users/user.entity.js';
 import { MfaService } from './mfa.service.js';
-import { modulesOf, toAuthUser, withAddress } from './utils/auth.utils.js';
+import { modulesOf, sessionUser, toAuthUser, withAddress } from './utils/auth.utils.js';
 
 @ApiTags('auth')
 @IdentityRoute()
@@ -200,7 +200,10 @@ export class AuthController {
     if (!payload || this.sessions.isExpiredAbsolutely(payload)) return { user: null };
     const user = await this.users.findForSession(payload.sub);
     if (!user?.isActive || user.tokenVersion !== payload.ver) return { user: null };
-    return { user: await withAddress(toAuthUser(user, await this.offers.accepted(user))) };
+    const current = sessionUser(toAuthUser(user, await this.offers.accepted(user)), payload);
+    // how the session began — the frontend shows the switcher of the modules (and where «Вийти» leads) by it
+    const via = payload.via === 'portal' ? 'portal' : 'login';
+    return { user: current && { ...(await withAddress(current)), via } };
   }
 
   @AllowVendor()

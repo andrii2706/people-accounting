@@ -124,7 +124,12 @@ export const termsGuard: CanActivateChildFn = async (_route, state) => {
 };
 
 /** Pages that stay open while the plan is not chosen / the access is suspended. */
-const OPEN_WITHOUT_PLAN = ['/profile', '/settings/legal-entities/new', '/no-entity'];
+const OPEN_WITHOUT_PLAN = [
+  '/profile',
+  '/accessibility',
+  '/settings/legal-entities/new',
+  '/no-entity',
+];
 
 /**
  * A legal entity that signed up itself works by subscription: no plan — to the plans (the head) or to the

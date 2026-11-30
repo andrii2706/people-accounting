@@ -154,7 +154,10 @@ describe('AuthController: другий крок', () => {
 describe('AuthController: сесія', () => {
   it('session: без cookie, недійсна, змінена версія — user: null; інакше — користувач', async () => {
     expect(await c.session(req())).toEqual({ user: null });
-    expect((await c.session(req({ mr_session: 'x' }))).user?.email).toBe(USER.email);
+    const signedIn = await c.session(req({ mr_session: 'x' }));
+    expect(signedIn.user?.email).toBe(USER.email);
+    // how the session began — the switcher of the modules shows by it
+    expect(signedIn.user?.via).toBe('portal');
     users['findForSession'].mockResolvedValueOnce({ ...USER, tokenVersion: 2 });
     expect(await c.session(req({ mr_session: 'x' }))).toEqual({ user: null });
     (sessions['verify'] as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('bad'));

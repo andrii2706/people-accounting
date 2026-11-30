@@ -101,7 +101,7 @@
                           >з {{ c.effectiveDate | uaDate }}</span
                         >
                         @if (c.overdue) {
-                          <span class="badge bg-[#fbe9e7] text-danger">прострочено</span>
+                          <span class="badge bg-danger/10 text-danger">прострочено</span>
                         }
                         @if (auth.canEdit()) {
                           <button
@@ -170,7 +170,7 @@
         }
         @for (g of withoutTck(); track g.key) {
           <section
-            class="rounded-2xl border border-dashed border-warning/50 bg-[#fdf9f2] px-5 py-4 text-sm"
+            class="rounded-2xl border border-dashed border-warning/50 bg-warning/10 px-5 py-4 text-sm"
           >
             <p class="flex items-center gap-2 font-semibold text-warning">
               <app-icon name="alert" [size]="16" /> ТЦК не вказано —
@@ -196,14 +196,11 @@
 
       @if (active(); as g) {
         <section class="card p-5 xl:sticky xl:top-4" aria-labelledby="letter-preview">
-          <h2
-            id="letter-preview"
-            class="mb-3 text-xs font-semibold tracking-wider text-muted uppercase"
-          >
+          <h2 id="letter-preview" class="mb-3 text-xs font-semiboldr text-muted">
             Що буде в листі
           </h2>
           <div
-            class="rounded-xl border border-line bg-[#fdfdfb] p-4 font-serif text-[13px] leading-relaxed"
+            class="rounded-xl border border-line bg-sunken/60 p-4 font-serif text-[13px] leading-relaxed"
           >
             <p class="text-right">Керівнику<br />{{ g.tckNameGenitive }}</p>
             <p class="mt-3">вих. № ____ від {{ today | uaDate }}</p>

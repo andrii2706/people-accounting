@@ -25,6 +25,7 @@ import { OrganizationSettingsComponent } from './settings/organization-settings/
 import { BillingSettingsComponent } from './vendor/billing-settings/billing-settings.component';
 import { PricingComponent } from './vendor/pricing/pricing.component';
 import { VendorSubscriptionsComponent } from './vendor/subscriptions/vendor-subscriptions.component';
+import { AccessibilityComponent } from './accessibility/accessibility.component';
 import { AccountLayoutComponent } from './account/account-layout/account-layout.component';
 import { LoginComponent } from './auth/login/login.component';
 import { RegisterComponent } from './auth/register/register.component';
@@ -272,9 +273,16 @@ const PAGES: [string, Type<unknown>, Record<string, unknown>, string | RegExp][]
   [
     'Підписки клієнтів',
     VendorSubscriptionsComponent,
-    { data: { subscriptions: [], invoices: [] } },
-    /.+/,
+    {
+      data: {
+        subscriptions: [],
+        invoices: [],
+        entities: [{ id: 'le1', name: 'ТОВ «Вигадана»', code: '00000000', billingRequired: false }],
+      },
+    },
+    /Увімкнути оплату/,
   ],
+  ['Доступність у модулі', AccessibilityComponent, {}, /Розмір тексту/],
   [
     'Борг за користування',
     BillingSettingsComponent,

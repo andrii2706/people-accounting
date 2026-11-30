@@ -1,4 +1,9 @@
-import { UiAppIconComponent, UiIdleHostComponent, UiIdleService } from '@mr/ui';
+import {
+  UiAppIconComponent,
+  UiIdleHostComponent,
+  UiIdleService,
+  UiThemeToggleComponent,
+} from '@mr/ui';
 import { PlatformLocation } from '@angular/common';
 import { REPORT_NAMES } from '../../shared/constants/lists.constants';
 import { CopyrightComponent } from '../../shared/components/copyright/copyright.component';
@@ -29,19 +34,17 @@ import type { InboxItem } from '../../shared/interfaces/inbox.interface';
 import { NavigationStateService } from '../../shared/services/navigation-state.service';
 import { CommandPaletteComponent } from '../command-palette/command-palette.component';
 import { DictionariesService } from '../../shared/services/dictionaries.service';
+import { KYIV_TIME } from '../../shared/utils/date.utils';
 import { legalEntitiesCount, legalEntityName } from '../../shared/utils/legal-entity.utils';
 import type { NavGroup } from '../../shared/interfaces/ui.interface';
-import {
-  A11Y_SETTINGS_URL,
-  A11ySettingsService,
-  UiAppSwitcherComponent,
-  UiIconComponent,
-} from '@mr/ui';
+import { A11ySettingsService, UiAppSwitcherComponent, UiIconComponent } from '@mr/ui';
+import { SUBSCRIPTION_MANAGER_ROLES } from '../../shared/constants/subscription.constants';
 
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    UiThemeToggleComponent,
     UiIdleHostComponent,
     UiIconComponent,
     UiAppSwitcherComponent,
@@ -64,8 +67,6 @@ import {
 export class ShellComponent {
   protected readonly auth = inject(AuthService);
   protected readonly a11y = inject(A11ySettingsService);
-  /** «Доступність» lives in the portal (one domain — the choice works here at once) */
-  protected readonly a11yUrl = A11Y_SETTINGS_URL;
   protected readonly account = inject(AccountService);
   private readonly dict = inject(DictionariesService);
   protected readonly menuOpen = signal(false);
@@ -105,6 +106,16 @@ export class ShellComponent {
    * switcher at the top of the menu; when the application has the domain to itself there is none.
    */
   protected readonly behindPortal = () => this.baseHref !== '/';
+  /**
+   * The portal and the other modules in the menu: behind the gateway and only for the one who came in from the
+   * portal — whoever signed in on the page of this module (sold on its own as well) sees this module only.
+   */
+  protected readonly toPortal = computed(() => this.behindPortal() && this.auth.fromPortal());
+  /** A support access of the main administrator: read-only, to one company, until a time — said at the top. */
+  protected readonly support = computed(() => {
+    const support = this.auth.user()?.support;
+    return support ? { ...support, untilText: KYIV_TIME.format(support.until * 1000) } : null;
+  });
   protected readonly welcomeOpen = signal(false);
   private readonly billingService = inject(BillingService);
   /** Debt check after a sign-in; null — not loaded (the window then shows only the notifications). */
@@ -135,6 +146,13 @@ export class ShellComponent {
       if (!this.auth.isAuthenticated() || !this.auth.onboarded()) return;
       void this.inbox.refresh(untracked(() => this.router.url) === '/' ? 0 : 60_000);
     });
+    // whether the legal entity pays in the module — «Оплата» in the menu (the guard asks it too, at most a minute old)
+    effect(() => {
+      const u = this.auth.user();
+      if (!u?.legalEntityId || !this.auth.onboarded() || u.role === 'ADMIN' || u.role === 'VENDOR')
+        return;
+      untracked(() => void this.loadSubscription());
+    });
     // right after a sign-in: check the debt for using the system
     effect(() => {
       if (!this.auth.justSignedIn() || this.auth.mustChangePassword()) return;
@@ -147,6 +165,14 @@ export class ShellComponent {
       if (!this.auth.mustChangePassword() && (this.billing() || this.inbox.unreadCount() > 0))
         this.welcomeOpen.set(true);
     });
+  }
+
+  private async loadSubscription() {
+    try {
+      await this.account.subscriptionState();
+    } catch {
+      // no answer — the menu stays without «Оплата» for the others; the head still sees it
+    }
   }
 
   private async loadBilling() {
@@ -252,13 +278,34 @@ export class ShellComponent {
       items: [{ path: '/tck', label: 'Довідник ТЦК', icon: 'flag' }],
     },
   ];
+  /**
+   * «Оплата» in the menu: everybody of a legal entity that pays in the module (the state of the access), and its
+   * head always — he sees there whether his legal entity pays here at all.
+   */
+  protected readonly showBilling = computed(() => {
+    const u = this.auth.user();
+    if (!u?.legalEntityId || u.role === 'ADMIN' || u.role === 'VENDOR') return false;
+    return this.account.billingRequired() || SUBSCRIPTION_MANAGER_ROLES.includes(u.role);
+  });
   /** Without a legal entity there is nothing to open yet — no menu (the director adds his legal entity first). */
   protected readonly navGroups = computed(() =>
     this.auth.needsEntity()
       ? []
-      : this.groups.map((g) => ({
-          ...g,
-          items: g.items.filter((i) => !i.adminOnly || this.auth.isAdmin()),
-        })),
+      : [
+          ...this.groups.map((g) => ({
+            ...g,
+            items: g.items.filter((i) => !i.adminOnly || this.auth.isAdmin()),
+          })),
+          ...(this.showBilling()
+            ? [
+                {
+                  title: 'Юрособа',
+                  items: [
+                    { path: '/account/subscription', label: 'Оплата', icon: 'file' as const },
+                  ],
+                },
+              ]
+            : []),
+        ],
   );
 }

@@ -27,7 +27,7 @@ export const ACCOUNT_ROUTES: Routes = [
       },
       {
         path: 'subscription',
-        title: 'Підписка й рахунки · Військовий облік',
+        title: 'Оплата · Військовий облік',
         resolve: { data: subscriptionResolver },
         runGuardsAndResolvers: 'always',
         loadComponent: () =>

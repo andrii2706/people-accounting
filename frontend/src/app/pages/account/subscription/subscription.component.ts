@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import {
+  BANK_AUTO_TEXT,
+  BANK_MANUAL_TEXT,
   INVOICE_STATUS_LABELS,
   PLAN_LABELS,
   SUBSCRIPTION_STATE_LABELS,
@@ -14,7 +16,10 @@ import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { money } from '../../../shared/utils/money.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 
-/** The term of access, the plan, the invoices (.docx) and «Сформувати рахунок». */
+/**
+ * «Оплата»: the term of access, the plan, the invoice to pay (the .docx, by mail to the accountant), every invoice
+ * and whether it is paid — the bank statement pays them by itself twice a working day.
+ */
 @Component({
   selector: 'app-subscription',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,12 +40,19 @@ export class SubscriptionComponent {
   protected readonly statusLabels = INVOICE_STATUS_LABELS;
   protected readonly money = money;
   protected readonly issuing = signal(false);
+  protected readonly sendTo = signal('');
+  protected readonly sending = signal(false);
+  protected readonly bankAutoText = BANK_AUTO_TEXT;
+  protected readonly bankManualText = BANK_MANUAL_TEXT;
 
   protected readonly openInvoice = computed(() =>
     this.data().invoices.find((i) => i.status === 'ISSUED'),
   );
   /** Work is allowed: in trial or paid. */
-  protected readonly canWork = computed(() => ['TRIAL', 'ACTIVE'].includes(this.data().state));
+  /** Back to work: the access is open — the trial, paid, or no payment in the module at all. */
+  protected readonly canWork = computed(
+    () => !this.data().required || ['TRIAL', 'ACTIVE'].includes(this.data().state),
+  );
   /** A new invoice makes sense: a fixed plan, no unpaid one, the requisites are there. */
   protected readonly canRenew = computed(() => {
     const d = this.data();
@@ -63,6 +75,39 @@ export class SubscriptionComponent {
       this.toast.error(apiErrorMessage(err, 'Не вдалося сформувати рахунок'));
     } finally {
       this.issuing.set(false);
+    }
+  }
+
+  /** «29.11.2026, 14:05». */
+  protected sentText(iso: string): string {
+    return new Date(iso).toLocaleString('uk-UA', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Kyiv',
+    });
+  }
+
+  /** The invoice by mail with its .docx — to the accountant, or (empty) to the heads of the legal entity. */
+  protected async send(id: string, event: Event) {
+    event.preventDefault();
+    if (this.sending()) return;
+    this.sending.set(true);
+    try {
+      const res = await this.account.sendInvoice(id, this.sendTo());
+      this.toast.success(
+        this.sendTo().trim()
+          ? `Рахунок надіслано на ${this.sendTo().trim()}`
+          : `Рахунок надіслано керівникам юрособи (${res.sentTo})`,
+      );
+      this.sendTo.set('');
+      await this.refresh();
+    } catch (err) {
+      this.toast.error(apiErrorMessage(err, 'Не вдалося надіслати рахунок'));
+    } finally {
+      this.sending.set(false);
     }
   }
 

@@ -12,7 +12,9 @@ export type SecurityEventKind =
   | 'EXPORT_LIMIT'
   | 'MASS_VIEW'
   | 'UPLOAD_BLOCKED'
-  | 'HR_PUSH_DENIED';
+  | 'HR_PUSH_DENIED'
+  /** The main administrator opened the data of the company from the portal: read-only, with a reason. */
+  | 'SUPPORT_ACCESS';
 
 export type SecurityLevel = 'INFO' | 'WARN' | 'CRITICAL';
 

@@ -6,7 +6,7 @@
 
 @if (auth.mustChangePassword()) {
   <p
-    class="mb-6 max-w-xl rounded-xl border border-warning/40 bg-[#fdf9f2] px-4 py-3 text-sm text-warning"
+    class="mb-6 max-w-xl rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning"
     role="alert"
   >
     Потрібно встановити новий пароль — тимчасовий пароль, строк дії пароля минув або адміністратор
@@ -63,7 +63,7 @@
   </app-form-field>
   @if (error()) {
     <p
-      class="rounded-lg border border-danger/20 bg-[#fdf1ef] px-3 py-2 text-sm text-danger"
+      class="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-sm text-danger"
       role="alert"
     >
       {{ error() }}

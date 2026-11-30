@@ -26,6 +26,11 @@ export interface AuthUser {
   modules?: string[];
   /** Came in from the portal (a ticket) or through the sign-in of this application — where «Вийти» leads. */
   via?: 'portal' | 'login';
+  /**
+   * A support access of the main administrator from the portal: the data of one company (legalEntityId), read-only,
+   * until `until` (seconds), with the reason the company sees in its security journal; absent — none.
+   */
+  support?: { legalEntityId: string; reason: string; until: number } | null;
 }
 
 export type SignupSource = 'ADMIN' | 'SELF';
@@ -233,4 +238,4 @@ export interface MfaCodesResult {
 export type LoginStep = 'password' | 'code' | 'setup' | 'codes';
 
 /** Why the entrance from the portal was refused (?sso=… on the sign-in page; the same codes as the API). */
-export type SsoFailure = 'off' | 'keys' | 'expired' | 'used' | 'invalid' | 'account';
+export type SsoFailure = 'off' | 'keys' | 'expired' | 'used' | 'invalid' | 'account' | 'support';

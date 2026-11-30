@@ -17,7 +17,7 @@
 
 @if (q().exceeded) {
   <p
-    class="mb-4 flex gap-2.5 rounded-xl border border-[#f3c5bf] bg-[#fdf1ef] p-3.5 text-sm"
+    class="mb-4 flex gap-2.5 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-sm"
     role="alert"
   >
     <app-icon name="alert" [size]="18" class="mt-0.5 shrink-0 text-danger" />
@@ -34,7 +34,7 @@
     </span>
   </p>
 } @else if (q().expired) {
-  <p class="mb-4 rounded-xl border border-[#f3c5bf] bg-[#fdf1ef] p-3.5 text-sm" role="status">
+  <p class="mb-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-sm" role="status">
     Рішення про квоту діяло до {{ q().validUntil | uaDate }} — нових бронювань за квотою немає.
   </p>
 }
@@ -127,7 +127,7 @@
                 class="badge whitespace-nowrap"
                 [class]="
                   s.tone === 'bad'
-                    ? 'bg-[#fbe9e7] text-danger'
+                    ? 'bg-danger/10 text-danger'
                     : s.tone === 'warn'
                       ? 'bg-warning/10 text-warning'
                       : s.tone === 'ok'

@@ -107,4 +107,16 @@ export class AccountService {
   invoiceUrl(id: string) {
     return `api/subscription/invoices/${id}/docx`;
   }
+
+  /** The invoice by mail with its .docx: to an address (the accountant) or, empty, to the heads of the entity. */
+  sendInvoice(id: string, email: string) {
+    return firstValueFrom(
+      this.http.post<{ sentTo: number; invoice: InvoiceView }>(
+        `api/subscription/invoices/${id}/send`,
+        {
+          ...(email.trim() ? { email: email.trim() } : {}),
+        },
+      ),
+    );
+  }
 }

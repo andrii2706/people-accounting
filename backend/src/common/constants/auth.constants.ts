@@ -9,6 +9,10 @@ export const ALLOW_UNPAID = 'allowUnpaid';
 /** The sign-in service of the whole domain: any account, whatever applications it has. */
 export const IDENTITY_ROUTE = 'identityRoute';
 
+/** A support access of the main administrator reads only: these methods. */
+export const READ_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+export const SUPPORT_READ_ONLY = 'Сервісний доступ — лише перегляд';
+
 /** Error code that makes the frontend open the change-password page. */
 export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
 /** Error code: the account is not bound to a legal entity yet (the director adds his legal entity first). */

@@ -87,7 +87,7 @@
           [attr.aria-selected]="filter() === f.value"
           [class]="
             filter() === f.value
-              ? 'border-brand-600 bg-brand-600 text-white'
+              ? 'border-brand-600 bg-brand-600 text-on-brand'
               : 'border-line bg-surface hover:border-brand-500'
           "
           (click)="filter.set($any(f.value))"
@@ -160,13 +160,13 @@
               <td>
                 @switch (status(row)) {
                   @case ('ready') {
-                    <span class="rounded-md bg-[#e3f1e5] px-2 py-0.5 text-xs font-medium text-ok"
+                    <span class="rounded-md bg-ok/10 px-2 py-0.5 text-xs font-medium text-ok"
                       >готовий</span
                     >
                   }
                   @case ('error') {
                     <span
-                      class="rounded-md bg-[#fbeceb] px-2 py-0.5 text-xs font-medium text-danger"
+                      class="rounded-md bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger"
                       >помилок: {{ row.errors.length }}</span
                     >
                   }

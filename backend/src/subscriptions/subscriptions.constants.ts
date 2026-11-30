@@ -71,3 +71,23 @@ export const REQUIRED_SELLER_FIELDS: (keyof SellerDetails)[] = ['name', 'code', 
 
 /** The pseudo-sender of the letter of a self sign-up. */
 export const SIGNUP_ISSUER = { fullName: 'Самостійна реєстрація', email: '' };
+
+// ── the bank ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/** The hours (Kyiv) the statement is read on working days: 9 — the day before and the days off, 17 — today. */
+export const BANK_HOURS: readonly number[] = [9, 17];
+export const BANK_SCHEDULE_TEXT = 'пн–пт о 9:00 (вчорашні оплати та вихідні) і о 17:00 (сьогоднішні), Київ';
+/** The morning reading never goes further back than this (a long pause of the module). */
+export const BANK_MAX_BACK_DAYS = 10;
+/** The timer of one instance checks the clock this often, ms. */
+export const BANK_TICK_MS = 60_000;
+/**
+ * The prefixes of the invoices of the same seller elsewhere (the portal, the other modules): a payment naming one of
+ * them is not for this module, even when its payer pays here too.
+ */
+export const OTHER_INVOICE_PREFIXES: readonly string[] = ['ОП', 'ВО', 'КД', 'КП'];
+/** Two amounts are the same within a kopeck. */
+export const AMOUNT_TOLERANCE = 0.01;
+/** A statement file of the vendor — at most. */
+export const STATEMENT_MAX_BYTES = 5 * 1024 * 1024;
+/** The invoice for the next period comes (and is sent) this many days before the paid one ends. */
+export const RENEW_DAYS = 7;

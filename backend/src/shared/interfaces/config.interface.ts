@@ -3,6 +3,21 @@ import type { UserRole } from './auth.interface.js';
 export interface AppEnv {
   nodeEnv: string;
   isProduction: boolean;
+  /**
+   * The payment closes the module (the plan, the paid period, a debt). Always in production (and on Cloud Run);
+   * locally off — everything is open for testing (ENFORCE_PAYMENT=true turns it on to test the closing).
+   */
+  enforcePayment: boolean;
+  /**
+   * The bank of the seller whose statement is read twice a working day (BANK_PROVIDER); '' — not connected (the
+   * vendor uploads a statement file). dir — locally only: the statement files of BANK_DIR.
+   */
+  bankProvider: string;
+  bankDir: string;
+  /** The readings run by a timer of this process, or by POST api/internal/bank/tick (Cloud Scheduler). */
+  bankTick: 'interval' | 'external';
+  /** The token of the external tick (the header X-Bank-Token). */
+  bankTickToken: string;
   port: number;
   databaseUrl: string;
   dbMigrationsRun: boolean;

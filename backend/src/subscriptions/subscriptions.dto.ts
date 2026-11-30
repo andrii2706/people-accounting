@@ -1,14 +1,16 @@
 import { applyDecorators } from '@nestjs/common';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBase64,
   IsBoolean,
+  IsEmail,
   IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -87,6 +89,11 @@ export class BillingSettingsDto {
   trialDays: number;
 }
 
+/** The vendor turns the payment in the module on / off for a legal entity. */
+export class BillingRequiredDto {
+  @IsBoolean() required: boolean;
+}
+
 export class ExtendTrialDto {
   @IsIsoDate() until: string;
 }
@@ -118,4 +125,36 @@ export class OfferSignDto {
   @IsBase64({}, { message: 'Файл підпису пошкоджено' })
   @MaxLength(MAX_SIGNATURE_BASE64, { message: 'Завеликий файл підпису' })
   signature: string;
+}
+
+export class SendInvoiceDto {
+  /** To whom: the accountant who pays; empty — the heads of the legal entity. */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : value))
+  @IsEmail({}, { message: 'Вкажіть email у форматі name@company.ua' })
+  @MaxLength(200, { message: 'Не довше 200 символів' })
+  email?: string;
+}
+
+export class LinkTransactionDto {
+  @IsOptional()
+  @IsUUID('4', { message: 'Оберіть рахунок' })
+  invoiceId?: string;
+
+  @IsOptional()
+  @IsUUID('4', { message: 'Оберіть юрособу' })
+  legalEntityId?: string;
+
+  @IsOptional()
+  @IsInt({ message: 'Ціле число місяців' })
+  @Min(1, { message: 'Від 1 до 36 місяців' })
+  @Max(36, { message: 'Від 1 до 36 місяців' })
+  months?: number;
+}
+
+export class IgnoreTransactionDto {
+  @IsOptional()
+  @IsString({ message: 'Текст' })
+  @MaxLength(300, { message: 'Не довше 300 символів' })
+  note?: string;
 }

@@ -1,6 +1,6 @@
 @if (status(); as s) {
   @if (s.hasDebt) {
-    <div class="rounded-xl border border-danger/30 bg-[#fdf1ef] px-4 py-3.5 text-sm" role="alert">
+    <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3.5 text-sm" role="alert">
       <p class="flex items-center gap-2 font-semibold text-danger">
         <app-icon name="alert" [size]="18" /> {{ text.debtTitle }}
       </p>
@@ -23,7 +23,7 @@
       }
     </div>
   } @else {
-    <div class="rounded-xl border border-ok/30 bg-[#eef7ef] px-4 py-3.5 text-sm">
+    <div class="rounded-xl border border-ok/30 bg-ok/10 px-4 py-3.5 text-sm">
       <p class="flex items-center gap-2 font-semibold text-ok">
         <app-icon name="check" [size]="18" /> {{ text.welcomeTitle
         }}{{ name() ? ', ' + name() : '' }}!

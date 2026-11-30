@@ -14,12 +14,12 @@
           [title]="dict.groupTitle(e.derived.listGroup)"
         />
         @if (e.dismissalDate) {
-          <span class="rounded-full bg-[#fbe9e7] px-2 py-0.5 text-xs font-medium text-danger"
+          <span class="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger"
             >звільнений {{ e.dismissalDate | uaDate }}</span
           >
         }
         @if (e.derived.mobilized) {
-          <span class="rounded-full bg-[#e6eef7] px-2 py-0.5 text-xs font-medium text-info"
+          <span class="rounded-full bg-info/10 px-2 py-0.5 text-xs font-medium text-info"
             >мобілізований</span
           >
         }
@@ -137,7 +137,7 @@
   </section>
 
   @if (pendingChanges().length) {
-    <section class="mb-6 rounded-xl border border-warning/40 bg-[#fdf9f2] p-5">
+    <section class="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-5">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 class="flex items-center gap-2 font-semibold text-warning">
           <app-icon name="bell" /> Не повідомлено ТЦК: {{ pendingChanges().length }}
@@ -264,9 +264,7 @@
           }
         }
         @if (s.title === 'Особиста інформація' && e.familyMembers.length) {
-          <h3 class="mt-4 mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
-            Члени сім’ї
-          </h3>
+          <h3 class="mt-4 mb-2 text-xs font-semibold text-muted">Члени сім’ї</h3>
           <ul class="space-y-1 text-sm">
             @for (m of e.familyMembers; track m.id) {
               <li>

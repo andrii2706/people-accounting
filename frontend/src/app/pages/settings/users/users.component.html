@@ -11,7 +11,7 @@
 </app-page-header>
 
 @if (issuedPassword(); as issued) {
-  <section class="mb-6 rounded-xl border border-warning/40 bg-[#fdf9f2] p-5" role="alert">
+  <section class="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-5" role="alert">
     <p class="font-semibold text-warning">Тимчасовий пароль для «{{ issued.user }}»</p>
     <p class="mt-1 text-sm text-muted">
       @if (issued.mailedTo) {
@@ -176,17 +176,17 @@
             <td class="space-y-1">
               @if (!u.isActive) {
                 <span
-                  class="inline-flex rounded-full bg-[#fbe9e7] px-2 py-0.5 text-xs font-medium text-danger"
+                  class="inline-flex rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger"
                   >заблокований</span
                 >
               } @else if (lockedIds().has(u.id)) {
                 <span
-                  class="inline-flex rounded-full bg-[#f6ecdf] px-2 py-0.5 text-xs font-medium text-warning"
+                  class="inline-flex rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning"
                   >вхід тимчасово заблоковано</span
                 >
               } @else {
                 <span
-                  class="inline-flex rounded-full bg-[#e3f1e5] px-2 py-0.5 text-xs font-medium text-ok"
+                  class="inline-flex rounded-full bg-ok/10 px-2 py-0.5 text-xs font-medium text-ok"
                   >активний</span
                 >
               }

@@ -3,7 +3,12 @@ import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions, Response } from 'express';
 import { createPublicKey, type JsonWebKey } from 'node:crypto';
 import { loadEnv } from '../config/env.js';
-import { SESSION_ALGORITHM, SESSION_AUDIENCE, SESSION_ISSUER } from '../platform/contracts/session.js';
+import {
+  SESSION_ALGORITHM,
+  SESSION_AUDIENCE,
+  SESSION_ISSUER,
+  type SupportGrant,
+} from '../platform/contracts/session.js';
 import type { SessionEntry, SessionPayload, SessionSubject } from '../shared/interfaces/auth.interface.js';
 import { modulesOf } from './utils/auth.utils.js';
 
@@ -27,18 +32,30 @@ export class SessionService {
     return this.env.cookieName;
   }
 
-  private cookieOptions(): CookieOptions {
+  private cookieOptions(seconds = this.env.sessionIdleMinutes * 60): CookieOptions {
     return {
       httpOnly: true,
       secure: this.env.cookieSecure,
       sameSite: 'lax',
       // the whole domain: the portal and every application under /oblik/, /kadry/, /docs/ see the session
       path: '/',
-      maxAge: this.env.sessionIdleMinutes * 60_000,
+      maxAge: seconds * 1000,
     };
   }
 
-  async issue(res: Response, user: SessionSubject, sessionStart?: number, via: SessionEntry = 'login') {
+  /**
+   * `sup` — a support access of the main administrator from the portal: the session is tied to that company
+   * (`ent`), and ends at `sup.until` at the latest, however active he is. `lim` — the temporary access of the vendor
+   * after a missed payment: the session ends then.
+   */
+  async issue(
+    res: Response,
+    user: SessionSubject,
+    sessionStart?: number,
+    via: SessionEntry = 'login',
+    sup: SupportGrant | null = null,
+    lim: number | null = null,
+  ) {
     const payload: SessionPayload = {
       sub: user.id,
       ver: user.tokenVersion,
@@ -46,11 +63,17 @@ export class SessionService {
       role: user.role,
       via,
     };
-    const expiresIn = `${this.env.sessionIdleMinutes}m` as const;
+    const idle = this.env.sessionIdleMinutes * 60;
+    const now = Math.floor(Date.now() / 1000);
+    const end = Math.min(sup?.until ?? Infinity, lim ?? Infinity);
+    const seconds = Number.isFinite(end) ? Math.max(1, Math.min(idle, end - now)) : idle;
+    const expiresIn = `${seconds}s` as const;
+    // a support access carries its company even without the shared key (HS256); the temporary access — its end
+    const extra = { ...(sup ? { sup, ent: user.legalEntityId ?? null } : {}), ...(lim ? { lim } : {}) };
     const key = this.env.sessionSigningKey;
     const token = key
       ? await this.jwt.signAsync(
-          { ...payload, ent: user.legalEntityId ?? null, mods: modulesOf(user) },
+          { ...payload, ent: user.legalEntityId ?? null, mods: modulesOf(user), ...extra },
           {
             algorithm: SESSION_ALGORITHM,
             // `secret`, not `privateKey`: the module's JWT_SECRET would win over `privateKey`
@@ -61,8 +84,8 @@ export class SessionService {
             expiresIn,
           },
         )
-      : await this.jwt.signAsync(payload, { expiresIn });
-    res.cookie(this.env.cookieName, token, this.cookieOptions());
+      : await this.jwt.signAsync({ ...payload, ...extra }, { expiresIn });
+    res.cookie(this.env.cookieName, token, this.cookieOptions(seconds));
   }
 
   clear(res: Response) {

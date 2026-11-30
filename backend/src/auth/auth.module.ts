@@ -10,6 +10,7 @@ import { User } from '../users/user.entity.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { MfaService } from './mfa.service.js';
+import { PortalKeysService } from './portal-keys.service.js';
 import { SessionService } from './session.service.js';
 
 @Global()
@@ -35,9 +36,10 @@ import { SessionService } from './session.service.js';
   providers: [
     SessionService,
     MfaService,
+    PortalKeysService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [JwtModule, SessionService, MfaService],
+  exports: [JwtModule, SessionService, MfaService, PortalKeysService],
 })
 export class AuthModule {}

@@ -139,8 +139,8 @@ export class ModalComponent {
   protected toneClass(): string {
     return {
       brand: 'bg-brand-100 text-brand-700',
-      warning: 'bg-[#fdf3e6] text-warning',
-      danger: 'bg-[#fbeceb] text-danger',
+      warning: 'bg-warning/10 text-warning',
+      danger: 'bg-danger/10 text-danger',
     }[this.tone()];
   }
 

@@ -92,4 +92,36 @@ describe('спільна сесія застосунків (ES256 + JWKS)', () =
     );
     await expect(new SessionService(jwt).verify(forged)).rejects.toThrow();
   });
+
+  it('сервісний доступ: компанія в сесії, кінець — не пізніше ніж до `until`', async () => {
+    const { res, token } = capture();
+    const now = Math.floor(Date.now() / 1000);
+    const sup = { reason: 'Звернення №42: не формується звіт', until: now + 120 };
+    await new SessionService(jwt).issue(
+      res,
+      { id: 'a1', role: 'ADMIN', tokenVersion: 0, legalEntityId: 'le1' },
+      undefined,
+      'portal',
+      sup,
+    );
+    const claims = decode(token());
+    expect(claims).toMatchObject({ sup, ent: 'le1', via: 'portal' });
+    expect(Number(claims.exp)).toBeLessThanOrEqual(sup.until + 1);
+  });
+
+  it('тимчасовий доступ: сесія закінчується з ним', async () => {
+    const { res, token } = capture();
+    const lim = Math.floor(Date.now() / 1000) + 90;
+    await new SessionService(jwt).issue(
+      res,
+      { id: 'u1', role: 'HR', tokenVersion: 0, legalEntityId: 'le1' },
+      undefined,
+      'portal',
+      null,
+      lim,
+    );
+    const claims = decode(token());
+    expect(claims.lim).toBe(lim);
+    expect(Number(claims.exp)).toBeLessThanOrEqual(lim + 1);
+  });
 });

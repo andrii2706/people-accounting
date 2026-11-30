@@ -121,6 +121,14 @@ export const routes: Routes = [
         loadChildren: () => import('./pages/profile/profile.routes').then((m) => m.PROFILE_ROUTES),
       },
       {
+        path: 'accessibility',
+        title: 'Доступність · Військовий облік',
+        loadComponent: () =>
+          import('./pages/accessibility/accessibility.component').then(
+            (m) => m.AccessibilityComponent,
+          ),
+      },
+      {
         path: 'no-entity',
         title: 'Немає юридичної особи · Військовий облік',
         loadComponent: () =>

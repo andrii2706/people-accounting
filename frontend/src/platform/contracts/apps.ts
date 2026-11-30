@@ -88,6 +88,11 @@ export interface ModuleAccess {
   action?: ModuleAction;
   /** Works, but there is something to know (a debt with one entry left …). */
   notice?: string;
+  /**
+   * Open only for a while: the temporary access the vendor gave after a missed payment — ISO time it ends. The
+   * ticket into the module carries it, and the module ends its session then.
+   */
+  until?: string;
 }
 
 /** GET …/auth/access of a module. */

@@ -75,7 +75,7 @@
           [class]="
             tab() === s.id
               ? 'bg-brand-100 font-semibold text-brand-700'
-              : 'text-[#3a3f34] hover:bg-sunken'
+              : 'text-ink hover:bg-sunken'
           "
           (click)="tab.set(s.id)"
         >
@@ -94,7 +94,7 @@
           } @else {
             <span
               class="size-[18px] shrink-0 rounded-full border-2"
-              [class]="tab() === s.id ? 'border-brand-600' : 'border-[#c9c8bf]'"
+              [class]="tab() === s.id ? 'border-brand-600' : 'border-line-strong'"
               aria-hidden="true"
             ></span>
           }
@@ -134,7 +134,7 @@
 
   <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
     @if (changedLabels().length) {
-      <section class="card border-warning/40 bg-[#fdf9f2] p-4">
+      <section class="card border-warning/40 bg-warning/10 p-4">
         <p class="mb-1 flex items-center gap-2 text-sm font-semibold text-warning">
           <app-icon name="bell" [size]="16" /> Зміна облікових даних — у чергу для ТЦК
         </p>
@@ -159,7 +159,7 @@
     }
 
     @if (saveError() || (submitAttempted() && errorList().length)) {
-      <section class="rounded-xl border border-danger/25 bg-[#fdf1ef] p-4 text-sm" role="alert">
+      <section class="rounded-xl border border-danger/25 bg-danger/10 p-4 text-sm" role="alert">
         <p class="mb-2 font-semibold text-danger">
           {{ saveError() || 'Виправте поля перед збереженням' }}
         </p>
@@ -364,9 +364,7 @@
               @for (ed of f.educations; track $index; let i = $index) {
                 <div class="rounded-lg border border-line p-3">
                   <div class="mb-2 flex items-center justify-between">
-                    <p class="text-xs font-medium tracking-wide text-muted uppercase">
-                      Освіта {{ i + 1 }}
-                    </p>
+                    <p class="text-xs font-medium text-muted">Освіта {{ i + 1 }}</p>
                     <button
                       type="button"
                       class="icon-btn"
@@ -469,7 +467,7 @@
             </div>
 
             @for (e of f.familyMembers().errors(); track e.kind) {
-              <p class="mb-3 rounded-lg bg-[#fdf1ef] px-3 py-2 text-sm text-danger" role="alert">
+              <p class="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
                 {{ e.message }}
               </p>
             }
@@ -618,10 +616,11 @@
                   [class]="last ? 'border-brand-500/50 bg-brand-50/40' : 'border-line'"
                 >
                   <div class="mb-2 flex items-center justify-between gap-2">
-                    <p class="text-xs font-medium tracking-wide text-muted uppercase">
+                    <p class="text-xs font-medium text-muted">
                       {{ i === 0 ? 'Посада при прийнятті' : 'Переведення ' + i }}
                       @if (last) {
-                        <span class="ml-1 rounded bg-brand-600 px-1.5 py-0.5 text-[10px] text-white"
+                        <span
+                          class="ml-1 rounded bg-brand-600 px-1.5 py-0.5 text-[10px] text-on-brand"
                           >поточна</span
                         >
                       }
@@ -861,9 +860,7 @@
               @for (doc of f.militaryDocuments; track $index; let i = $index) {
                 <div class="rounded-lg border border-line p-3">
                   <div class="mb-2 flex items-center justify-between">
-                    <p class="text-xs font-medium tracking-wide text-muted uppercase">
-                      Документ {{ i + 1 }}
-                    </p>
+                    <p class="text-xs font-medium text-muted">Документ {{ i + 1 }}</p>
                     <button
                       type="button"
                       class="icon-btn"

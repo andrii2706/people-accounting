@@ -85,9 +85,14 @@ export class NotificationsService {
 
   /** The letter with a temporary password from the access mailbox. Never throws: false — not sent. */
   /** A plain letter to the given addresses (e.g. the vendor about an Enterprise request). Never throws. */
-  async sendTo(emails: string[], subject: string, text: string): Promise<boolean> {
+  async sendTo(
+    emails: string[],
+    subject: string,
+    text: string,
+    file?: { filename: string; content: Buffer; contentType: string },
+  ): Promise<boolean> {
     try {
-      return await this.mail.send(emails, subject, text);
+      return await this.mail.send(emails, subject, text, file);
     } catch (err) {
       this.logger.error(`Не вдалося надіслати лист «${subject}»`, err as Error);
       return false;

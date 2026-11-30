@@ -211,6 +211,28 @@ describe('SubscriptionsService: постачальник', () => {
     await expect(service.extendTrial('nope', '2026-12-31', VENDOR)).rejects.toThrow('Підписку не знайдено');
   });
 
+  it('перемикач «оплата в модулі»: увімкнути — пробний від сьогодні, керівник бачить тарифи; вимкнути — за договором', async () => {
+    await ready();
+    const entity = w.db.getRepository<LegalEntity>(LegalEntity).rows[0];
+    entity.billingRequired = false;
+    expect((await service.view(DIRECTOR)).canManage).toBe(false);
+    expect(await service.vendorEntities()).toContainEqual(
+      expect.objectContaining({ id: 'le1', code: '12345678', billingRequired: false }),
+    );
+    const on = await service.setBillingRequired('le1', true, VENDOR);
+    expect(on.billingRequired).toBe(true);
+    expect(subs().rows).toHaveLength(1);
+    expect(subs().rows[0].trialUntil >= new Date().toISOString().slice(0, 10)).toBe(true);
+    expect(gate.forget).toHaveBeenCalledWith('le1');
+    const view = await service.view(DIRECTOR);
+    expect(view).toMatchObject({ required: true, canManage: true, state: 'TRIAL' });
+    await service.setBillingRequired('le1', true, VENDOR);
+    expect(subs().rows).toHaveLength(1);
+    await service.setBillingRequired('le1', false, VENDOR);
+    expect((await service.view(DIRECTOR)).required).toBe(false);
+    await expect(service.setBillingRequired('nope', true, VENDOR)).rejects.toThrow();
+  });
+
   it('рахунок вручну без реквізитів — перелік чого бракує', async () => {
     await ready();
     await service.choosePlan(DIRECTOR, 'ENTERPRISE');

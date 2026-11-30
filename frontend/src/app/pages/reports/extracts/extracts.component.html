@@ -38,8 +38,8 @@
           class="grid size-4 place-items-center rounded border"
           [class]="
             sections().has(o.value)
-              ? 'border-brand-600 bg-brand-600 text-white'
-              : 'border-[#c9c8bf] bg-surface'
+              ? 'border-brand-600 bg-brand-600 text-on-brand'
+              : 'border-line-strong bg-surface'
           "
           aria-hidden="true"
         >
@@ -57,7 +57,7 @@
 </div>
 
 @if (needsEntity()) {
-  <p class="mb-4 rounded-xl border border-warning/40 bg-[#fdf9f2] px-4 py-3 text-sm" role="status">
+  <p class="mb-4 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm" role="status">
     Юридичних осіб кілька — оберіть, від імені якої формуються витяги. Нижче — підсумок по всіх.
   </p>
 }

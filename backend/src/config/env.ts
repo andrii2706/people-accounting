@@ -7,6 +7,7 @@ import { createHash, createPrivateKey, createPublicKey, hkdfSync, type KeyObject
 import type { AppEnv, KepOcspMode, KepVerifierKind, OfferScope } from '../shared/interfaces/config.interface.js';
 import { KEP_CA_URL_DEFAULT } from '../kep/kep.constants.js';
 import { DECREE_FALLBACK_URL_DEFAULT } from '../notifications/notifications.constants.js';
+import { pinnedTicketKeys } from '../auth/utils/sso.utils.js';
 
 const DEFAULT_DEV_ADMIN_PASSWORD = 'ChangeMe123!';
 
@@ -93,6 +94,20 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
     }
   }
 
+  // the entrance from the portal: its ticket key is pinned here, a hacked portal cannot hand over a key of its own
+  try {
+    pinnedTicketKeys(env.PORTAL_TICKET_JWKS);
+  } catch {
+    problems.push(
+      'PORTAL_TICKET_JWKS — {"keys":[…]} з відкритим ключем EC P-256 і kid (npm run ticket:jwks у portal/api)',
+    );
+  }
+  if (isProduction && !env.PORTAL_TICKET_JWKS && env.PORTAL_JWKS_URL) {
+    problems.push(
+      'PORTAL_TICKET_JWKS — у продакшні ключ квитків порталу закріплюється тут (PORTAL_JWKS_URL не використовується)',
+    );
+  }
+
   const cookieSecure = bool(env.COOKIE_SECURE, isProduction);
   const cookieName = env.COOKIE_NAME ?? (cookieSecure ? '__Host-mr_session' : 'mr_session');
   if (cookieName.startsWith('__Host-') && !cookieSecure)
@@ -128,11 +143,28 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
     ].join('\n');
     throw new Error(text);
   }
+  // the statement of the bank of the seller: read by a timer of this process, or by Cloud Scheduler (external)
+  const bankProvider = (env.BANK_PROVIDER ?? '').trim().toLowerCase();
+  const bankTick = env.BANK_TICK === 'external' ? 'external' : 'interval';
+  const bankTickToken = (env.BANK_TICK_TOKEN ?? '').trim();
+  if (bankProvider === 'dir' && isProduction) throw new Error('BANK_PROVIDER=dir — лише для локальної перевірки');
+  if (bankTick === 'external' && bankTickToken.length < 32) {
+    throw new Error('BANK_TICK_TOKEN — випадковий рядок щонайменше 32 символи (для BANK_TICK=external)');
+  }
+  // payments: always in production and on Cloud Run (K_SERVICE), whatever is set; locally only when asked
+  const enforcePayment = isProduction || !!env.K_SERVICE || bool(env.ENFORCE_PAYMENT, nodeEnv === 'test');
+  if (!enforcePayment)
+    warnings.push('Оплата не перевіряється (локальний режим) — ENFORCE_PAYMENT=true, щоб перевірити закриття');
   for (const w of warnings) console.warn(`⚠️  ${w}`);
 
   const result: AppEnv = {
     nodeEnv,
     isProduction,
+    enforcePayment,
+    bankProvider,
+    bankDir: isProduction ? '' : (env.BANK_DIR ?? '').trim() || 'storage/bank',
+    bankTick,
+    bankTickToken,
     port: int(env.PORT, 3000),
     databaseUrl,
     dbMigrationsRun: bool(env.DB_MIGRATIONS_RUN, !isProduction),

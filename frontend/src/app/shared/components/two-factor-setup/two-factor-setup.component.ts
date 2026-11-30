@@ -52,7 +52,7 @@ import { QrCodeComponent } from '../qr-code/qr-code.component';
     @if (error()) {
       <p
         id="setup-error"
-        class="mt-4 rounded-lg border border-danger/20 bg-[#fdf1ef] px-3 py-2 text-sm text-danger"
+        class="mt-4 rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-sm text-danger"
         role="alert"
       >
         {{ error() }}

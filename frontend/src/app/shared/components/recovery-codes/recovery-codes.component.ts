@@ -13,7 +13,7 @@ import { saveBlob } from '../../utils/file.utils';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IconComponent],
   template: `
-    <div class="rounded-xl border border-warning/40 bg-[#fdf9f2] px-4 py-3 text-sm text-warning">
+    <div class="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
       Збережіть ці коди зараз — більше їх не буде показано. Кожен діє один раз, якщо телефон із
       застосунком загубився. Тримайте їх окремо від пароля.
     </div>

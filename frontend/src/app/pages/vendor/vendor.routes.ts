@@ -31,6 +31,12 @@ export const VENDOR_ROUTES: Routes = [
           ),
       },
       {
+        path: 'bank',
+        title: 'Оплати з банку · Військовий облік',
+        loadComponent: () =>
+          import('./bank/vendor-bank.component').then((m) => m.VendorBankComponent),
+      },
+      {
         path: 'pricing',
         title: 'Тарифи та реквізити · Військовий облік',
         resolve: { settings: billingSettingsResolver },

@@ -36,6 +36,11 @@ export class AuthService {
 
   readonly user = this._user.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null);
+  /**
+   * Came in from the portal (its tile or switcher) — the portal and the other modules are offered in the menu.
+   * Signed in on the page of this module (it is sold on its own as well) — this module only.
+   */
+  readonly fromPortal = computed(() => this._user()?.via === 'portal');
   /** The main administrator: all legal entities, system settings. */
   readonly isAdmin = computed(() => this._user()?.role === 'ADMIN');
   readonly isDirector = computed(() => this._user()?.role === 'DIRECTOR');
@@ -194,15 +199,16 @@ export class AuthService {
   }
 
   /**
-   * 10 minutes without activity. Behind the portal (/oblik/) — back to the portal, not to a sign-in: it tells why
-   * and, after a new sign-in if its session is over too, returns to this very page. Alone on a domain — the sign-in
-   * of the module with the same explanation.
+   * 10 minutes without activity. Came in from the portal (the module behind /oblik/) — back to the portal, not to a
+   * sign-in: it tells why and, after a new sign-in if its session is over too, returns to this very page. Signed in
+   * on the page of this module, or the module alone on a domain — its sign-in page with the same explanation.
    */
   async idleLogout(): Promise<void> {
+    const fromPortal = this.fromPortal();
     await firstValueFrom(this.http.post<void>('api/auth/logout', {})).catch(() => undefined);
     this._user.set(null);
     const location = this.document.location;
-    if (this.document.baseURI.endsWith('/oblik/')) {
+    if (fromPortal && this.document.baseURI.endsWith('/oblik/')) {
       location.replace(uiIdlePortalUrl('oblik', location.pathname + location.search));
       return;
     }
@@ -212,7 +218,7 @@ export class AuthService {
 
   /** `reason: 'idle'` — signed out after inactivity: the login page explains it and returns to `returnUrl`. */
   async logout(opts: LogoutOptions = {}): Promise<void> {
-    const fromPortal = this._user()?.via === 'portal';
+    const fromPortal = this.fromPortal();
     await firstValueFrom(this.http.post<void>('api/auth/logout', {})).catch(() => undefined);
     this._user.set(null);
     // came in from the portal (the module behind /oblik/) — back to the portal, still signed in there

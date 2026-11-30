@@ -2,8 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
+  BankLinkForm,
+  BankRunView,
+  BankStatusView,
+  BankTxView,
   BillingSettingsView,
   InvoiceView,
+  VendorEntityRow,
   VendorInvoiceRequest,
   VendorSubscriptionRow,
 } from '../interfaces/subscription.interface';
@@ -29,6 +34,18 @@ export class VendorBillingService {
     return this.http.get<InvoiceView[]>('api/billing/invoices');
   }
 
+  /** Every legal entity and whether it pays in the module. */
+  entities() {
+    return this.http.get<VendorEntityRow[]>('api/billing/entities');
+  }
+
+  /** On — the legal entity pays here (a free period from today); off — by a separate agreement. */
+  setRequired(id: string, required: boolean) {
+    return firstValueFrom(
+      this.http.post<VendorEntityRow>(`api/billing/entities/${id}/required`, { required }),
+    );
+  }
+
   extendTrial(id: string, until: string) {
     return firstValueFrom(
       this.http.post<VendorSubscriptionRow>(`api/billing/subscriptions/${id}/trial`, { until }),
@@ -49,6 +66,43 @@ export class VendorBillingService {
 
   cancel(id: string) {
     return firstValueFrom(this.http.post<InvoiceView>(`api/billing/invoices/${id}/cancel`, {}));
+  }
+
+  /** The invoice by mail to the heads of its legal entity. */
+  sendInvoice(id: string) {
+    return firstValueFrom(
+      this.http.post<{ sentTo: number; invoice: InvoiceView }>(
+        `api/billing/invoices/${id}/send`,
+        {},
+      ),
+    );
+  }
+
+  /** The reading of the bank: connected or not, the last readings, the payments not recognised. */
+  bank() {
+    return firstValueFrom(this.http.get<BankStatusView>('api/billing/bank'));
+  }
+
+  syncNow() {
+    return firstValueFrom(this.http.post<BankRunView>('api/billing/bank/sync', {}));
+  }
+
+  upload(file: File) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return firstValueFrom(this.http.post<BankRunView>('api/billing/bank/statement', body));
+  }
+
+  link(txId: string, form: BankLinkForm) {
+    return firstValueFrom(
+      this.http.post<BankTxView>(`api/billing/bank/transactions/${txId}/link`, form),
+    );
+  }
+
+  ignore(txId: string, note: string) {
+    return firstValueFrom(
+      this.http.post<BankTxView>(`api/billing/bank/transactions/${txId}/ignore`, { note }),
+    );
   }
 
   invoiceUrl(id: string) {

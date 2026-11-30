@@ -37,7 +37,7 @@
       <dl
         class="grid gap-x-4 gap-y-2 rounded-xl border border-line p-3 text-sm sm:col-span-2 sm:grid-cols-2"
       >
-        <p class="text-xs font-semibold tracking-wide text-muted uppercase sm:col-span-2">
+        <p class="text-xs font-semibold text-muted sm:col-span-2">
           З довідника ТЦК — підставиться в листи
         </p>
         <div>
@@ -70,9 +70,7 @@
       <input class="input" [formField]="form.basis" />
     </app-form-field>
     @if (employee().tck) {
-      <p
-        class="flex gap-2 rounded-xl border border-[#cfdeec] bg-[#eef3f8] p-3 text-sm sm:col-span-2"
-      >
+      <p class="flex gap-2 rounded-xl border border-info/30 bg-info/10 p-3 text-sm sm:col-span-2">
         <app-icon name="clock" [size]="16" class="mt-0.5 shrink-0 text-info" />
         <span
           >Попередній ТЦК ({{ current() }}) лишиться в історії картки. Нові листи підуть уже до

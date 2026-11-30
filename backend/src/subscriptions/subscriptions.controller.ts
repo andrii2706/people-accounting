@@ -18,7 +18,7 @@ import type {
   TermsDocument,
 } from '../shared/interfaces/subscription.interface.js';
 import { OfferService } from './offer.service.js';
-import { ChoosePlanDto, OfferSignDto } from './subscriptions.dto.js';
+import { ChoosePlanDto, OfferSignDto, SendInvoiceDto } from './subscriptions.dto.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 
 /** The offer: public text; accepted only by the head's KEP on the acceptance document. */
@@ -91,6 +91,14 @@ export class SubscriptionsController {
   @Post('invoices')
   renew(@CurrentUser() user: AuthUser): Promise<InvoiceView> {
     return this.subscriptions.renew(user);
+  }
+
+  /** The invoice by mail with its .docx — to the accountant who pays, or to the heads of the legal entity. */
+  @AllowUnpaid()
+  @Post('invoices/:id/send')
+  @HttpCode(200)
+  send(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SendInvoiceDto, @CurrentUser() user: AuthUser) {
+    return this.subscriptions.sendInvoice(id, dto.email, user);
   }
 
   @AllowUnpaid()

@@ -9,7 +9,7 @@ import { AuthService } from '../../../shared/services/auth.service';
   selector: 'app-account-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, RouterLink, IconComponent, CopyrightComponent],
-  host: { class: 'flex min-h-screen flex-col bg-canvas' },
+  host: { class: 'flex min-h-screen flex-col' },
   templateUrl: './account-layout.component.html',
 })
 export class AccountLayoutComponent {

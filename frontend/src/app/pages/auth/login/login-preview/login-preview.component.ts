@@ -11,16 +11,12 @@ import { PREVIEW_NOTICE, PREVIEW_PEOPLE, PREVIEW_TONES } from './login-preview.c
   host: { class: 'block', 'aria-hidden': 'true' },
   template: `
     <div class="relative pb-16">
-      <div
-        class="rounded-2xl border border-white/10 bg-white/[0.06] p-4 shadow-2xl shadow-black/30 backdrop-blur-sm"
-      >
+      <div class="ui-preview-frame">
         <div class="mb-3 flex items-center gap-2 px-1">
           <span class="text-[13px] font-medium text-white/90">Персональний облік</span>
-          <span class="ml-auto text-[11px] tracking-wide text-white/50 uppercase"
-            >Військовозобов’язані · 37</span
-          >
+          <span class="ml-auto text-[11px] text-white/50">Військовозобов’язані · 37</span>
         </div>
-        <div class="divide-y divide-line overflow-hidden rounded-xl bg-white text-ink shadow-sm">
+        <div class="divide-y divide-line overflow-hidden rounded-xl bg-surface text-ink shadow-sm">
           @for (p of people; track p.name) {
             <div class="flex items-center gap-3 px-3.5 py-2.5">
               <span
@@ -43,7 +39,7 @@ import { PREVIEW_NOTICE, PREVIEW_PEOPLE, PREVIEW_TONES } from './login-preview.c
         </div>
       </div>
       <div
-        class="absolute right-6 bottom-0 w-72 rounded-xl bg-white p-3.5 text-ink shadow-xl shadow-black/30 ring-1 ring-black/5"
+        class="absolute right-6 bottom-0 w-72 rounded-xl bg-surface p-3.5 text-ink shadow-xl shadow-black/30 ring-1 ring-ink/5"
       >
         <div class="flex items-center gap-2">
           <span class="grid size-6 place-items-center rounded-md bg-brand-100 text-brand-700">

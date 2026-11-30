@@ -70,7 +70,13 @@ export class MailService {
   }
 
   /** Sends one letter; recipients go to Bcc so they do not see each other's addresses. */
-  async send(to: string[], subject: string, text: string): Promise<boolean> {
+  /** `file` — the invoice (.docx) of a letter about the payment. */
+  async send(
+    to: string[],
+    subject: string,
+    text: string,
+    file?: { filename: string; content: Buffer; contentType: string },
+  ): Promise<boolean> {
     const recipients = [...new Set(to.map((x) => x.trim().toLowerCase()).filter(Boolean))];
     if (!recipients.length) return false;
     if (!this.configured) {
@@ -87,6 +93,7 @@ export class MailService {
       bcc: recipients,
       subject,
       text: `${text}\n\n—\nВійськовий облік · ${this.env.appUrl}\nЛист надіслано автоматично. Відписатися: Профіль → «Отримувати сповіщення на пошту».`,
+      attachments: file ? [{ filename: file.filename, content: file.content, contentType: file.contentType }] : [],
     });
     return true;
   }

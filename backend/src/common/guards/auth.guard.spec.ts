@@ -28,7 +28,7 @@ let guard: AuthGuard;
 const PAYLOAD = { sub: 'u1', ver: 1, sst: 1, via: 'password' };
 
 function context(cookies: Record<string, string> = { mr_session: 'token' }) {
-  const req: Record<string, unknown> = { cookies };
+  const req: Record<string, unknown> = { cookies, method: 'GET' };
   const res = {};
   const ctx = {
     getHandler: () => () => undefined,
@@ -179,5 +179,47 @@ describe('AuthGuard: обмеження доступу', () => {
     account({ role: 'ADMIN', legalEntityId: null, modules: [] });
     expect(await code(guard.canActivate(context().ctx))).toBe('passed');
     expect(gate.gate).not.toHaveBeenCalled();
+  });
+
+  it('сервісний доступ головного адміністратора: одна компанія, лише перегляд, без його повноважень', async () => {
+    account({ role: 'ADMIN', legalEntityId: null, modules: [] });
+    const until = Math.floor(Date.now() / 1000) + 600;
+    const sup = { reason: 'Звернення №42: не формується звіт', until };
+    (sessions.verify as ReturnType<typeof vi.fn>).mockResolvedValue({ ...PAYLOAD, ent: 'le2', sup });
+    const { ctx, req } = context();
+    req.method = 'GET';
+    expect(await guard.canActivate(ctx)).toBe(true);
+    expect(req.user).toMatchObject({
+      role: 'ENTITY_ADMIN',
+      legalEntityId: 'le2',
+      support: { legalEntityId: 'le2', reason: sup.reason, until },
+    });
+    // changes — refused
+    const write = context();
+    write.req.method = 'POST';
+    expect(await code(guard.canActivate(write.ctx))).toBe('Сервісний доступ — лише перегляд');
+    // the routes of the main administrator — refused
+    meta[ROLES] = ['ADMIN'];
+    expect(await code(guard.canActivate(context().ctx))).toBe('Недостатньо прав');
+    delete meta[ROLES];
+    // refreshed — with the company and the end of the access
+    (sessions.shouldRefresh as ReturnType<typeof vi.fn>).mockReturnValueOnce(true);
+    await guard.canActivate(context().ctx);
+    expect(sessions.issue).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: 'u1', legalEntityId: 'le2' }),
+      1,
+      'password',
+      sup,
+      null,
+    );
+  });
+
+  it('сервісний доступ не головного адміністратора чи прострочений — 401', async () => {
+    account();
+    const sup = { reason: 'Звернення №42: не формується звіт', until: Math.floor(Date.now() / 1000) + 600 };
+    (sessions.verify as ReturnType<typeof vi.fn>).mockResolvedValue({ ...PAYLOAD, ent: 'le2', sup });
+    expect(await code(guard.canActivate(context().ctx))).toContain('Сервісний доступ завершився');
+    expect(sessions.clear).toHaveBeenCalled();
   });
 });

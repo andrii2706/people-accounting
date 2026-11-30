@@ -2,7 +2,10 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, type Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
-import { addDays, formatUa, todayIso, yearOf } from '../common/utils/dates.utils.js';
+import { addDays, daysBetween, formatUa, todayIso, yearOf } from '../common/utils/dates.utils.js';
+import { loadEnv } from '../config/env.js';
+import { bankSourceOf } from './bank/bank-sources.js';
+import { money } from './utils/amount-words.utils.js';
 import { buildInvoice } from '../documents/invoice.builder.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -16,6 +19,7 @@ import type {
   SellerDetails,
   SubscriptionView,
   TermsDocument,
+  VendorEntityRow,
   VendorSubscriptionRow,
 } from '../shared/interfaces/subscription.interface.js';
 import { User } from '../users/user.entity.js';
@@ -34,6 +38,7 @@ import {
   PLAN_DESCRIPTIONS,
   PLAN_LABELS,
   PLAN_MONTHS,
+  RENEW_DAYS,
   PLAN_PERIODS,
   SUBSCRIPTION_MANAGERS,
 } from './subscriptions.constants.js';
@@ -59,6 +64,7 @@ const ENTITY_NOT_FOUND = 'Юридичну особу не знайдено';
 @Injectable()
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name);
+  private readonly env = loadEnv();
 
   constructor(
     @InjectRepository(Subscription) private readonly subs: Repository<Subscription>,
@@ -159,7 +165,8 @@ export class SubscriptionsService {
     return user.legalEntityId ? this.entities.findOneBy({ id: user.legalEntityId }) : null;
   }
 
-  private toInvoiceView(i: Invoice): InvoiceView {
+  toInvoiceView(i: Invoice): InvoiceView {
+    const today = todayIso();
     return {
       id: i.id,
       number: i.number,
@@ -172,6 +179,9 @@ export class SubscriptionsService {
       vatAmount: i.vatAmount,
       status: i.status,
       paidAt: i.paidAt,
+      overdue: i.status === 'ISSUED' && i.dueDate < today,
+      paidHow: i.paidHow ?? null,
+      sentAt: i.sentAt?.toISOString() ?? null,
       legalEntityId: i.legalEntityId,
       buyerName: i.buyer?.name ?? '',
     };
@@ -197,6 +207,7 @@ export class SubscriptionsService {
       invoices: invoices.map((i) => this.toInvoiceView(i)),
       canManage: SUBSCRIPTION_MANAGERS.includes(user.role) && !!entity?.billingRequired,
       sellerReady: settings.ready,
+      bankAuto: !!bankSourceOf(this.env),
     };
   }
 
@@ -259,12 +270,12 @@ export class SubscriptionsService {
       );
     } else if (settings.ready) {
       await this.invoices.update({ subscriptionId: sub.id, status: 'ISSUED' }, { status: 'CANCELLED' });
-      await this.issue(sub, entity, plan, PLAN_MONTHS[plan], this.planPrice(settings, plan), user);
+      await this.issue(sub, entity, plan, PLAN_MONTHS[plan], this.requiredPrice(settings, plan), user);
     }
     return this.view(user);
   }
 
-  private planPrice(settings: BillingSettingsView, plan: Exclude<PlanCode, 'ENTERPRISE'>): number {
+  private requiredPrice(settings: BillingSettingsView, plan: Exclude<PlanCode, 'ENTERPRISE'>): number {
     const price = plan === 'MONTHLY' ? settings.monthlyPrice : settings.yearlyPrice;
     if (price === null) throw new BadRequestException('Ціну тарифу ще не встановлено');
     return price;
@@ -285,7 +296,7 @@ export class SubscriptionsService {
     if (!settings.ready)
       throw new BadRequestException('Постачальник ще не заповнив реквізити — рахунок буде доступний згодом');
     return this.toInvoiceView(
-      await this.issue(sub, entity, sub.plan, PLAN_MONTHS[sub.plan], this.planPrice(settings, sub.plan), user),
+      await this.issue(sub, entity, sub.plan, PLAN_MONTHS[sub.plan], this.requiredPrice(settings, sub.plan), user),
     );
   }
 
@@ -338,6 +349,7 @@ export class SubscriptionsService {
         enterpriseNote: s.enterpriseNote,
         unpaidInvoices: unpaidBySub.get(s.id) ?? 0,
         createdAt: s.createdAt.toISOString(),
+        billingRequired: !!e?.billingRequired,
       };
     });
   }
@@ -355,6 +367,51 @@ export class SubscriptionsService {
     const sub = await this.subs.findOneBy({ id });
     if (!sub) throw new NotFoundException('Підписку не знайдено');
     return sub;
+  }
+
+  /** Every legal entity with its switch «оплата в модулі» — the vendor chooses whom to bill here. */
+  async vendorEntities(): Promise<VendorEntityRow[]> {
+    const rows = await this.entities.find({
+      select: { id: true, shortName: true, fullName: true, edrpou: true, billingRequired: true },
+    });
+    return rows
+      .map((e) => ({
+        id: e.id,
+        name: e.shortName || e.fullName,
+        code: e.edrpou,
+        billingRequired: !!e.billingRequired,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+  }
+
+  /**
+   * The vendor turns the payment in the module on / off. On: the legal entity gets its subscription with a free
+   * period from today (when it has none yet) — its head sees «Оплата» and chooses a plan. Off: works by a separate
+   * agreement again; the subscription and the invoices stay.
+   */
+  async setBillingRequired(id: string, required: boolean, by: AuthUser): Promise<VendorEntityRow> {
+    const entity = await this.entities.findOneBy({ id });
+    if (!entity) throw new NotFoundException(ENTITY_NOT_FOUND);
+    const before = !!entity.billingRequired;
+    if (before !== required) {
+      await this.entities.update(id, { billingRequired: required });
+      await this.audit.log('legal_entity', id, 'UPDATE', { billingRequired: [before, required] }, by);
+    }
+    if (required && !(await this.subs.findOneBy({ legalEntityId: id }))) {
+      const settings = await this.settings();
+      const sub = await this.subs.save(
+        this.subs.create({
+          legalEntityId: id,
+          ownerUserId: null,
+          plan: 'MONTHLY',
+          trialUntil: addDays(todayIso(), Math.max(0, settings.trialDays - 1)),
+          paidUntil: null,
+        }),
+      );
+      await this.audit.log('subscription', sub.id, 'CREATE', { trialUntil: [null, sub.trialUntil] }, by);
+    }
+    this.gate.forget(id);
+    return { id, name: entity.shortName || entity.fullName, code: entity.edrpou, billingRequired: required };
   }
 
   async extendTrial(id: string, until: string, by: AuthUser) {
@@ -381,15 +438,28 @@ export class SubscriptionsService {
     return this.toInvoiceView(await this.issue(sub, entity, sub.plan, dto.months, dto.total, by, dto.description));
   }
 
-  /** The money came: the access is extended to the end of the invoice period. */
+  /** The vendor marks the money came (a payment the bank did not show: cash, another account). */
   async markPaid(invoiceId: string, paidAt: string | undefined, by: AuthUser): Promise<InvoiceView> {
     const inv = await this.invoices.findOneBy({ id: invoiceId });
     if (!inv) throw new NotFoundException('Рахунок не знайдено');
+    return this.toInvoiceView(await this.pay(inv, { paidAt: paidAt ?? todayIso(), how: 'manual', txId: null, by }));
+  }
+
+  /**
+   * The money came: the access is extended to the end of the invoice period, the plan follows the invoice, the
+   * heads get a letter. The statement of the bank (BankService) and the vendor — the same way.
+   */
+  async pay(
+    inv: Invoice,
+    p: { paidAt: string; how: 'bank' | 'manual'; txId: string | null; by: AuthUser | null },
+  ): Promise<Invoice> {
     if (inv.status !== 'ISSUED') throw new BadRequestException('Оплаченим можна позначити лише виставлений рахунок');
     if (!inv.subscriptionId) throw new BadRequestException('Підписку цього рахунку видалено разом з юрособою');
     const sub = await this.subscription(inv.subscriptionId);
     inv.status = 'PAID';
-    inv.paidAt = paidAt ?? todayIso();
+    inv.paidAt = p.paidAt;
+    inv.paidHow = p.how;
+    inv.bankTransactionId = p.txId;
     const before = sub.paidUntil;
     sub.paidUntil = paidUntilAfter(sub.paidUntil, inv.periodTo);
     sub.plan = inv.plan;
@@ -402,10 +472,21 @@ export class SubscriptionsService {
       'invoice',
       inv.id,
       'UPDATE',
-      { status: ['ISSUED', 'PAID'], paidUntil: [before, sub.paidUntil] },
-      by,
+      { status: ['ISSUED', 'PAID'], paidUntil: [before, sub.paidUntil], paidHow: [null, p.how] },
+      p.by,
     );
-    return this.toInvoiceView(inv);
+    if (inv.legalEntityId) {
+      await this.toManagers(
+        inv.legalEntityId,
+        'Оплату отримано',
+        [
+          `Рахунок № ${inv.number} на ${money(inv.total)} грн оплачено.`,
+          `Доступ до «Військового обліку» — до ${formatUa(sub.paidUntil)} включно.`,
+          `Оплата: ${this.env.appUrl.replace(/\/$/, '')}/account/subscription`,
+        ].join('\n'),
+      );
+    }
+    return inv;
   }
 
   async cancel(invoiceId: string, by: AuthUser): Promise<InvoiceView> {
@@ -428,14 +509,15 @@ export class SubscriptionsService {
    * A new invoice with the next number of the year (one at a time — an advisory lock per year).
    * The seller and the buyer are copied into it.
    */
-  private async issue(
+  async issue(
     sub: Subscription,
     entity: LegalEntity,
     plan: PlanCode,
     months: number,
     total: number,
-    by: AuthUser,
+    by: AuthUser | null,
     description?: string,
+    letter: 'issued' | 'renew' | 'none' = 'issued',
   ): Promise<Invoice> {
     const settings = await this.settings();
     const today = todayIso();
@@ -472,7 +554,7 @@ export class SubscriptionsService {
           status: 'ISSUED',
           seller: settings.seller,
           buyer: this.buyer(entity),
-          createdBy: by.email,
+          createdBy: by?.email ?? 'система',
         }),
       );
     });
@@ -483,7 +565,149 @@ export class SubscriptionsService {
       { number: [null, saved.number], total: [null, saved.total] },
       by,
     );
+    if (letter !== 'none') {
+      const until = sub.paidUntil && sub.paidUntil > sub.trialUntil ? sub.paidUntil : sub.trialUntil;
+      const lines =
+        letter === 'renew'
+          ? [
+              `Доступ до «Військового обліку» оплачено до ${formatUa(until)}. Щоб працювати далі без перерви, оплатіть рахунок № ${saved.number} на ${money(saved.total)} грн до ${formatUa(saved.dueDate)}.`,
+            ]
+          : [
+              `Виставлено рахунок № ${saved.number} на ${money(saved.total)} грн. Оплатіть до ${formatUa(saved.dueDate)}.`,
+            ];
+      lines.push(
+        'Вкажіть номер рахунку в призначенні платежу — оплата зарахується сама. Рахунок у вкладенні (.docx).',
+        `Оплата: ${this.env.appUrl.replace(/\/$/, '')}/account/subscription`,
+      );
+      const sent = await this.toManagers(
+        entity.id,
+        letter === 'renew' ? 'Продовження доступу' : `Рахунок № ${saved.number}`,
+        lines.join('\n'),
+        await this.attachment(saved),
+      );
+      if (sent) {
+        saved.sentAt = new Date();
+        await this.invoices.update(saved.id, { sentAt: saved.sentAt });
+      }
+    }
     return saved;
+  }
+
+  private async attachment(inv: Invoice) {
+    return {
+      filename: `Рахунок ${inv.number}.docx`,
+      content: await buildInvoice(inv),
+      contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    };
+  }
+
+  private async managerEmails(legalEntityId: string | null): Promise<string[]> {
+    if (!legalEntityId) return [];
+    const heads = await this.users.find({
+      where: { legalEntityId, isActive: true, role: In(SUBSCRIPTION_MANAGERS) },
+      select: { email: true },
+    });
+    return heads.map((h) => h.email);
+  }
+
+  /** The heads of the legal entity — they pay. true — the letter went. */
+  private async toManagers(
+    legalEntityId: string,
+    subject: string,
+    text: string,
+    file?: { filename: string; content: Buffer; contentType: string },
+  ): Promise<boolean> {
+    const to = await this.managerEmails(legalEntityId);
+    if (!to.length) return false;
+    return this.notifications.sendTo(to, subject, text, file);
+  }
+
+  /** The invoice by mail with its .docx — to the accountant who pays, or to the heads of the legal entity. */
+  async sendInvoice(id: string, to: string | undefined, user: AuthUser) {
+    const inv = await this.invoices.findOneBy({ id });
+    const own = !!inv && user.legalEntityId === inv.legalEntityId && SUBSCRIPTION_MANAGERS.includes(user.role);
+    if (!inv || !(own || user.role === 'ADMIN' || user.role === 'VENDOR')) {
+      throw new NotFoundException('Рахунок не знайдено');
+    }
+    if (inv.status !== 'ISSUED') throw new BadRequestException('Надіслати можна лише неоплачений рахунок');
+    const recipients = to ? [to.trim().toLowerCase()] : await this.managerEmails(inv.legalEntityId);
+    if (!recipients.length) throw new BadRequestException('Немає кому надіслати — вкажіть email');
+    const text = [
+      `Рахунок № ${inv.number} на ${money(inv.total)} грн за доступ до «Військового обліку» для ${inv.buyer?.name ?? ''} — у вкладенні (.docx).`,
+      `Оплатіть до ${formatUa(inv.dueDate)} і вкажіть номер рахунку в призначенні платежу — оплата зарахується сама.`,
+    ].join('\n');
+    const sent = await this.notifications.sendTo(
+      recipients,
+      `Рахунок № ${inv.number}`,
+      text,
+      await this.attachment(inv),
+    );
+    if (!sent) throw new BadRequestException('Пошту не налаштовано (SMTP_URL / MAIL_FROM)');
+    inv.sentAt = new Date();
+    await this.invoices.update(inv.id, { sentAt: inv.sentAt });
+    await this.audit.log('invoice', inv.id, 'UPDATE', { sentAt: [null, inv.sentAt.toISOString()] }, user);
+    return { sentTo: recipients.length, invoice: this.toInvoiceView(inv) };
+  }
+
+  /** The price of a plan; null — not offered (Enterprise — as agreed). */
+  planPrice(settings: BillingSettingsView, plan: PlanCode): number | null {
+    if (plan === 'ENTERPRISE') return null;
+    return plan === 'MONTHLY' ? settings.monthlyPrice : settings.yearlyPrice;
+  }
+
+  /** The subscription of a legal entity that pays here — created (monthly, its free period) when it has none. */
+  async subscriptionOf(entity: LegalEntity): Promise<Subscription> {
+    const found = await this.subs.findOneBy({ legalEntityId: entity.id });
+    if (found) return found;
+    const settings = await this.settings();
+    const registered = entity.createdAt ? entity.createdAt.toISOString().slice(0, 10) : todayIso();
+    return this.subs.save(
+      this.subs.create({
+        legalEntityId: entity.id,
+        ownerUserId: null,
+        plan: 'MONTHLY',
+        trialUntil: addDays(registered, Math.max(0, settings.trialDays - 1)),
+        paidUntil: null,
+      }),
+    );
+  }
+
+  /**
+   * The next period before the paid one ends: a monthly or yearly plan whose access ends within RENEW_DAYS and has
+   * no invoice waiting gets the invoice by mail (the morning reading of the bank runs it).
+   */
+  async renewDue(today = todayIso()): Promise<number> {
+    const settings = await this.settings();
+    if (!settings.ready) return 0;
+    const [subs, open, entities] = await Promise.all([
+      this.subs.find(),
+      this.invoices.find({ where: { status: 'ISSUED' }, select: { id: true, subscriptionId: true } }),
+      this.entities.find({ where: { billingRequired: true } }),
+    ]);
+    const waiting = new Set(open.map((i) => i.subscriptionId));
+    const entityOf = new Map(entities.map((e) => [e.id, e]));
+    let issued = 0;
+    for (const sub of subs) {
+      const entity = entityOf.get(sub.legalEntityId);
+      if (!entity || sub.plan === 'ENTERPRISE' || waiting.has(sub.id)) continue;
+      const until = sub.paidUntil && sub.paidUntil > sub.trialUntil ? sub.paidUntil : sub.trialUntil;
+      const left = daysBetween(today, until);
+      if (left < 0 || left > RENEW_DAYS) continue;
+      const total = this.planPrice(settings, sub.plan);
+      if (total === null) continue;
+      await this.issue(
+        sub,
+        entity,
+        sub.plan,
+        PLAN_MONTHS[sub.plan as Exclude<PlanCode, 'ENTERPRISE'>],
+        total,
+        null,
+        undefined,
+        'renew',
+      );
+      issued++;
+    }
+    return issued;
   }
 
   /** Letters to the vendor: the vendor accounts and the e-mail of the seller. */

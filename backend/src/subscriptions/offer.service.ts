@@ -125,7 +125,7 @@ export class OfferService {
     await this.entities.update(entity.id, { offerVersion: TERMS_VERSION, offerSignedAt: now });
     this.gate.forget(entity.id);
     await this.audit.log(
-      'legal_entity',
+      'legal-entity',
       entity.id,
       'OFFER_SIGNED',
       { version: [null, TERMS_VERSION], signer: [null, check.signer.fullName], kep: [null, check.level] },

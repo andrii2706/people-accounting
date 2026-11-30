@@ -31,6 +31,8 @@ import { TckPostalCodes1793310000000 } from './1793310000000-TckPostalCodes.js';
 import { QuotaPercent1793300000000 } from './1793300000000-QuotaPercent.js';
 import { PasswordResetTokens1793290000000 } from './1793290000000-PasswordResetTokens.js';
 import { InboxReads1793240000000 } from './1793240000000-InboxReads.js';
+import { PortalAccess1793460000000 } from './1793460000000-PortalAccess.js';
+import { BankSync1793470000000 } from './1793470000000-BankSync.js';
 
 /** Migration registry. Add a new migration here after generating it. */
 export const MIGRATIONS: Function[] = [
@@ -67,4 +69,6 @@ export const MIGRATIONS: Function[] = [
   NoticeGrounds1793430000000,
   Letterhead1793440000000,
   FieldHistoryQuota1793450000000,
+  PortalAccess1793460000000,
+  BankSync1793470000000,
 ];

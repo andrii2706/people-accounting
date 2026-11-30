@@ -48,7 +48,7 @@
         @if (counts().get(v.value); as n) {
           @if (v.value === 'attention' && n) {
             <span
-              class="ml-1 rounded-full bg-[#fbe9e7] px-1.5 text-[11px] font-semibold text-danger"
+              class="ml-1 rounded-full bg-danger/10 px-1.5 text-[11px] font-semibold text-danger"
               >{{ n }}</span
             >
           } @else {
@@ -92,7 +92,7 @@
       </span>
     } @else {
       <label
-        class="relative cursor-pointer rounded-full border border-dashed border-[#c9c8bf] bg-surface px-3 py-1 text-[13px] text-[#3a3f34] hover:border-brand-500"
+        class="relative cursor-pointer rounded-full border border-dashed border-line-strong bg-surface px-3 py-1 text-[13px] text-ink hover:border-brand-500"
       >
         + Категорія
         <select
@@ -123,7 +123,7 @@
       </span>
     } @else {
       <label
-        class="relative cursor-pointer rounded-full border border-dashed border-[#c9c8bf] bg-surface px-3 py-1 text-[13px] text-[#3a3f34] hover:border-brand-500"
+        class="relative cursor-pointer rounded-full border border-dashed border-line-strong bg-surface px-3 py-1 text-[13px] text-ink hover:border-brand-500"
       >
         + Група списку
         <select
@@ -150,7 +150,7 @@
       @if (auth.canEdit()) {
         <a
           routerLink="/notifications"
-          class="btn cursor-pointer bg-white btn-sm text-ink hover:bg-white/90"
+          class="btn cursor-pointer bg-surface btn-sm text-ink hover:bg-white/90"
         >
           <app-icon name="send" [size]="15" /> Сформувати лист ТЦК
         </a>
@@ -209,7 +209,7 @@
               <td>
                 <div class="flex items-center gap-2.5">
                   <span
-                    class="grid size-8 shrink-0 place-items-center rounded-full bg-sunken text-xs font-semibold text-[#3a3f34]"
+                    class="grid size-8 shrink-0 place-items-center rounded-full bg-sunken text-xs font-semibold text-ink"
                     >{{ initials(e) }}</span
                   >
                   <a
@@ -324,7 +324,7 @@
                 <div class="flex items-center gap-2.5">
                   <span
                     class="grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold"
-                    [class]="active ? 'bg-brand-600 text-white' : 'bg-sunken text-[#3a3f34]'"
+                    [class]="active ? 'bg-brand-600 text-on-brand' : 'bg-sunken text-ink'"
                     >{{ initials(e) }}</span
                   >
                   <div class="min-w-0">

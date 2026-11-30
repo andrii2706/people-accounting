@@ -378,7 +378,7 @@
       </div>
       <div #previewBox class="rounded-lg bg-sunken p-4">
         <div
-          class="mx-auto overflow-hidden shadow-md ring-1 ring-black/10"
+          class="mx-auto overflow-hidden shadow-md ring-1 ring-ink/10"
           [style.width.px]="previewWidth()"
           [style.height.px]="previewHeight()"
         >
@@ -391,7 +391,7 @@
         Відправник — реквізити юрособи, отримувач — ТЦК, де обліковано найбільше її працівників.
       </p>
       @if (problems().length) {
-        <ul class="mt-3 space-y-1 rounded-lg bg-[#fbe9e7] p-3 text-sm text-danger" role="alert">
+        <ul class="mt-3 space-y-1 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">
           @for (p of problems(); track p.field + p.message) {
             <li>{{ p.message }}</li>
           }

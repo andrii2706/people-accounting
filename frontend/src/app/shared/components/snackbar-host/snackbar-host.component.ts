@@ -18,7 +18,7 @@ import { ToastService } from '../../services/toast.service';
   template: `
     @for (t of toasts.toasts(); track t.id) {
       <div
-        class="pointer-events-auto flex w-full items-center gap-3 rounded-[14px] border border-[#e4e3dc] bg-white py-2.5 pr-2 pl-4 text-[#1b1f17] shadow-[0_12px_32px_rgba(27,31,23,0.14)] motion-safe:animate-[snackbar-in_180ms_ease-out]"
+        class="pointer-events-auto flex w-full items-center gap-3 rounded-[14px] border border-line bg-surface py-2.5 pr-2 pl-4 text-ink shadow-[0_12px_32px_rgba(27,31,23,0.14)] motion-safe:animate-[snackbar-in_180ms_ease-out]"
         [attr.role]="t.kind === 'error' ? 'alert' : 'status'"
         (mouseenter)="toasts.pause(t.id)"
         (mouseleave)="toasts.resume(t.id)"
@@ -61,17 +61,15 @@ import { ToastService } from '../../services/toast.service';
           @if (a.href) {
             <a
               [href]="a.href"
-              class="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-sm font-semibold text-[var(--snackbar-action,#4f5f37)] no-underline hover:bg-black/5"
+              class="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-sm font-semibold text-[var(--snackbar-action,#4f5f37)] no-underline hover:bg-ink/5"
               (click)="toasts.dismiss(t.id)"
               >{{ a.label }}</a
             >
           } @else {
             <button
               type="button"
-              class="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-sm font-semibold hover:bg-black/5"
-              [class]="
-                t.kind === 'error' ? 'text-[#b42318]' : 'text-[var(--snackbar-action,#4f5f37)]'
-              "
+              class="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-sm font-semibold hover:bg-ink/5"
+              [class]="t.kind === 'error' ? 'text-danger' : 'text-[var(--snackbar-action,#4f5f37)]'"
               (click)="toasts.act(t)"
             >
               {{ a.label }}
@@ -86,7 +84,7 @@ import { ToastService } from '../../services/toast.service';
             class="shrink-0 -rotate-90"
             aria-hidden="true"
           >
-            <circle cx="11" cy="11" r="9" fill="none" stroke="#e4e3dc" stroke-width="2" />
+            <circle cx="11" cy="11" r="9" fill="none" stroke="var(--ui-line)" stroke-width="2" />
             <circle
               cx="11"
               cy="11"
@@ -103,7 +101,7 @@ import { ToastService } from '../../services/toast.service';
         } @else if (t.action || t.kind === 'error' || t.duration === null) {
           <button
             type="button"
-            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[#5d6356] hover:bg-black/5 hover:text-[#1b1f17]"
+            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-ink/5 hover:text-ink"
             aria-label="Закрити"
             (click)="toasts.dismiss(t.id)"
           >
@@ -130,10 +128,10 @@ export class SnackbarHostComponent {
 
   protected dot(t: Toast): string {
     return {
-      success: 'bg-[#4f8a3c]',
-      info: 'bg-[#3b6ea5]',
-      warning: 'bg-[#c27a1a]',
-      error: 'bg-[#c4321f]',
+      success: 'bg-ok',
+      info: 'bg-info',
+      warning: 'bg-warning',
+      error: 'bg-danger',
     }[t.kind];
   }
 

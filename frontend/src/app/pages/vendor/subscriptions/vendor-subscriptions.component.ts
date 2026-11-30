@@ -1,5 +1,5 @@
 import { ConfirmService } from '../../../shared/services/confirm.service';
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { ActionsMenuComponent } from '../../../shared/components/actions-menu/actions-menu.component';
 import type { MenuAction } from '../../../shared/interfaces/ui.interface';
@@ -52,6 +52,11 @@ export class VendorSubscriptionsComponent {
   protected readonly total = signal('');
   protected readonly description = signal('');
   protected readonly busy = signal(false);
+  /** Legal entities that do not pay here yet — the vendor may turn the payment on. */
+  protected readonly notPaying = computed(() =>
+    this.data().entities.filter((e) => !e.billingRequired),
+  );
+  protected readonly entityToBill = signal('');
 
   protected select(row: VendorSubscriptionRow) {
     this.selectedId.set(this.selectedId() === row.id ? null : row.id);
@@ -72,6 +77,37 @@ export class VendorSubscriptionsComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected turnOn() {
+    const id = this.entityToBill();
+    const entity = this.notPaying().find((e) => e.id === id);
+    if (!entity) {
+      this.toast.error('Оберіть юрособу');
+      return;
+    }
+    void this.run(async () => {
+      await this.service.setRequired(id, true);
+      this.entityToBill.set('');
+    }, `${entity.name}: оплату в модулі увімкнено — керівник бачить «Оплата»`);
+  }
+
+  protected async setRequired(row: VendorSubscriptionRow, required: boolean) {
+    if (!row.legalEntityId) return;
+    if (!required) {
+      const ok = await this.dialogs.confirm({
+        title: `Вимкнути оплату для ${row.entityName}?`,
+        text: 'Юрособа працюватиме за окремим договором: доступ не закриватиметься, нові рахунки не формуватимуться. Виставлені рахунки лишаються.',
+        confirmLabel: 'Вимкнути оплату',
+        cancelLabel: 'Залишити',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    void this.run(
+      () => this.service.setRequired(row.legalEntityId!, required),
+      required ? 'Оплату в модулі увімкнено' : 'Оплату в модулі вимкнено',
+    );
   }
 
   protected extendTrial(row: VendorSubscriptionRow) {
@@ -110,6 +146,12 @@ export class VendorSubscriptionsComponent {
     if (inv.status === 'ISSUED')
       actions.push(
         {
+          label: 'Надіслати керівникам юрособи',
+          icon: 'mail',
+          disabled: this.busy(),
+          run: () => this.send(inv),
+        },
+        {
           label: 'Позначити оплаченим',
           icon: 'check',
           disabled: this.busy(),
@@ -124,6 +166,13 @@ export class VendorSubscriptionsComponent {
         },
       );
     return actions;
+  }
+
+  protected send(inv: InvoiceView) {
+    void this.run(
+      () => this.service.sendInvoice(inv.id),
+      `Рахунок № ${inv.number} надіслано керівникам юрособи`,
+    );
   }
 
   protected markPaid(inv: InvoiceView) {

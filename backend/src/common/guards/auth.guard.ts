@@ -10,7 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Response } from 'express';
 import type { Repository } from 'typeorm';
 import { SessionService } from '../../auth/session.service.js';
-import { modulesOf, toAuthUser } from '../../auth/utils/auth.utils.js';
+import { modulesOf, sessionUser, toAuthUser } from '../../auth/utils/auth.utils.js';
 import { MODULE_NOT_CONNECTED } from '../../platform/contracts/session.js';
 import { BILLING_BLOCKED_MESSAGE, BILLING_DEBT_CODE } from '../../billing/billing.constants.js';
 import { BillingService } from '../../billing/billing.service.js';
@@ -32,7 +32,9 @@ import {
   IS_PUBLIC,
   NO_LEGAL_ENTITY,
   PASSWORD_CHANGE_REQUIRED,
+  READ_METHODS,
   ROLES,
+  SUPPORT_READ_ONLY,
 } from '../constants/auth.constants.js';
 
 /**
@@ -88,7 +90,14 @@ export class AuthGuard implements CanActivate {
       await this.users.update(user.id, { mustChangePassword: true });
       user.mustChangePassword = true;
     }
-    req.user = toAuthUser(user, await this.offers.accepted(user));
+    const current = sessionUser(toAuthUser(user, await this.offers.accepted(user)), payload);
+    if (!current) {
+      this.sessions.clear(res);
+      throw new UnauthorizedException('Сервісний доступ завершився, увійдіть знову');
+    }
+    req.user = current;
+    // a support access of the main administrator: one company, read-only (the reason is in its journal)
+    if (current.support && !READ_METHODS.includes(req.method)) throw new ForbiddenException(SUPPORT_READ_ONLY);
 
     // «Військовий облік» is one application of the domain: an account without it (only «Кадровий облік») is let
     // in only to the sign-in service (/api/auth/*)
@@ -176,11 +185,15 @@ export class AuthGuard implements CanActivate {
       }
     }
 
+    // the role the session works with (a support access — the administrator of one company, not the main one)
     const roles = this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES, targets);
-    if (roles?.length && !roles.includes(user.role)) throw new ForbiddenException('Недостатньо прав');
+    if (roles?.length && !roles.includes(current.role)) throw new ForbiddenException('Недостатньо прав');
 
-    // sliding idle timeout
-    if (this.sessions.shouldRefresh(payload)) await this.sessions.issue(res, user, payload.sst, payload.via);
+    // sliding idle timeout (a support access — never past its end)
+    if (this.sessions.shouldRefresh(payload)) {
+      const subject = current.support ? { ...user, legalEntityId: current.support.legalEntityId } : user;
+      await this.sessions.issue(res, subject, payload.sst, payload.via, payload.sup ?? null, payload.lim ?? null);
+    }
     return true;
   }
 }

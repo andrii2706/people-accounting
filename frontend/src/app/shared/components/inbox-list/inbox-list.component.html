@@ -15,9 +15,7 @@
           >
             {{ item.employeeName }}
           </button>
-          <span class="text-[11px] tracking-wide text-muted uppercase">{{
-            kindLabels[item.kind]
-          }}</span>
+          <span class="text-[11px] text-muted">{{ kindLabels[item.kind] }}</span>
         </p>
         <p class="mt-0.5 text-sm" [class.text-muted]="item.read">{{ item.message }}</p>
       </div>

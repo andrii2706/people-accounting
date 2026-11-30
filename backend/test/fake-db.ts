@@ -479,8 +479,10 @@ export type FakeQueryBuilder = Record<string, (...args: unknown[]) => unknown>;
 function parseConditions(sql: string, params: Row): ((row: Row) => boolean)[] {
   if (/\bOR\b|EXISTS|SELECT/i.test(sql)) return [];
   const out: ((row: Row) => boolean)[] = [];
-  for (const raw of sql.replace(/^\(|\)$/g, '').split(/\s+AND\s+/i)) {
-    const part = raw.trim().replace(/^\(|\)$/g, '');
+  // only a wrapping «( … )» is dropped — not the closing bracket of «LOWER(:p)»
+  const unwrap = (t: string) => (t.startsWith('(') && t.endsWith(')') ? t.slice(1, -1).trim() : t);
+  for (const raw of unwrap(sql.trim()).split(/\s+AND\s+/i)) {
+    const part = unwrap(raw.trim());
     let m: RegExpMatchArray | null;
     if ((m = part.match(/^LOWER\(\w+\.(\w+)\)\s*=\s*LOWER\(:(\w+)\)$/i))) {
       const [, col, p] = m;

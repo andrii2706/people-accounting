@@ -31,20 +31,10 @@
     <ul id="palette-list" role="listbox" class="overflow-y-auto py-2">
       @for (entry of entries(); track entry.id; let i = $index) {
         @if (i === 0 && peopleCount()) {
-          <li
-            class="px-4 pt-1 pb-1 text-[11px] tracking-wider text-muted uppercase"
-            role="presentation"
-          >
-            Працівники
-          </li>
+          <li class="px-4 pt-1 pb-1 text-[11px]r text-muted" role="presentation">Працівники</li>
         }
         @if (i === peopleCount()) {
-          <li
-            class="px-4 pt-2 pb-1 text-[11px] tracking-wider text-muted uppercase"
-            role="presentation"
-          >
-            Дії
-          </li>
+          <li class="px-4 pt-2 pb-1 text-[11px]r text-muted" role="presentation">Дії</li>
         }
         <li
           [id]="'pe-' + entry.id"

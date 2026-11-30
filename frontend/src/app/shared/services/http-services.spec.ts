@@ -476,6 +476,20 @@ httpContract('VendorBillingService', VendorBillingService, [
     response: [],
   },
   {
+    name: 'юрособи для перемикача оплати',
+    run: (s) => s.entities(),
+    method: 'GET',
+    url: 'api/billing/entities',
+    response: [],
+  },
+  {
+    name: 'увімкнути оплату в модулі',
+    run: (s) => s.setRequired('le1', true),
+    method: 'POST',
+    url: 'api/billing/entities/le1/required',
+    body: { required: true },
+  },
+  {
     name: 'продовжити пробний',
     run: (s) => s.extendTrial('s1', '2026-12-31'),
     method: 'POST',

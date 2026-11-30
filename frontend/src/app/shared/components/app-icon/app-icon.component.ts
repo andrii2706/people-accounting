@@ -5,10 +5,10 @@ export type AppIconId = 'portal' | 'oblik' | 'kadry' | 'projects';
 
 /** The gradient of each tile: from the top to the bottom. */
 const TILES: Record<AppIconId, [string, string]> = {
-  portal: ['#3a4231', '#14180f'],
-  oblik: ['#6f8350', '#3e4b2c'],
-  kadry: ['#4c7fb0', '#24476a'],
-  projects: ['#b1662b', '#6b3a15'],
+  portal: ['#7b5cff', '#2f9cf0'],
+  oblik: ['#17b38a', '#2a74d8'],
+  kadry: ['#5b6cf0', '#b45cff'],
+  projects: ['#9b5cff', '#f064aa'],
 };
 
 let seq = 0;
@@ -25,7 +25,7 @@ let seq = 0;
   template: `
     <svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 32 32" class="block">
       @if (locked()) {
-        <rect width="32" height="32" rx="8" fill="#ecebe5" />
+        <rect width="32" height="32" rx="8" fill="#e6e3f1" />
         <rect
           x="9.5"
           y="15"
@@ -33,19 +33,19 @@ let seq = 0;
           height="9.5"
           rx="2"
           fill="none"
-          stroke="#5d6356"
+          stroke="#5d5779"
           stroke-width="2"
         />
         <path
           d="M12.5 15v-3a3.5 3.5 0 0 1 7 0v3"
           fill="none"
-          stroke="#5d6356"
+          stroke="#5d5779"
           stroke-width="2"
           stroke-linecap="round"
         />
       } @else {
         <defs>
-          <linearGradient [attr.id]="gradientId" x1="0" y1="0" x2="0.35" y2="1">
+          <linearGradient [attr.id]="gradientId" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" [attr.stop-color]="tile()[0]" />
             <stop offset="1" [attr.stop-color]="tile()[1]" />
           </linearGradient>
@@ -65,9 +65,17 @@ let seq = 0;
         }
         @switch (app()) {
           @case ('portal') {
-            <rect x="6.5" y="6.5" width="8.5" height="8.5" rx="2.4" fill="#a9bb7f" />
-            <rect x="17" y="6.5" width="8.5" height="8.5" rx="2.4" fill="#8fb5dc" />
-            <rect x="6.5" y="17" width="8.5" height="8.5" rx="2.4" fill="#e0a06c" />
+            <rect
+              x="6.5"
+              y="6.5"
+              width="8.5"
+              height="8.5"
+              rx="2.4"
+              fill="#fff"
+              fill-opacity=".55"
+            />
+            <rect x="17" y="6.5" width="8.5" height="8.5" rx="2.4" fill="#fff" fill-opacity=".8" />
+            <rect x="6.5" y="17" width="8.5" height="8.5" rx="2.4" fill="#fff" fill-opacity=".8" />
             <rect x="17" y="17" width="8.5" height="8.5" rx="2.4" fill="#fff" />
           }
           @case ('oblik') {
@@ -76,11 +84,11 @@ let seq = 0;
               fill="#fff"
             />
             @if (detailed()) {
-              <path d="M16 4.6l9.4 3.7v6.5c0 6.3-4.1 10.8-9.4 12.4z" fill="#e2e8d3" />
+              <path d="M16 4.6l9.4 3.7v6.5c0 6.3-4.1 10.8-9.4 12.4z" fill="#d9f3ea" />
               <path
                 d="M10.8 14.2l5.2 3.6 5.2-3.6"
                 fill="none"
-                stroke="#4f5f37"
+                stroke="#0d6b5a"
                 stroke-width="2.8"
                 stroke-linecap="round"
                 stroke-linejoin="round"

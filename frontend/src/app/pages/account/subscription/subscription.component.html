@@ -1,9 +1,9 @@
 @let d = data();
 <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
   <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Підписка й рахунки</h1>
+    <h1 class="text-2xl font-semibold tracking-tight">Оплата</h1>
     <p class="mt-1 text-sm text-muted">
-      Доступ до системи, тариф і рахунки на оплату вашої юрособи.
+      Доступ до системи, тариф і рахунки на оплату вашої юрособи — і чи оплату вже отримано.
     </p>
   </div>
   @if (canWork()) {
@@ -15,7 +15,12 @@
 
 @if (!d.required) {
   <div class="card p-5 text-sm">
-    Ваша юридична особа працює за окремим договором — рахунки в системі не формуються.
+    <p class="font-semibold">Ваша юрособа не платить у цьому модулі</p>
+    <p class="mt-1 text-muted">
+      Доступ надано за окремим договором (або оплата йде через портал), тож рахунків тут немає й
+      доступ не закриється. Якщо хочете платити тут за тарифом — напишіть постачальнику, він увімкне
+      оплату для вашої юрособи.
+    </p>
   </div>
 } @else {
   <section class="card mb-6 grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
@@ -57,7 +62,7 @@
 
   @if (d.state === 'EXPIRED') {
     <p
-      class="mb-6 rounded-lg border border-danger/20 bg-[#fdf1ef] px-4 py-3 text-sm text-danger"
+      class="mb-6 rounded-lg border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger"
       role="alert"
     >
       Доступ до даних призупинено: пробний період або оплачений строк закінчився. Дані збережено —
@@ -74,9 +79,69 @@
     </p>
   }
 
+  @if (d.canManage && openInvoice(); as inv) {
+    <!-- the invoice to pay now: the file, by mail to the accountant -->
+    <section class="card mb-6 p-5" [class.border-danger]="inv.overdue" aria-labelledby="open-h">
+      <div class="flex flex-wrap items-center gap-4">
+        <span
+          class="grid size-10 shrink-0 place-items-center rounded-full"
+          [class]="inv.overdue ? 'bg-danger/10 text-danger' : 'bg-warning/10 text-warning'"
+        >
+          <app-icon [name]="inv.overdue ? 'alert' : 'clock'" [size]="20" />
+        </span>
+        <div class="min-w-0 flex-[1_1_320px]">
+          <h2 id="open-h" class="font-semibold">
+            Рахунок № {{ inv.number }} на {{ money(inv.total) }} грн
+          </h2>
+          <p class="mt-0.5 text-sm" [class]="inv.overdue ? 'text-danger' : 'text-muted'">
+            {{ inv.overdue ? 'строк оплати минув' : 'оплатити до' }} {{ inv.dueDate | uaDate }} ·
+            період {{ inv.periodFrom | uaDate }} — {{ inv.periodTo | uaDate }}
+          </p>
+          <p class="mt-1 text-xs text-muted">
+            У призначенні платежу вкажіть «Оплата за рахунком № {{ inv.number }}».
+            {{ d.bankAuto ? bankAutoText : bankManualText }}
+          </p>
+        </div>
+        <a class="btn btn-primary cursor-pointer" [href]="invoiceUrl(inv.id)" download
+          ><app-icon name="download" /> Завантажити рахунок</a
+        >
+      </div>
+      <form
+        class="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4"
+        (submit)="send(inv.id, $event)"
+        novalidate
+      >
+        <div class="min-w-[220px] flex-[1_1_260px]">
+          <label class="label" for="send-to">Надіслати рахунок на пошту</label>
+          <input
+            id="send-to"
+            class="input"
+            type="email"
+            autocomplete="email"
+            placeholder="бухгалтер@компанія.ua — або порожньо, керівникам"
+            [value]="sendTo()"
+            (input)="sendTo.set($any($event.target).value)"
+          />
+        </div>
+        <button type="submit" class="btn btn-secondary cursor-pointer" [disabled]="sending()">
+          <app-icon name="mail" /> Надіслати
+        </button>
+        @if (inv.sentAt) {
+          <span class="pb-2.5 text-xs text-muted">надіслано {{ sentText(inv.sentAt) }}</span>
+        }
+      </form>
+    </section>
+  }
+
   <section class="card overflow-x-auto">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-      <h2 class="font-semibold">Рахунки</h2>
+      <div>
+        <h2 class="font-semibold">Рахунки</h2>
+        <p class="mt-0.5 max-w-[70ch] text-xs text-muted">
+          {{ d.bankAuto ? bankAutoText : bankManualText }} За тиждень до кінця оплаченого строку
+          рахунок на наступний період прийде на пошту сам.
+        </p>
+      </div>
       @if (canRenew()) {
         <button
           type="button"
@@ -112,13 +177,16 @@
             <td class="text-sm">
               <span
                 [class.text-ok]="i.status === 'PAID'"
-                [class.text-warning]="i.status === 'ISSUED'"
-                >{{ statusLabels[i.status] }}</span
+                [class.text-warning]="i.status === 'ISSUED' && !i.overdue"
+                [class.text-danger]="i.overdue"
+                >{{ i.overdue ? 'прострочено' : statusLabels[i.status] }}</span
               >
               @if (i.status === 'ISSUED') {
                 <p class="text-xs text-muted">сплатити до {{ i.dueDate | uaDate }}</p>
               } @else if (i.paidAt) {
-                <p class="text-xs text-muted">{{ i.paidAt | uaDate }}</p>
+                <p class="text-xs text-muted">
+                  {{ i.paidAt | uaDate }}{{ i.paidHow === 'bank' ? ' · з виписки банку' : '' }}
+                </p>
               }
             </td>
             <td class="text-right">
@@ -147,11 +215,4 @@
       </tbody>
     </table>
   </section>
-  @if (openInvoice(); as inv) {
-    <p class="mt-4 text-xs text-muted">
-      У призначенні платежу вкажіть «Оплата за рахунком № {{ inv.number }}». Доступ продовжується
-      після надходження коштів — постачальник позначає оплату вручну, зазвичай протягом робочого
-      дня.
-    </p>
-  }
 }

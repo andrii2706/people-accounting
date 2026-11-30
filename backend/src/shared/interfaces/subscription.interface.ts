@@ -77,6 +77,12 @@ export interface InvoiceView {
   vatAmount: number;
   status: InvoiceStatus;
   paidAt: IsoDate | null;
+  /** Not paid and its term is over. */
+  overdue: boolean;
+  /** bank — the payment came in the statement of the bank; manual — marked by the vendor. */
+  paidHow: 'bank' | 'manual' | null;
+  /** Last sent by mail (ISO). */
+  sentAt: string | null;
   legalEntityId: string | null;
   buyerName: string;
 }
@@ -98,6 +104,8 @@ export interface SubscriptionView {
   canManage: boolean;
   /** The vendor has filled in the requisites — invoices can be issued. */
   sellerReady: boolean;
+  /** The bank is read by itself (twice a working day) — the page says when a payment shows up. */
+  bankAuto: boolean;
 }
 
 /** A subscription in the vendor's list. */
@@ -116,6 +124,16 @@ export interface VendorSubscriptionRow {
   enterpriseNote: string;
   unpaidInvoices: number;
   createdAt: string;
+  /** The legal entity pays in the module now (the vendor may turn it off — the row stays for its invoices). */
+  billingRequired: boolean;
+}
+
+/** A legal entity for the vendor's switch «оплата в модулі»: no people, only the requisites. */
+export interface VendorEntityRow {
+  id: string;
+  name: string;
+  code: string;
+  billingRequired: boolean;
 }
 
 /** The agreement shown before work starts. */
@@ -165,4 +183,98 @@ export interface OfferDocumentInput {
   createdAt: Date;
   terms: Pick<TermsDocument, 'version' | 'title' | 'intro' | 'sections'>;
   entity: { fullName: string; edrpou: string; address: string; headPosition: string; headName: string };
+}
+
+/** MATCHED — paid an invoice; UNMATCHED — waits for the vendor; IGNORED — not a payment for this module. */
+export type BankTxStatus = 'MATCHED' | 'UNMATCHED' | 'IGNORED';
+
+/** One payment of a statement (the bank API or a file), as the matching sees it. */
+export interface StatementRow {
+  bookedOn: string;
+  amount: number;
+  payerName: string;
+  payerCode: string;
+  payerIban: string;
+  recipientIban: string;
+  recipientCode: string;
+  purpose: string;
+  docNumber: string;
+}
+
+/**
+ * The API of the bank of the seller: the payments of its account for some days. The module reads it twice a working
+ * day; a payment read again is not added twice (the fingerprint of the date, the amount, the payer and the purpose).
+ */
+export interface BankStatementSource {
+  /** «ПриватБанк API» — shown to the vendor. */
+  readonly name: string;
+  fetch(fromDay: string, toDay: string): Promise<StatementRow[]>;
+}
+
+/** An open invoice as the matching sees it. */
+export interface OpenInvoice {
+  id: string;
+  number: string;
+  total: number;
+  companyCode: string | null;
+}
+
+/** Which invoice a payment pays — or why none. */
+export interface MatchResult {
+  invoiceId: string | null;
+  how?: 'number' | 'code-amount';
+  note: string;
+}
+
+export interface BankTxView {
+  id: string;
+  bookedOn: string;
+  amount: number;
+  payerName: string;
+  payerCode: string;
+  purpose: string;
+  status: BankTxStatus;
+  note: string;
+  invoiceNumber: string | null;
+  legalEntityId: string | null;
+  /** The company the payer code names (a guess for the vendor). */
+  companyName: string | null;
+  source: 'api' | 'file';
+}
+
+export interface BankRunView {
+  slot: string;
+  fromDay: string;
+  toDay: string;
+  source: 'api' | 'file';
+  startedAt: string;
+  finishedAt: string | null;
+  read: number;
+  added: number;
+  matched: number;
+  unmatched: number;
+  renewed: number;
+  error: string;
+}
+
+/** GET /api/billing/vendor/bank — the reading of the bank. */
+export interface BankStatusView {
+  /** The bank of the seller is connected (BANK_PROVIDER and its keys) — the statement is read by itself. */
+  connected: boolean;
+  provider: string;
+  /** «пн–пт 9:00 і 17:00 (Київ)». */
+  schedule: string;
+  runs: BankRunView[];
+  unmatched: BankTxView[];
+}
+
+/** What a reading did. */
+export interface ImportResult {
+  read: number;
+  /** Not to the account of the seller, or a payment for something else (the portal, another module). */
+  skipped: number;
+  added: number;
+  duplicates: number;
+  matched: number;
+  unmatched: number;
 }

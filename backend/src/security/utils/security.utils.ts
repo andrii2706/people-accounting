@@ -59,7 +59,12 @@ const DETAIL_LABELS: Record<string, string> = {
   left: 'Залишилось кодів',
   entity: 'Юрособа',
   repeats: 'Повторів',
+  note: 'Підстава',
+  until: 'До',
 };
+
+/** Text a person typed (the reason of a support access) — the journal only, never a letter. */
+const NOT_IN_LETTERS = new Set(['note']);
 
 /** The letter about an event: what happened, when, from where, and what to do. */
 export function securityLetter(event: SecurityEvent, appUrl: string): { subject: string; text: string } {
@@ -72,7 +77,9 @@ export function securityLetter(event: SecurityEvent, appUrl: string): { subject:
     event.userName ? `Обліковий запис: ${event.userName}` : null,
     event.ip ? `Адреса: ${event.ip}` : null,
     event.device ? `Пристрій: ${event.device}` : null,
-    ...Object.entries(event.details).map(([k, v]) => `${DETAIL_LABELS[k] ?? k}: ${String(v)}`),
+    ...Object.entries(event.details)
+      .filter(([k]) => !NOT_IN_LETTERS.has(k))
+      .map(([k, v]) => `${DETAIL_LABELS[k] ?? k}: ${String(v)}`),
     '',
     SECURITY_ADVICE[event.kind as SecurityEventKind] ?? null,
     '',

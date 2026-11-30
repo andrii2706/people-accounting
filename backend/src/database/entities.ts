@@ -19,6 +19,8 @@ import { Organization } from '../organization/organization.entity.js';
 import { ResponsiblePerson } from '../organization/responsible-person.entity.js';
 import { User } from '../users/user.entity.js';
 import { BillingSettings } from '../subscriptions/billing-settings.entity.js';
+import { BankSyncRun } from '../subscriptions/bank-sync-run.entity.js';
+import { BankTransaction } from '../subscriptions/bank-transaction.entity.js';
 import { Invoice } from '../subscriptions/invoice.entity.js';
 import { Subscription } from '../subscriptions/subscription.entity.js';
 import { EntityDatabase } from '../entity-databases/entity-database.entity.js';
@@ -59,6 +61,8 @@ export const ENTITIES = [
   BillingSettings,
   Subscription,
   Invoice,
+  BankTransaction,
+  BankSyncRun,
   EntityDatabase,
   HrSyncSettings,
   HrSyncBatch,

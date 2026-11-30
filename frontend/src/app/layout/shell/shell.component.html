@@ -10,7 +10,7 @@
 <div class="flex min-h-screen">
   <!-- sidebar: drawer below 1024px, compact icon rail 1024–1279px, full panel from 1280px -->
   <aside
-    class="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-[#fbfbf9] transition-transform lg:w-[72px] lg:translate-x-0 xl:w-64"
+    class="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-surface transition-transform lg:w-[72px] lg:translate-x-0 xl:w-64"
     [class.-translate-x-full]="!menuOpen()"
   >
     <div
@@ -22,23 +22,22 @@
         <p class="truncate text-xs text-muted">{{ orgName() || 'персонал підприємства' }}</p>
       </div>
     </div>
-    @if (behindPortal()) {
+    @if (toPortal()) {
       <!-- the portal and the other modules of the account: plain links (the session is shared — no sign-in again)
-           with the cover of leaving; only icons on the rail (1024–1279 px) -->
+           with the cover of leaving; only icons on the rail (1024–1279 px); only for the one who came from the
+           portal -->
       <ui-app-switcher current="oblik" [rail]="true" class="mx-3 mb-1" />
     }
 
     <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 py-1" aria-label="Головне меню">
       @for (group of navGroups(); track group.title) {
-        <p
-          class="px-3 pt-4 pb-1.5 text-[11px] tracking-[0.08em] text-muted uppercase first:pt-1 lg:hidden xl:block"
-        >
+        <p class="px-3 pt-4 pb-1 text-xs font-medium text-faint first:pt-1 lg:hidden xl:block">
           {{ group.title }}
         </p>
         @for (item of group.items; track item.path) {
           <a
             [routerLink]="item.path"
-            routerLinkActive="!bg-brand-100 !font-semibold !text-brand-700"
+            routerLinkActive="!bg-sunken !font-semibold !text-ink shadow-[inset_3px_0_0_var(--color-brand-600)]"
             [routerLinkActiveOptions]="{ exact: !!item.exact }"
             [attr.title]="item.label"
             [attr.aria-label]="
@@ -46,14 +45,14 @@
                 ? item.label + ' ' + pendingCount() + ' — змін чекають листа'
                 : item.label
             "
-            class="relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-[#3a3f34] transition-colors hover:bg-sunken lg:justify-center xl:justify-start"
+            class="relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium text-muted transition-colors hover:bg-sunken hover:text-ink lg:justify-center xl:justify-start"
           >
             <app-icon [name]="item.icon" [size]="17" />
             <span class="flex-1 lg:hidden xl:inline">{{ item.label }}</span>
             @if (item.path === '/notifications' && pendingCount() > 0) {
               {{ ' '
               }}<span
-                class="rounded-full bg-[#fbe9e7] px-1.5 text-[11px] font-semibold text-danger lg:absolute lg:top-0.5 lg:right-1 xl:static"
+                class="rounded-full bg-danger/12 px-1.5 text-[11px] font-semibold text-danger lg:absolute lg:top-0.5 lg:right-1 xl:static"
                 >{{ pendingCount() }}</span
               >
             }
@@ -65,10 +64,10 @@
     <div class="border-t border-line p-3">
       <a
         routerLink="/settings"
-        routerLinkActive="!bg-brand-100 !font-semibold !text-brand-700"
+        routerLinkActive="!bg-sunken !font-semibold !text-ink shadow-[inset_3px_0_0_var(--color-brand-600)]"
         title="Налаштування"
         aria-label="Налаштування"
-        class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-[#3a3f34] hover:bg-sunken lg:justify-center xl:justify-start"
+        class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium text-muted hover:bg-sunken hover:text-ink lg:justify-center xl:justify-start"
       >
         <app-icon name="settings" [size]="17" />
         <span class="lg:hidden xl:inline">Налаштування</span>
@@ -99,20 +98,21 @@
       </button>
       <button
         type="button"
-        class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[10px] border border-line bg-canvas px-3 py-2 text-left text-sm text-muted transition-colors hover:border-[var(--ui-field-border)] sm:max-w-[30rem]"
+        class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-sunken px-3 py-2 text-left text-sm text-muted transition-colors hover:border-[var(--ui-field-border)] sm:max-w-[30rem]"
         (click)="paletteOpen.set(true)"
       >
         <app-icon name="search" [size]="16" />
         <span class="flex-1 truncate">Знайти працівника, РНОКПП, лист або дію…</span>
         <kbd
-          class="hidden rounded-md border border-[var(--ui-field-border)] bg-surface px-1.5 py-0.5 text-[11px] sm:inline"
+          class="hidden rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] sm:inline"
           >Ctrl K</kbd
         >
       </button>
       <span class="ml-auto hidden text-sm whitespace-nowrap text-muted md:inline">{{ today }}</span>
+      <ui-theme-toggle />
       <button
         type="button"
-        class="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border border-line bg-surface text-[#3a3f34] hover:bg-sunken"
+        class="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
         [class.!bg-sunken]="inboxOpen()"
         [attr.aria-expanded]="inboxOpen()"
         [attr.aria-label]="
@@ -164,23 +164,15 @@
               ><app-icon name="key" [size]="16" /> Профіль і пароль</a
             >
             <a
-              [href]="a11yUrl"
+              routerLink="/accessibility"
               role="menuitem"
               class="flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-sunken"
+              (click)="profileOpen.set(false)"
               ><ui-icon name="accessibility" [size]="16" /> <span class="flex-1">Доступність</span>
               @if (a11y.changed()) {
                 <span class="badge bg-sunken text-muted">{{ a11y.changed() }}</span>
               }
             </a>
-            @if (account.billingRequired()) {
-              <a
-                routerLink="/account/subscription"
-                role="menuitem"
-                class="flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-sunken"
-                (click)="profileOpen.set(false)"
-                ><app-icon name="file" [size]="16" /> Підписка й рахунки</a
-              >
-            }
             <button
               type="button"
               role="menuitem"
@@ -193,6 +185,19 @@
         }
       </div>
     </header>
+    @if (support(); as s) {
+      <!-- a support access of the main administrator: the company sees it in its security journal -->
+      <div
+        class="mx-4 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-warning/25 bg-warning/5 px-4 py-2.5 text-sm sm:mx-6 xl:mx-8"
+        role="status"
+      >
+        <b class="font-semibold text-warning">Сервісний доступ — лише перегляд</b>
+        <span class="text-muted">до {{ s.untilText }}</span>
+        <span class="min-w-0 flex-[1_1_240px] truncate text-muted" [title]="s.reason"
+          >Підстава: {{ s.reason }}</span
+        >
+      </div>
+    }
     <main
       id="main"
       tabindex="-1"
@@ -210,9 +215,9 @@
 
 <ui-idle-host
   appTitle="Військовий облік"
-  [leaving]="behindPortal() ? 'Повертаємо на портал…' : 'Відкриваємо вхід…'"
-  [href]="behindPortal() ? '/' : 'login'"
-  [linkText]="behindPortal() ? 'Перейти на портал' : 'Увійти знову'"
+  [leaving]="toPortal() ? 'Повертаємо на портал…' : 'Відкриваємо вхід…'"
+  [href]="toPortal() ? '/' : 'login'"
+  [linkText]="toPortal() ? 'Перейти на портал' : 'Увійти знову'"
 />
 
 @if (inboxOpen()) {

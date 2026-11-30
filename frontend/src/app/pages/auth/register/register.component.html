@@ -1,4 +1,4 @@
-<div class="grid min-h-screen place-items-center bg-canvas p-6">
+<div class="grid min-h-screen place-items-center p-6">
   <section class="card w-full max-w-xl p-6 sm:p-8">
     <div class="mb-6 flex items-center gap-3">
       <ui-app-icon app="oblik" [size]="40" />
@@ -27,7 +27,7 @@
       </p>
       <a routerLink="/login" class="btn btn-primary mt-6 w-full cursor-pointer">До входу</a>
     } @else if (statement(); as s) {
-      <p class="text-xs font-medium tracking-wide text-muted uppercase">Крок 2/2 · підпис КЕП</p>
+      <p class="text-xs font-medium text-muted">Крок 2/2 · підпис КЕП</p>
       <h1 class="mt-1 text-2xl font-semibold tracking-tight">Підпишіть заяву</h1>
       <p class="mt-1 mb-4 text-sm text-muted">
         Заяву підписує <b>керівник</b> юрособи своїм кваліфікованим електронним підписом. Система
@@ -48,7 +48,7 @@
       }
       @if (error()) {
         <p
-          class="mt-4 rounded-lg border border-danger/20 bg-[#fdf1ef] px-3 py-2 text-sm text-danger"
+          class="mt-4 rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-sm text-danger"
           role="alert"
         >
           {{ error() }}
@@ -63,7 +63,7 @@
         Змінити код або email
       </button>
     } @else {
-      <p class="text-xs font-medium tracking-wide text-muted uppercase">Крок 1/2 · дані</p>
+      <p class="text-xs font-medium text-muted">Крок 1/2 · дані</p>
       <h1 class="mt-1 text-2xl font-semibold tracking-tight">Реєстрація компанії</h1>
       <p class="mt-1 mb-6 text-sm text-muted">
         Реєструє <b>керівник</b> юридичної особи з кваліфікованим електронним підписом (КЕП). Решту
@@ -122,7 +122,7 @@
         }
         @if (error()) {
           <p
-            class="rounded-lg border border-danger/20 bg-[#fdf1ef] px-3 py-2 text-sm text-danger"
+            class="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-sm text-danger"
             role="alert"
           >
             {{ error() }}

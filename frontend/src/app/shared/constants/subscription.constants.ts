@@ -1,4 +1,8 @@
-import type { SignupRejectReason, SignupStatementRequest } from '../interfaces/auth.interface';
+import type {
+  SignupRejectReason,
+  SignupStatementRequest,
+  UserRole,
+} from '../interfaces/auth.interface';
 import type {
   InvoiceStatus,
   PlanCode,
@@ -13,6 +17,9 @@ export const COPYRIGHT_TEXT = '© ТОВ «ПАВ ІТ», 2026';
 export const TERMS_REQUIRED = 'TERMS_REQUIRED';
 export const PLAN_REQUIRED = 'PLAN_REQUIRED';
 export const SUBSCRIPTION_EXPIRED = 'SUBSCRIPTION_EXPIRED';
+
+/** Who chooses the plan and pays — they see «Оплата» in the menu always. */
+export const SUBSCRIPTION_MANAGER_ROLES: UserRole[] = ['ENTITY_ADMIN', 'DIRECTOR'];
 
 export const PLAN_LABELS: Record<PlanCode, string> = {
   MONTHLY: 'Місячний',
@@ -73,3 +80,9 @@ export const SIGNUP_REASON_LABELS: Record<SignupRejectReason, string> = {
   NOT_HEAD: 'Підписант — не керівник за ЄДР',
   ENTITY_EXISTS: 'Юрособа вже зареєстрована',
 };
+
+/** How a payment is found: shown on «Оплата» under the invoices. */
+export const BANK_AUTO_TEXT =
+  'Оплата зараховується сама: у робочі дні о 9:00 і 17:00 система перевіряє виписку банку. Оплата після 17:00 з’явиться наступного ранку.';
+export const BANK_MANUAL_TEXT =
+  'Доступ продовжується після надходження коштів — постачальник позначає оплату, зазвичай протягом робочого дня.';

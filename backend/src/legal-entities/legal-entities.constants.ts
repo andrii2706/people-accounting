@@ -45,6 +45,10 @@ export const ENTITY_HISTORY_LABELS: Record<string, string> = {
   RESPONSIBLE_ACCESS: 'Доступ відповідального до системи (логін)',
   HEAD_PREVIOUS_ACCESS: 'Доступ попереднього керівника',
   RESPONSIBLE_PREVIOUS_ACCESS: 'Доступ попереднього відповідального',
+  // the signed offer (OFFER_SIGNED)
+  version: 'Редакція оферти',
+  signer: 'Підписант',
+  kep: 'Рівень КЕП',
 };
 
 /** Fields compared for the journal when the form is saved. */

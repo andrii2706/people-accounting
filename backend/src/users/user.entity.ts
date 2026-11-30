@@ -26,6 +26,13 @@ export class User {
   @Column({ type: 'uuid', nullable: true })
   legalEntityId: string | null;
 
+  /**
+   * The user of the portal this account is tied to — at its first entrance from the portal (the email of an
+   * account made here by an administrator). After that only this user of the portal opens it.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  portalUserId: string | null;
+
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
 

@@ -50,7 +50,7 @@ import { UiAppIconComponent, UiBusyDirective, UiLeaveDirective } from '@mr/ui';
     LoginPreviewComponent,
     NgTemplateOutlet,
   ],
-  host: { class: 'flex min-h-dvh bg-canvas' },
+  host: { class: 'flex min-h-dvh' },
   templateUrl: './login.component.html',
 })
 export class LoginComponent {
