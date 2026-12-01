@@ -23,8 +23,11 @@ import {
   UiFormFieldComponent,
   UiIconComponent,
   UiPageHeaderComponent,
+  UiTabsComponent,
   UiToastService,
 } from '@mr/ui';
+import { NOTICE_TABS } from '../../../shared/constants/letter.constants';
+import { SentNoticesComponent } from '../sent-notices/sent-notices.component';
 
 @Component({
   selector: 'app-pending-changes',
@@ -38,6 +41,8 @@ import {
     UiFormFieldComponent,
     UiDateInputComponent,
     UiButtonComponent,
+    UiTabsComponent,
+    SentNoticesComponent,
   ],
   templateUrl: './pending-changes.component.html',
 })
@@ -49,6 +54,18 @@ export class PendingChangesComponent {
   private readonly refresh = injectRouteRefresh();
 
   readonly pending = input.required<PendingChange[]>();
+  /** ?tab=sent — «Сформовані й надіслані»; otherwise the queue of changes. */
+  readonly tab = input<string>();
+  protected readonly tabs = NOTICE_TABS;
+  protected readonly view = computed(() => (this.tab() === 'sent' ? 'sent' : 'queue'));
+
+  protected setTab(id: string) {
+    void this.router.navigate([], {
+      queryParams: { tab: id === 'sent' ? 'sent' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
   protected readonly busy = signal<string | null>(null);
   private readonly storage = inject(DOCUMENT).defaultView?.localStorage;
 

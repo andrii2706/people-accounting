@@ -89,9 +89,8 @@ export interface Letter extends LetterDelivery {
 export interface LetterNotice {
   id: string;
   letterId: string;
+  /** Its place among the annexes of the letter (the notice has no number of its own). */
   sequence: number;
-  /** Notice number as printed: "<letter>/<n>" or the letter number when it is the only one. */
-  number: string;
   employeeId: string | null;
   employeeName: string;
   changeType: ChangeType;
@@ -100,13 +99,20 @@ export interface LetterNotice {
   createdAt: string;
 }
 
+/** One item of the notice (Annex 4) as printed: «3. Військово-обліковий документ» — its value. */
+export interface NoticeTextItem {
+  label: string;
+  value: string;
+}
+
 /** Notice with its letter — the history shown in the employee card. */
 export interface EmployeeNotice extends LetterNotice {
   letter: LetterRef;
 }
 
 export interface LetterDetails extends Letter {
-  notices: LetterNotice[];
+  /** With the items of each notice left empty (the TCK returns such notices) and its text as printed. */
+  notices: (LetterNotice & { gaps?: string[]; items?: NoticeTextItem[] })[];
   changes: {
     id: string;
     type: ChangeType;
@@ -273,4 +279,15 @@ export interface StaffNoticeRow {
   pendingId: string | null;
   /** Its deadline is over. */
   overdue: boolean;
+}
+
+/** «Надіслані»: what the notices are filtered by. */
+export type NoticeState = 'draft' | 'sent' | 'received';
+
+/** GET /api/change-notices/registry — a page of all notices of the scope. */
+export interface NoticeRegistryPage {
+  items: EmployeeNotice[];
+  total: number;
+  page: number;
+  pageSize: number;
 }

@@ -79,7 +79,7 @@ describe('reconciliation package', () => {
       expect(text).toContain(label);
     }
     // «Куди» — as on the envelope: the street, the settlement, the index
-    expect(text).toContain('вул. Батуринська, 2, м. Львів, 79007');
+    expect(text).toContain('79007, м. Львів, вул. Батуринська, 2');
     expect(text).toContain('на 1 арк.'); // the eВОД: 1 sheet
     expect(text).toContain('на ____ арк.'); // the extract: the sheets by hand
     expect(text).toContain('ТОВ «Вигадана компанія»'); // the sender
@@ -153,16 +153,24 @@ describe('reconciliation package', () => {
     expect(before.startsWith('ТОВ «Вигадана компанія»')).toBe(true);
   });
 
-  it('form 107 of a letter with notices: the letter and every notice on a line of its own', () => {
+  it('form 107 of a letter with notices: one line — the cover letter with its annex, no names', () => {
     const person = { lastName: 'Прикладний', firstName: 'Сергій', middleName: '', birthDate: '1979-11-03' };
-    const items = changeNoticeInventoryItems({ number: '12', date: '2026-11-20' }, [
-      { ...person, sequence: 1, changeType: 'HIRE' },
-      { ...person, sequence: 2, changeType: 'POSITION' },
-    ] as Parameters<typeof changeNoticeInventoryItems>[1]);
-    expect(items).toHaveLength(3);
-    expect(items[0].name).toMatch(/^Лист щодо повідомлення про зміну облікових даних працівника/);
-    expect(items[1].name).toMatch(/№ 12\/1/);
-    expect(items.every((i) => i.copies === 1 && i.sheets === '1')).toBe(true);
+    const one = changeNoticeInventoryItems({ number: '12', date: '2026-11-20' }, [person]);
+    expect(one).toEqual([
+      {
+        name: 'Лист від 20.11.2026 р. № 12 щодо повідомлення про зміну облікових даних працівника з додатком',
+        copies: 1,
+        sheets: '2',
+      },
+    ]);
+    const two = changeNoticeInventoryItems({ number: '12', date: '2026-11-20' }, [
+      person,
+      { ...person, lastName: 'Вигаданий' },
+    ]);
+    expect(two).toHaveLength(1);
+    expect(two[0]).toMatchObject({ sheets: '3' });
+    expect(two[0].name).toMatch(/працівників з додатками$/);
+    expect(two[0].name).not.toContain('Прикладний');
   });
 
   it('the sheets of the extract and the declared value are numbers, the total is their sum', async () => {

@@ -75,10 +75,10 @@
           </h3>
           <ul class="divide-y divide-line rounded-lg border border-line text-sm">
             @for (n of l.notices; track n.id) {
-              <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <div class="min-w-0">
+              <li class="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
+                <div class="min-w-0 flex-1">
                   <p>
-                    <span class="font-mono font-semibold">№ {{ n.number }}</span>
+                    <span class="font-semibold">Додаток {{ n.sequence }}</span>
                     · {{ n.typeLabel }}
                     <span class="text-muted">з {{ n.effectiveDate | uaDate }}</span>
                   </p>
@@ -90,6 +90,47 @@
                     >
                   } @else {
                     <p class="text-xs text-muted">{{ n.employeeName }}</p>
+                  }
+                  @if (n.items?.length) {
+                    <details
+                      class="group mt-1.5"
+                      [attr.id]="'notice-' + n.sequence"
+                      [open]="l.notices.length === 1"
+                    >
+                      <summary
+                        class="cursor-pointer text-xs font-medium text-brand-600 hover:underline"
+                      >
+                        Текст повідомлення (Додаток 4)
+                      </summary>
+                      <div class="mt-2 rounded-lg border border-line bg-sunken/40 p-3">
+                        <p class="text-center text-xs font-semibold tracking-wide">
+                          ПОВІДОМЛЕННЯ про зміну облікових даних
+                        </p>
+                        <dl
+                          class="mt-2 grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+                        >
+                          @for (item of n.items; track item.label) {
+                            <dt class="text-muted">{{ item.label }}</dt>
+                            <dd class="font-medium whitespace-pre-line">{{ item.value }}</dd>
+                          }
+                        </dl>
+                      </div>
+                    </details>
+                  }
+                  @if (n.gaps?.length) {
+                    <p class="mt-1 flex gap-1 text-xs text-warning" role="note">
+                      <ui-icon name="alert" [size]="14" class="mt-px shrink-0" />
+                      <span>
+                        Не заповнено: {{ n.gaps!.join('; ') }}.
+                        @if (l.status === 'DRAFT' && !l.frozen && n.employeeId) {
+                          Доповніть
+                          <a class="underline" [routerLink]="['/employees', n.employeeId, 'edit']"
+                            >картку працівника</a
+                          >
+                          — поки лист чернетка, повідомлення оновиться само.
+                        }
+                      </span>
+                    </p>
                   }
                 </div>
                 @if (!l.external) {
@@ -113,8 +154,9 @@
           </p>
         } @else {
           <p class="mt-4 text-xs text-muted">
-            У документі: супровідний лист, повідомлення про зміну облікових даних (Додаток 4) та
-            опис вкладення ф. 107 — якщо лист надсилається Укрпоштою.
+            У документі: супровідний лист із номером і додатки до нього — повідомлення про зміну
+            облікових даних (Додаток 4) без власних номерів. Опис вкладення ф. 107 — окремим файлом,
+            якщо лист надсилається Укрпоштою.
           </p>
         }
       </section>

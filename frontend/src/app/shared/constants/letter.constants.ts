@@ -1,3 +1,4 @@
+import type { UiSegmentOption, UiTab } from '@mr/ui';
 import type {
   DeliveryForm,
   ExternalNoticeForm,
@@ -94,3 +95,20 @@ export const PROOFS_PER_LETTER = 10;
 
 /** Ukrposhta parcel tracking page for a barcode (opens outside the app). */
 export const UKRPOSHTA_TRACKING_URL = 'https://track.ukrposhta.ua/tracking_UA.html?barcode=';
+
+/** The page «Повідомлення ТЦК»: what is waiting for a letter and every notice already formed. */
+export const NOTICE_TABS: UiTab<'queue' | 'sent'>[] = [
+  { id: 'queue', label: 'Черга змін' },
+  { id: 'sent', label: 'Сформовані й надіслані' },
+];
+
+/** «Надіслані»: by the state of the delivery. */
+export const NOTICE_STATE_OPTIONS: UiSegmentOption[] = [
+  { value: '', label: 'Усі' },
+  { value: 'draft', label: 'Чернетки' },
+  { value: 'sent', label: 'Без підтвердження' },
+  { value: 'received', label: 'Отримано ТЦК' },
+];
+
+/** The search waits for the user to stop typing. */
+export const NOTICE_SEARCH_DELAY_MS = 300;

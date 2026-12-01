@@ -54,3 +54,53 @@ export function postalAddressLines(address: string, postalCode = ''): string[] {
   const code = postalCode.trim() || (/(?:^|\D)(\d{5})(?:\D|$)/.exec(address)?.[1] ?? '');
   return [...postalAddressParts(address, code), ...(code ? [code] : [])];
 }
+
+/**
+ * «Куди» of form 107 from the largest to the smallest: the index, the region, the district, the settlement,
+ * then the street with the building. What the address itself lacks is taken from the TCK card (region,
+ * district, city); a region that is a city of its own («м. Київ») is not repeated.
+ * «79007, м. Львів, вул. Батуринська, 2» + Львівська область → «79007, Львівська область, м. Львів, вул. Батуринська, 2».
+ */
+export function inventoryAddress(
+  address: string,
+  postalCode = '',
+  extra: { region?: string; district?: string; city?: string } = {},
+): string {
+  const code = postalCode.trim() || (/(?:^|\D)(\d{5})(?:\D|$)/.exec(address)?.[1] ?? '');
+  const parts = address
+    .split(/\s*[,;]\s*/)
+    .map((x) => x.trim())
+    .filter((x) => x && x !== code && !/^\d{5}$/.test(x));
+  const kinds = parts.map(kindOf);
+  if (!kinds.includes('street') && !kinds.includes('locality'))
+    return [code, parts.join(', ')].filter(Boolean).join(', ');
+  const street: string[] = [];
+  const place: Record<'locality' | 'district' | 'region', string[]> = { locality: [], district: [], region: [] };
+  const rest: string[] = [];
+  let afterStreet = false;
+  parts.forEach((part, i) => {
+    const kind = kinds[i];
+    if (kind === 'street') {
+      street.push(part);
+      afterStreet = true;
+    } else if (kind === 'building' || (kind === 'other' && afterStreet)) {
+      street.push(part);
+    } else if (kind === 'locality' || kind === 'district' || kind === 'region') {
+      place[kind].push(part);
+      afterStreet = false;
+    } else if (kind !== 'country') {
+      rest.push(part);
+    }
+  });
+  const fill = (own: string[], value: string | undefined) => (own.length || !value?.trim() ? own : [value.trim()]);
+  const city = fill(place.locality, extra.city);
+  const cityRegion = (extra.region ?? '').trim();
+  const region = place.region.length
+    ? place.region
+    : cityRegion && kindOf(cityRegion) !== 'locality' && !city.includes(cityRegion)
+      ? [cityRegion]
+      : [];
+  return [code, ...region, ...fill(place.district, extra.district), ...city, ...rest, street.join(', ')]
+    .filter(Boolean)
+    .join(', ');
+}

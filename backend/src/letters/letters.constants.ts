@@ -20,3 +20,7 @@ export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
 export const PROOFS_PER_LETTER = 10;
 export const PROOF_MIME = { pdf: 'application/pdf', jpeg: 'image/jpeg', png: 'image/png' } as const;
 export const PROOF_ONLY_SENT = 'Підтвердження додається до переданого листа — спершу позначте його переданим у ТЦК';
+
+/** Notices on a page of «Надіслані» (Повідомлення ТЦК). */
+export const NOTICE_REGISTRY_PAGE = 50;
+export const NOTICE_STATES = ['draft', 'sent', 'received'] as const;

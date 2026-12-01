@@ -36,7 +36,7 @@ import type {
 } from '../shared/interfaces/label-settings.interface.js';
 import { formatUa, formatUaLong } from '../common/utils/dates.utils.js';
 import type { Tck } from '../dictionaries/tck.entity.js';
-import { CHANGE_TYPE_LABELS, LIST_SECTION_TITLES } from '../military/dictionaries.js';
+import { LIST_SECTION_TITLES } from '../military/dictionaries.js';
 import { LIST_TITLES, LIST_WIDTHS } from '../military/personal-list.js';
 import type { Organization } from '../organization/organization.entity.js';
 import type { ResponsibleInfo } from '../shared/interfaces/document.interface.js';
@@ -65,7 +65,7 @@ import {
   letterheadRows,
 } from './utils/letterhead.utils.js';
 import type { LetterheadSettings } from '../shared/interfaces/letterhead.interface.js';
-import { postalAddressLines } from './utils/postal-address.utils.js';
+import { inventoryAddress } from './utils/postal-address.utils.js';
 import { estimatePages, lineHeight, textLines } from './utils/page-estimate.utils.js';
 import type { ListSection } from '../shared/interfaces/dictionary.interface.js';
 import type { ListColumnKey } from '../shared/interfaces/list-settings.interface.js';
@@ -184,17 +184,34 @@ function executor(person: ResponsibleInfo | null): Paragraph[] {
 
 // Change notices (Annex 4) with a cover letter
 
-export function noticeNumber(letterNumber: string, sequence: number, total: number) {
-  return total > 1 ? `${letterNumber}/${sequence}` : letterNumber;
-}
-
 const snapshotName = (n: Pick<NoticeSnapshot, 'lastName' | 'firstName' | 'middleName'>) =>
   [n.lastName, n.firstName, n.middleName].filter(Boolean).join(' ');
 
-function noticePage(
-  n: NoticeItem,
-  ctx: { letter: ChangeNoticeInput['letter']; org: Organization; total: number; tckGenitiveName: string },
-): (Paragraph | Table)[] {
+/** Items 1–11 of the notice (Annex 4) as printed — also shown on the letter page. */
+export function noticeItems(n: NoticeSnapshot): { label: string; value: string }[] {
+  return [
+    { label: '1. Прізвище, власне ім’я та по батькові (за наявності)', value: snapshotName(n) },
+    {
+      label:
+        '2. Реєстраційний номер облікового запису Єдиного державного реєстру призовників, військовозобов’язаних та резервістів',
+      value: blank(n.registryNumber),
+    },
+    { label: '3. Військово-обліковий документ', value: blank(n.militaryDoc) },
+    { label: '4. Номер військово-облікової спеціальності', value: blank(n.vos) },
+    { label: '5. Військове звання', value: blank(n.rank, n.conscript ? 'призовник' : '________________') },
+    { label: '6. Дата народження', value: formatUa(n.birthDate) },
+    { label: '7. Зміна облікових даних', value: n.change },
+    {
+      label: '8. Підстава для зміни облікових даних (найменування документа, номер та дата видачі)',
+      value: blank(n.basis),
+    },
+    { label: '9. Перебування на військовому обліку', value: blank(n.tckName) },
+    { label: '10. Адреса задекларованого/зареєстрованого місця проживання', value: blank(n.registeredAddress) },
+    { label: '11. Адреса фактичного місця проживання', value: blank(n.actualAddress) },
+  ];
+}
+
+function noticePage(n: NoticeItem, ctx: { org: Organization; tckGenitiveName: string }): (Paragraph | Table)[] {
   const w = CONTENT_WIDTH.portrait;
   const row = (label: string, value: string): (string | CellSpec)[] => [
     { text: label, size: 11 },
@@ -203,8 +220,9 @@ function noticePage(
   return [
     twoColumns([p('')], [p('Додаток 4', { size: 10 }), p('до Порядку', { size: 10 })], [w - 2600, 2600]),
     ...empty(1),
+    // the notice is an annex to the numbered cover letter and carries no outgoing number of its own
     twoColumns(
-      [p(`вих. № ${noticeNumber(ctx.letter.number, n.sequence, ctx.total)}`), p(`від ${formatUa(ctx.letter.date)} р.`)],
+      [p('')],
       [
         p(
           ctx.tckGenitiveName.replace(/^./, (c) => c.toUpperCase()),
@@ -221,22 +239,7 @@ function noticePage(
     p('про зміну облікових даних', { bold: true, align: 'center', size: 14, spacingAfter: 200 }),
     table(
       [],
-      [
-        row('1. Прізвище, власне ім’я та по батькові (за наявності)', snapshotName(n)),
-        row(
-          '2. Реєстраційний номер облікового запису Єдиного державного реєстру призовників, військовозобов’язаних та резервістів',
-          blank(n.registryNumber),
-        ),
-        row('3. Військово-обліковий документ', blank(n.militaryDoc)),
-        row('4. Номер військово-облікової спеціальності', blank(n.vos)),
-        row('5. Військове звання', blank(n.rank, n.conscript ? 'призовник' : '________________')),
-        row('6. Дата народження', formatUa(n.birthDate)),
-        row('7. Зміна облікових даних', n.change),
-        row('8. Підстава для зміни облікових даних (найменування документа, номер та дата видачі)', blank(n.basis)),
-        row('9. Перебування на військовому обліку', blank(n.tckName)),
-        row('10. Адреса задекларованого/зареєстрованого місця проживання', blank(n.registeredAddress)),
-        row('11. Адреса фактичного місця проживання', blank(n.actualAddress)),
-      ],
+      noticeItems(n).map((item) => row(item.label, item.value)),
       [Math.round(w * 0.45), Math.round(w * 0.55)],
       { borders: false },
     ),
@@ -255,18 +258,10 @@ function noticePage(
 
 /** A single notice (Annex 4) without the cover letter — e.g. to re-print it from the employee card. */
 export async function buildSingleNotice(
-  input: Omit<ChangeNoticeInput, 'notices'> & { notice: NoticeItem; total: number },
+  input: Omit<ChangeNoticeInput, 'notices'> & { notice: NoticeItem },
 ): Promise<Buffer> {
-  const page = noticePage(input.notice, {
-    letter: input.letter,
-    org: input.org,
-    total: input.total,
-    tckGenitiveName: tckGenitive(input.tck),
-  });
-  return render(
-    [section(page)],
-    `Повідомлення ${noticeNumber(input.letter.number, input.notice.sequence, input.total)}`,
-  );
+  const page = noticePage(input.notice, { org: input.org, tckGenitiveName: tckGenitive(input.tck) });
+  return render([section(page)], `Повідомлення про зміну облікових даних ${snapshotName(input.notice)}`);
 }
 
 /**
@@ -281,9 +276,9 @@ export async function buildChangeNotice(input: ChangeNoticeInput): Promise<Buffe
   // distinct employees, in the order they appear in the letter
   const people = [...new Map(notices.map((n) => [`${snapshotName(n)}|${n.birthDate}`, n])).values()];
   const single = people.length === 1;
+  // the attachment line names the document only — no date, number, change type or employee
   const attachments = notices.map(
-    (n) =>
-      `${n.sequence}. Повідомлення про зміну облікових даних від ${formatUa(letter.date)} р. № ${noticeNumber(letter.number, n.sequence, total)} (${CHANGE_TYPE_LABELS[n.changeType]}${single ? '' : `, ${snapshotName(n)}`}) на 1 арк.`,
+    (n) => `${total > 1 ? `${n.sequence}. ` : ''}Повідомлення про зміну облікових даних на 1 арк.`,
   );
 
   let body: Paragraph[];
@@ -336,7 +331,7 @@ export async function buildChangeNotice(input: ChangeNoticeInput): Promise<Buffe
     ...executor(responsible),
   ];
 
-  const ctx = { letter, org, total, tckGenitiveName: tckGenitive(tck) };
+  const ctx = { org, tckGenitiveName: tckGenitive(tck) };
   const pages = notices.flatMap((n) => [pageBreak(), ...noticePage(n, ctx)]);
   return render([section([...cover, ...pages])], `Повідомлення ${letter.number}`);
 }
@@ -351,10 +346,10 @@ const F107_GAP = 567;
 /** «…, на 3 арк.»: the sheets of one copy; nobody counted them — a place for the pen. */
 const withSheets = (name: string, sheets?: string) => `${name}, на ${sheets || '____'} арк.`;
 
-/** The address on form 107 — the same as on the envelope: the street first, the index last (Rules, cl. 32). */
+/** «Куди» of form 107: the index, the region, the district, the settlement, the street and the building. */
 const f107Address = (tck: Tck | null | undefined) => {
   if (!tck?.address) return '';
-  return postalAddressLines(tck.address, tck.postalCode).join(', ');
+  return inventoryAddress(tck.address, tck.postalCode, { region: tck.region, district: tck.district, city: tck.city });
 };
 
 /**
@@ -473,27 +468,21 @@ function inventorySection(input: InventoryInput): ISectionOptions {
 }
 
 /**
- * The lines of form 107 for a letter with notices: every document on its own line (Ukrposhta does not accept
- * «додатки на N арк.») — the cover letter, then each notice.
+ * The line of form 107 for a letter with notices: the cover letter is the item, the notices are its annex —
+ * they are not listed on lines of their own (no names of employees on the inventory either).
  */
 export function changeNoticeInventoryItems(
   letter: { number: string; date: string },
-  notices: Pick<NoticeItem, 'sequence' | 'changeType' | 'lastName' | 'firstName' | 'middleName' | 'birthDate'>[],
+  notices: Pick<NoticeItem, 'lastName' | 'firstName' | 'middleName' | 'birthDate'>[],
 ): InventoryItem[] {
-  const total = notices.length;
   const people = new Set(notices.map((n) => `${snapshotName(n)}|${n.birthDate}`));
-  const single = people.size === 1;
+  const annex = notices.length === 1 ? 'з додатком' : 'з додатками';
   return [
     {
-      name: `Лист щодо повідомлення про зміну облікових даних ${single ? 'працівника' : 'працівників'} від ${formatUa(letter.date)} р. № ${letter.number}`,
+      name: `Лист від ${formatUa(letter.date)} р. № ${letter.number} щодо повідомлення про зміну облікових даних ${people.size === 1 ? 'працівника' : 'працівників'} ${annex}`,
       copies: 1,
-      sheets: '1',
+      sheets: String(1 + notices.length),
     },
-    ...notices.map((n) => ({
-      name: `Повідомлення про зміну облікових даних від ${formatUa(letter.date)} р. № ${noticeNumber(letter.number, n.sequence, total)} (${CHANGE_TYPE_LABELS[n.changeType]}${single ? '' : `, ${snapshotName(n)}`})`,
-      copies: 1,
-      sheets: '1',
-    })),
   ];
 }
 

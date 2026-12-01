@@ -208,7 +208,39 @@ export function employeeToForm(e: Employee, today: string): EmployeeFormModel {
       : 'NONE';
   if (!e.hireOrderDocName) out['hireOrderDocName'] = 'наказ';
   if (!e.dismissalOrderDocName) out['dismissalOrderDocName'] = 'наказ';
-  return out as unknown as EmployeeFormModel;
+  return hireFromFirstPosition(out as unknown as EmployeeFormModel);
+}
+
+/**
+ * Cards from before the hiring was typed once: the date and the order of the hiring were only in the first
+ * position — they move up into «Прийняття на роботу», the one place they are edited now.
+ */
+export function hireFromFirstPosition(m: EmployeeFormModel): EmployeeFormModel {
+  const first = m.positions[0];
+  if (m.hireDate || !first?.since) return m;
+  return {
+    ...m,
+    hireDate: first.since,
+    hireOrderDocName: first.orderDocName || m.hireOrderDocName,
+    hireOrderNumber: first.orderNumber,
+    hireOrderDate: first.orderDate,
+  };
+}
+
+/** The position the person was hired for takes the date and the order of the hiring (typed once). */
+export function hireIntoFirstPosition(m: EmployeeFormModel): EmployeeFormModel['positions'] {
+  if (!m.hireDate || !m.positions.length) return m.positions;
+  const [first, ...rest] = m.positions;
+  return [
+    {
+      ...first,
+      since: m.hireDate,
+      orderDocName: m.hireOrderDocName,
+      orderNumber: m.hireOrderNumber,
+      orderDate: m.hireOrderDate,
+    },
+    ...rest,
+  ];
 }
 
 export function formToPayload(
@@ -261,7 +293,7 @@ export function formToPayload(
       document: d.document.trim(),
       documentDate: d.documentDate || null,
     }));
-  payload['positions'] = positions
+  payload['positions'] = hireIntoFirstPosition({ ...model, positions })
     .filter((p) => p.position.trim())
     .map((p) => ({ ...p, since: p.since || null, orderDate: p.orderDate || null }));
   // reservation data is sent only when "Заброньований" is chosen (never for conscripts)

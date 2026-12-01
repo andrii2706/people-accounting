@@ -27,6 +27,7 @@ import {
   CreateReportLetterDto,
   LetterQueryDto,
   MarkSentDto,
+  NoticeRegistryQueryDto,
   UpdateDeliveryDto,
   UpdateLetterDto,
 } from './letters.dto.js';
@@ -269,6 +270,12 @@ export class ChangeNoticesController {
   @Get()
   list(@Query() query: NoticeQueryDto, @EntityScope() scope: Scope) {
     return this.letters.notices(query, scope);
+  }
+
+  /** All notices of the scope, page by page — «Надіслані» on «Повідомлення ТЦК». */
+  @Get('registry')
+  registry(@Query() query: NoticeRegistryQueryDto, @EntityScope() scope: Scope) {
+    return this.letters.noticeRegistry(query, scope);
   }
 
   @Get(':id/docx')

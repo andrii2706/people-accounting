@@ -150,3 +150,7 @@ export const MARITAL_STATUS_CODES: MaritalStatus[] = ['SINGLE', 'MARRIED', 'DIVO
 
 /** Allowed relations of family members. */
 export const FAMILY_RELATIONS: FamilyRelation[] = ['HUSBAND', 'WIFE', 'SON', 'DAUGHTER'];
+
+/** Fields that identify the person and are not edited once the card exists (except by an administrator). */
+export const IDENTITY_FIELDS = ['personnelNumber', 'rnokpp', 'birthDate'] as const;
+export const IDENTITY_LOCKED = 'Не змінюється після створення картки — виправити може адміністратор';

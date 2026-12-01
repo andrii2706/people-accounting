@@ -1,7 +1,19 @@
 import JSZip from 'jszip';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, type EntityManager, In, IsNull, Repository } from 'typeorm';
+import {
+  Between,
+  DataSource,
+  type EntityManager,
+  type FindOptionsWhere,
+  ILike,
+  In,
+  IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  Repository,
+} from 'typeorm';
 import { formatUa, todayIso, yearOf } from '../common/utils/dates.utils.js';
 import { Tck } from '../dictionaries/tck.entity.js';
 import {
@@ -9,9 +21,9 @@ import {
   buildEnvelopeLabels,
   buildReconciliation,
   buildSingleNotice,
-  noticeNumber,
   buildInventory,
   changeNoticeInventoryItems,
+  noticeItems,
 } from '../documents/builders.js';
 import { noticeSnapshot } from '../documents/notice-snapshot.js';
 import { Employee } from '../employees/entities/employee.entity.js';
@@ -28,6 +40,7 @@ import { LegalEntitiesService } from '../legal-entities/legal-entities.service.j
 import {
   EXTERNAL_NO_DOCUMENT,
   LABELS_MAX_LETTERS,
+  NOTICE_REGISTRY_PAGE,
   PROOF_MAX_BYTES,
   PROOF_MIME,
   PROOF_ONLY_SENT,
@@ -52,6 +65,7 @@ import type {
   LetterQueryDto,
   UpdateLetterDto,
   MarkSentDto,
+  NoticeRegistryQueryDto,
   UpdateDeliveryDto,
 } from './letters.dto.js';
 import type { FileResult, IsoDate } from '../shared/interfaces/common.interface.js';
@@ -62,7 +76,7 @@ import type { LetterProofSummary, MaxNumberRow, UploadedProof } from '../shared/
 import { documentMime, P7S_MIME } from '../common/constants/mime.constants.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { LETTER_TYPE_TITLES } from './letters.constants.js';
-import { employeesCount, noticeBatches, proofFileName } from './utils/letters.utils.js';
+import { employeesCount, escapeLike, noticeBatches, noticeGaps, proofFileName } from './utils/letters.utils.js';
 import type { LetterParams } from '../shared/interfaces/letter.interface.js';
 import { CreateExternalNoticeDto } from './letters.dto.js';
 import { fieldErrors } from '../common/validators/validators.js';
@@ -229,7 +243,8 @@ export class LettersService {
    */
   private async ensureNotices(letter: OutgoingLetter): Promise<ChangeNotice[]> {
     const existing = await this.noticeRepo.find({ where: { letterId: letter.id }, order: { sequence: 'ASC' } });
-    if (existing.length || letter.type !== 'CHANGE_NOTICE') return existing;
+    if (existing.length) return this.refreshDraftNotices(letter, existing);
+    if (letter.type !== 'CHANGE_NOTICE') return existing;
     const changes = await this.dataSource
       .getRepository(EmployeeChange)
       .find({ where: { letterId: letter.id }, order: { effectiveDate: 'ASC', createdAt: 'ASC' } });
@@ -239,6 +254,39 @@ export class LettersService {
       rows.push(this.noticeRow(letter.id, i + 1, employee, [c]));
     }
     return rows.length ? this.noticeRepo.save(rows) : [];
+  }
+
+  /**
+   * While a letter is a draft (not sent, not frozen for signing) its notices follow the employee card: a military
+   * registration document, an address or a registry number added after the letter was formed gets into the notice.
+   * A sent or signed letter keeps the snapshot it was sent with.
+   */
+  private async refreshDraftNotices(letter: OutgoingLetter, rows: ChangeNotice[]): Promise<ChangeNotice[]> {
+    if (letter.status !== 'DRAFT' || letter.documentKey || letter.external || letter.type !== 'CHANGE_NOTICE') {
+      return rows;
+    }
+    const changes = await this.dataSource
+      .getRepository(EmployeeChange)
+      .find({ where: { letterId: letter.id }, order: { effectiveDate: 'ASC', createdAt: 'ASC' } });
+    const employees = new Map<string, Employee | null>();
+    for (const row of rows) {
+      if (!row.employeeId || !row.changeId) continue;
+      const batch = noticeBatches(changes.filter((c) => c.employeeId === row.employeeId)).find(
+        (b) => b[0].id === row.changeId,
+      );
+      if (!batch) continue;
+      if (!employees.has(row.employeeId)) {
+        employees.set(row.employeeId, await this.employees.findEntity(row.employeeId).catch(() => null));
+      }
+      const employee = employees.get(row.employeeId);
+      if (!employee) continue;
+      const content = JSON.stringify(noticeSnapshot(employee, batch));
+      const employeeName = fullName(employee);
+      if (content === row.content && employeeName === row.employeeName) continue;
+      await this.noticeRepo.update({ id: row.id }, { content, employeeName });
+      Object.assign(row, { content, employeeName });
+    }
+    return rows;
   }
 
   /** Envelope labels (.docx) for the given letters: each legal entity — with its own label settings. */
@@ -304,16 +352,54 @@ export class LettersService {
       relations: { letter: true },
       order: { createdAt: 'DESC', sequence: 'ASC' },
     });
-    const totals = new Map<string, number>();
+    return this.noticeRows(rows);
+  }
+
+  /**
+   * «Надіслані» on the page «Повідомлення ТЦК»: every notice of the scope, newest first, with its letter and
+   * how far its delivery is proven; by the name of the employee, the state and the date of the letter.
+   */
+  async noticeRegistry(query: NoticeRegistryQueryDto, scope: Scope = null) {
+    const letter: FindOptionsWhere<OutgoingLetter> = {
+      ...(scope ? { legalEntityId: scope } : {}),
+      ...(query.from && query.to
+        ? { date: Between(query.from, query.to) }
+        : query.from
+          ? { date: MoreThanOrEqual(query.from) }
+          : query.to
+            ? { date: LessThanOrEqual(query.to) }
+            : {}),
+    };
+    const byState: FindOptionsWhere<OutgoingLetter>[] =
+      query.state === 'draft'
+        ? [{ status: 'DRAFT' }]
+        : query.state === 'sent'
+          ? [{ status: 'SENT', receivedNumber: '', receivedDate: IsNull() }]
+          : query.state === 'received'
+            ? [
+                { status: 'SENT', receivedNumber: Not('') },
+                { status: 'SENT', receivedDate: Not(IsNull()) },
+              ]
+            : [{}];
+    const name = query.q?.trim() ? { employeeName: ILike(`%${escapeLike(query.q.trim())}%`) } : {};
+    const page = query.page ?? 1;
+    const [rows, total] = await this.noticeRepo.findAndCount({
+      where: byState.map((state) => ({ ...name, letter: { ...letter, ...state } })),
+      relations: { letter: true },
+      order: { createdAt: 'DESC', sequence: 'ASC' },
+      skip: (page - 1) * NOTICE_REGISTRY_PAGE,
+      take: NOTICE_REGISTRY_PAGE,
+    });
+    return { items: await this.noticeRows(rows), total, page, pageSize: NOTICE_REGISTRY_PAGE };
+  }
+
+  /** Notices with their letters for the lists (without the snapshots). */
+  private async noticeRows(rows: ChangeNotice[]) {
     const letterIds = [...new Set(rows.map((r) => r.letterId))];
-    for (const letterId of letterIds) {
-      totals.set(letterId, await this.noticeRepo.countBy({ letterId }));
-    }
     const proofs = await this.proofCounts(letterIds);
     return rows.map(({ content: _c, letter, ...n }) => ({
       ...n,
       typeLabel: CHANGE_TYPE_LABELS[n.changeType],
-      number: noticeNumber(letter.number, n.sequence, totals.get(n.letterId) ?? 1),
       letter: {
         id: letter.id,
         number: letter.number,
@@ -335,7 +421,9 @@ export class LettersService {
     const notice = await this.noticeRepo.findOne({ where: { id }, relations: { letter: { tck: true } } });
     if (!notice || !inScope(scope, notice.letter.legalEntityId))
       throw new NotFoundException('Повідомлення не знайдено');
-    const total = await this.noticeRepo.countBy({ letterId: notice.letterId });
+    await this.ensureNotices(notice.letter);
+    const fresh = await this.noticeRepo.findOneBy({ id });
+    if (fresh) notice.content = fresh.content;
     if (notice.letter.external) throw new BadRequestException(EXTERNAL_NO_DOCUMENT);
     const org = await this.legalEntities.requisites(notice.letter.legalEntityId);
     const responsible = await this.legalEntities.responsible(notice.letter.legalEntityId);
@@ -346,11 +434,14 @@ export class LettersService {
       tck: notice.letter.tck,
       org,
       responsible,
-      total,
       notice: { ...snapshot, sequence: notice.sequence, changeType: notice.changeType },
     });
-    const number = noticeNumber(ref.number, notice.sequence, total).replace(/[\\/:*?"<>|]/g, '-');
-    return { buffer, filename: `Повідомлення ${number} ${snapshot.lastName}.docx`, letterId: notice.letterId };
+    const number = ref.number.replace(/[\\/:*?"<>|]/g, '-');
+    return {
+      buffer,
+      filename: `Повідомлення ${snapshot.lastName} (до листа ${number}).docx`,
+      letterId: notice.letterId,
+    };
   }
 
   async createReportLetter(dto: CreateReportLetterDto, user: AuthUser) {
@@ -488,11 +579,16 @@ export class LettersService {
       frozen: !!letter.documentKey,
       signatureCount,
       proofs,
-      notices: notices.map(({ content: _c, ...n }) => ({
-        ...n,
-        typeLabel: CHANGE_TYPE_LABELS[n.changeType],
-        number: noticeNumber(letter.number, n.sequence, notices.length),
-      })),
+      notices: notices.map(({ content, ...n }) => {
+        const snapshot = JSON.parse(content) as NoticeSnapshot;
+        return {
+          ...n,
+          typeLabel: CHANGE_TYPE_LABELS[n.changeType],
+          gaps: noticeGaps(snapshot),
+          // the text of the notice as it goes to the TCK (the letter page shows it)
+          items: letter.external ? [] : noticeItems(snapshot),
+        };
+      }),
       employee: letter.employee ? { id: letter.employee.id, fullName: fullName(letter.employee) } : null,
     };
   }

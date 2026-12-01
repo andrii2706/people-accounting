@@ -36,7 +36,6 @@ const notice = (
     id,
     changeType,
     effectiveDate,
-    number,
     letter: { id: `l${id}`, number, date: effectiveDate, status: 'SENT', external: true },
   }) as unknown as EmployeeNotice;
 
@@ -88,7 +87,7 @@ describe('staffNoticeRows', () => {
   it('hiring with its notice, a transfer still in the queue', () => {
     const rows = staffNoticeRows(employee(), [notice('n1', 'HIRE', '2025-03-01', '15')]);
     expect(rows.map((r) => r.type)).toEqual(['HIRE', 'POSITION']);
-    expect(rows[0].notices.map((n) => n.number)).toEqual(['15']);
+    expect(rows[0].notices.map((n) => n.letter.number)).toEqual(['15']);
     expect(rows[0].detail).toBe('наказ № 12-к від 27.02.2025 · інженер');
     expect(rows[1]).toMatchObject({
       date: '2026-06-01',
@@ -108,7 +107,9 @@ describe('staffNoticeRows', () => {
     const rows = staffNoticeRows(employee({ positions: [], changes: [] }), [
       notice('n2', 'POSITION', '2026-01-10', '7'),
     ]);
-    expect(rows.find((r) => r.type === 'POSITION')?.notices.map((n) => n.number)).toEqual(['7']);
+    expect(rows.find((r) => r.type === 'POSITION')?.notices.map((n) => n.letter.number)).toEqual([
+      '7',
+    ]);
   });
 });
 

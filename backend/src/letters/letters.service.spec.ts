@@ -5,6 +5,7 @@ import { wire } from '../../test/wiring.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { AuditLog } from '../employees/entities/audit-log.entity.js';
 import { EmployeeChange } from '../employees/entities/employee-change.entity.js';
+import { MilitaryDocument } from '../employees/entities/military-document.entity.js';
 import { Tck } from '../dictionaries/tck.entity.js';
 import type { ListSnapshotsService } from '../reports/lists/list-snapshots.service.js';
 import type { ReportsService } from '../reports/reports.service.js';
@@ -26,6 +27,9 @@ const letters = () => w.db.getRepository<OutgoingLetter>(OutgoingLetter);
 const changes = () => w.db.getRepository<EmployeeChange>(EmployeeChange);
 const notices = () => w.db.getRepository<ChangeNotice>(ChangeNotice);
 const signatures = () => w.db.getRepository<LetterSignature>(LetterSignature);
+/** The text of a .docx without the markup. */
+const docxText = async (buffer: Buffer) =>
+  ((await (await JSZip.loadAsync(buffer)).file('word/document.xml')?.async('string')) ?? '').replace(/<[^>]+>/g, '');
 const proofs = () => w.db.getRepository<LetterProof>(LetterProof);
 let uploads: { assertSafe: ReturnType<typeof vi.fn> };
 
@@ -102,7 +106,7 @@ describe('LettersService.createChangeNotices — об’єднаний лист 
       ['Андрієнко', 'HIRE'],
       ['Бойко', 'DATA'],
     ]);
-    expect(t1.notices.map((n) => n.number)).toEqual([`${t1.number}/1`, `${t1.number}/2`]);
+    expect(t1.notices.map((n) => n.sequence)).toEqual([1, 2]);
     const t2 = created.find((l) => l.tckId === 't2')!;
     expect(t2.subject).toContain('Ващук');
     expect(t2.notices[0].changeType).toBe('DISMISSAL');
@@ -190,6 +194,25 @@ describe('LettersService: редагування, видалення, надси
     const [letter] = await service.createChangeNotices({ employeeIds: [a.id] }, HR);
     return letter;
   }
+
+  it('чернетка бере з картки те, що додали після формування (ВОД); переданий лист — ні', async () => {
+    const { a } = queue();
+    const [letter] = await service.createChangeNotices({ employeeIds: [a.id] }, HR);
+    const before = await service.get(letter.id);
+    expect(before.notices[0].gaps).toContain('п. 3 — військово-обліковий документ');
+    const docs = w.db.getRepository<MilitaryDocument>(MilitaryDocument);
+    docs.seed({ employeeId: a.id, type: 'Військовий квиток', series: 'АБ', number: '123456', sortOrder: 0 } as never);
+    const after = await service.get(letter.id);
+    expect(after.notices[0].gaps).not.toContain('п. 3 — військово-обліковий документ');
+    const [row] = notices().rows.filter((n) => n.letterId === letter.id);
+    expect(JSON.parse(row.content).militaryDoc).toBe('Військовий квиток серія АБ № 123456');
+
+    await service.markSent(letter.id, HR, { method: 'HAND' });
+    docs.rows.splice(0);
+    await service.get(letter.id);
+    const [kept] = notices().rows.filter((n) => n.letterId === letter.id);
+    expect(JSON.parse(kept.content).militaryDoc).toBe('Військовий квиток серія АБ № 123456');
+  });
 
   it('update: новий ТЦК і тема; неіснуючий ТЦК — помилка; надісланий — не можна', async () => {
     const letter = await draft();
@@ -334,14 +357,37 @@ describe('LettersService: документи', () => {
     expect(file.buffer.subarray(0, 2).toString()).toBe('PK');
   });
 
+  it('«Надіслані»: усі повідомлення, пошук за ПІБ, стан передачі, сторінки', async () => {
+    const { a, b, c } = queue();
+    const [l1, l2] = await service.createChangeNotices({ employeeIds: [a.id, b.id, c.id] }, HR);
+    const all = await service.noticeRegistry({});
+    expect(all).toMatchObject({ total: 3, page: 1, pageSize: 50 });
+    expect((await service.noticeRegistry({ q: 'бойк' })).items.map((n) => n.employeeName.split(' ')[0])).toEqual([
+      'Бойко',
+    ]);
+    // the fake database cascades a saved letter into its changes — the state is set on the rows directly
+    Object.assign(
+      letters().rows.find((l) => l.id === l1.id)!,
+      { status: 'SENT', receivedNumber: '45' },
+    );
+    const rec = await service.noticeRegistry({ state: 'received' });
+    expect(rec.total).toBe(l1.notices.length);
+    expect((await service.noticeRegistry({ state: 'draft' })).items.every((n) => n.letter.id === l2.id)).toBe(true);
+    expect((await service.noticeRegistry({ state: 'sent' })).total).toBe(0);
+    expect((await service.noticeRegistry({}, 'le-other')).total).toBe(0);
+  });
+
   it('окреме повідомлення та історія повідомлень працівника', async () => {
     const { a, b } = queue();
     const [letter] = await service.createChangeNotices({ employeeIds: [a.id, b.id] }, HR);
     const list = await service.notices({ employeeId: a.id } as never);
     expect(list).toHaveLength(1);
-    expect(list[0].number).toBe(`${letter.number}/2`);
+    expect(list[0]).toMatchObject({ sequence: 2, letter: { number: letter.number } });
     const one = await service.noticeDocument(list[0].id);
-    expect(one.filename).toContain('Бойко');
+    expect(one.filename).toBe(`Повідомлення Бойко (до листа ${letter.number}).docx`);
+    const text = await docxText(one.buffer);
+    expect(text).not.toContain('вих. №');
+    expect(text).toContain('ПОВІДОМЛЕННЯ');
     await expect(service.noticeDocument(list[0].id, 'le2')).rejects.toThrow('Повідомлення не знайдено');
   });
 

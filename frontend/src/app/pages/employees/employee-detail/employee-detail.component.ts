@@ -403,14 +403,6 @@ export class EmployeeDetailComponent {
     }
   }
 
-  /** Notice number by letter (for the history of changes): «12/3» when the letter holds several. */
-  private readonly noticeNumbers = computed(
-    () => new Map(this.notices().map((n) => [n.letter.id, n.number])),
-  );
-  protected noticeNumber(letterId: string) {
-    return this.noticeNumbers().get(letterId) ?? '';
-  }
-
   // notices sent before the system: number and date as on paper, no document
   protected readonly externalTypes = EXTERNAL_NOTICE_TYPES;
   protected readonly externalOpen = signal(false);
@@ -524,7 +516,7 @@ export class EmployeeDetailComponent {
   /** A notice entered by mistake: removed, its changes go back to the queue. */
   protected async removeExternal(n: EmployeeNotice) {
     const ok = await this.dialogs.confirm({
-      title: `Видалити внесене вручну повідомлення № ${n.number}?`,
+      title: `Видалити внесене вручну повідомлення (лист № ${n.letter.number})?`,
       text: 'Його зміни повернуться в чергу повідомлень ТЦК.',
       confirmLabel: 'Видалити повідомлення',
       tone: 'danger',

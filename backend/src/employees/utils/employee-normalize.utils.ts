@@ -62,7 +62,22 @@ export function applyDeferral(e: Employee) {
 }
 
 /** The latest position (by date) is the current one; its data is mirrored into the employee card. */
+/**
+ * The hiring is typed once: the position the person was hired for (the earliest one) takes the date and the
+ * order of the hiring. A card without a hiring date keeps what its first position says.
+ */
+export function hireIntoFirstPosition(e: Employee) {
+  if (!e.hireDate) return;
+  const first = [...(e.positions ?? [])].sort((a, b) => (a.since ?? '').localeCompare(b.since ?? ''))[0];
+  if (!first) return;
+  first.since = e.hireDate;
+  first.orderDocName = e.hireOrderDocName ?? '';
+  first.orderNumber = e.hireOrderNumber ?? '';
+  first.orderDate = e.hireOrderDate ?? null;
+}
+
 export function applyPositions(e: Employee) {
+  hireIntoFirstPosition(e);
   const positions = [...(e.positions ?? [])].sort((a, b) => (a.since ?? '').localeCompare(b.since ?? ''));
   const current = positions.at(-1);
   if (!current) return;

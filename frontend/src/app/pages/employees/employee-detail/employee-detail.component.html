@@ -317,7 +317,7 @@
                 <a
                   [routerLink]="['/letters', c.letter.id]"
                   class="mr-2 text-brand-600 hover:underline"
-                  >№ {{ noticeNumber(c.letter.id) || c.letter.number }}</a
+                  >вих. № {{ c.letter.number }}</a
                 >
                 <app-letter-status [status]="c.letter.status" />
               } @else if (c.skipped) {
@@ -354,7 +354,6 @@
     <table class="table-base">
       <thead>
         <tr>
-          <th>№ повідомлення</th>
           <th>Зміна</th>
           <th>Діє з</th>
           <th>Лист</th>
@@ -364,15 +363,14 @@
       <tbody>
         @for (n of notices(); track n.id) {
           <tr>
-            <td class="font-mono font-semibold whitespace-nowrap">
-              {{ n.number }}
+            <td class="font-medium">
+              {{ n.typeLabel }}
               @if (n.letter.external) {
-                <span class="badge ml-1 bg-sunken font-sans text-[11px] font-normal text-muted"
+                <span class="badge ml-1 bg-sunken text-[11px] font-normal text-muted"
                   >внесено вручну</span
                 >
               }
             </td>
-            <td class="font-medium">{{ n.typeLabel }}</td>
             <td class="whitespace-nowrap tabular-nums">{{ n.effectiveDate | uaDate }}</td>
             <td class="whitespace-nowrap">
               <a
@@ -408,7 +406,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="py-8 text-center text-sm text-muted">
+            <td colspan="4" class="py-8 text-center text-sm text-muted">
               Повідомлень до ТЦК ще не формували
             </td>
           </tr>

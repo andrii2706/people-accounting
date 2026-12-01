@@ -1,3 +1,4 @@
+import type { NoticeSnapshot } from '../../shared/interfaces/document.interface.js';
 import { BadRequestException } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { EmployeeChange } from '../../employees/entities/employee-change.entity.js';
@@ -42,4 +43,26 @@ export function proofFileName(name: string) {
   if (clean.length <= 200) return clean;
   const ext = /\.[a-z0-9]{1,5}$/i.exec(clean)?.[0] ?? '';
   return clean.slice(0, 200 - ext.length) + ext;
+}
+
+/**
+ * Items of the notice (Annex 4) left empty — the TCK returns such notices. A conscript has no rank and
+ * may have no specialty yet; everything else must be filled.
+ */
+export function noticeGaps(n: NoticeSnapshot): string[] {
+  const gaps: [boolean, string][] = [
+    [!n.registryNumber?.trim(), 'п. 2 — номер облікового запису в Реєстрі'],
+    [!n.militaryDoc?.trim(), 'п. 3 — військово-обліковий документ'],
+    [!n.vos?.trim() && !n.conscript, 'п. 4 — ВОС'],
+    [!n.rank?.trim() && !n.conscript, 'п. 5 — військове звання'],
+    [!n.basis?.trim(), 'п. 8 — підстава (наказ: номер і дата)'],
+    [!n.tckName?.trim(), 'п. 9 — ТЦК, де перебуває на обліку'],
+    [!n.registeredAddress?.trim(), 'п. 10 — адреса задекларованого місця проживання'],
+  ];
+  return gaps.filter(([empty]) => empty).map(([, label]) => label);
+}
+
+/** A search text for LIKE: «%» and «_» typed by the user are taken literally. */
+export function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }

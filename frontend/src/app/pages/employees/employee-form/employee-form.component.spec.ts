@@ -42,6 +42,10 @@ type State = {
   setNotice: (type: 'HIRE' | 'DISMISSAL', key: 'number' | 'date', value: string) => void;
   hireNoticeError: () => string;
   goTo: (i: { key: string; tab: string }) => void;
+  identityLocked: () => boolean;
+  passportLocked: () => boolean;
+  passportDialog: WritableSignal<boolean>;
+  hireOrderText: () => string;
 };
 
 function render(inputs: Record<string, unknown> = {}, extra: Provider[] = []) {
@@ -200,6 +204,41 @@ describe('EmployeeFormComponent — нова картка', () => {
   });
 });
 
+describe('EmployeeFormComponent — що не редагується з картки', () => {
+  it('табельний, РНОКПП і дата народження заблоковані; паспорт — лише через «Новий паспорт»', async () => {
+    const { s, el, update } = render({ id: 'e1', employee: employeeDetails() });
+    expect(s.identityLocked()).toBe(true);
+    expect(s.passportLocked()).toBe(true);
+    update();
+    const rnokpp = [...el.querySelectorAll('ui-form-field')].find((f) =>
+      f.textContent?.includes('РНОКПП'),
+    );
+    expect(rnokpp?.querySelector('input')?.disabled).toBe(true);
+    expect(rnokpp?.textContent).toContain('Не змінюється після створення картки');
+    s.tab.set('passport');
+    update();
+    const button = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Новий паспорт'),
+    );
+    expect(button).toBeTruthy();
+    button!.click();
+    expect(s.passportDialog()).toBe(true);
+  });
+
+  it('нова картка — усе відкрите; наказ про прийняття показано в першій посаді', () => {
+    const { s } = render();
+    expect(s.identityLocked()).toBe(false);
+    expect(s.passportLocked()).toBe(false);
+    s.model.update((m) => ({
+      ...m,
+      hireOrderDocName: 'наказ',
+      hireOrderNumber: '15-к',
+      hireOrderDate: '2026-10-30',
+    }));
+    expect(s.hireOrderText()).toBe('наказ № 15-к від 30.10.2026');
+  });
+});
+
 describe('EmployeeFormComponent — редагування', () => {
   it('змінене поле — у переліку змін; збереження з чергою для ТЦК', async () => {
     const e = employeeDetails({ gender: 'F', rankCode: null, militaryRegistered: false } as never);
@@ -223,7 +262,7 @@ describe('EmployeeFormComponent — редагування', () => {
     await s.save(submitEvent());
     expect(s.hireNoticeError()).toBeTruthy();
     expect(employees.update).not.toHaveBeenCalled();
-    expect(s.saveError()).toContain('повідомлення до ТЦК');
+    expect(s.saveError()).toContain('листа до ТЦК');
   });
 
   it('скасувати — до картки', () => {

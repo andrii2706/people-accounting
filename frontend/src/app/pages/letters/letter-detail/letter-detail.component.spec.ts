@@ -32,12 +32,19 @@ const LETTER = (over: Partial<LetterDetails> = {}): LetterDetails => ({
       id: 'n1',
       letterId: 'l1',
       sequence: 1,
-      number: '15',
       employeeId: 'e1',
       employeeName: 'Вигаданий Петро',
       changeType: 'POSITION',
       typeLabel: 'Зміна даних',
       effectiveDate: '2026-11-19',
+      gaps: ['п. 3 — військово-обліковий документ'],
+      items: [
+        {
+          label: '1. Прізвище, власне ім’я та по батькові (за наявності)',
+          value: 'Вигаданий Петро',
+        },
+        { label: '3. Військово-обліковий документ', value: '________________' },
+      ],
       createdAt: '',
     },
   ],
@@ -122,6 +129,16 @@ describe('LetterDetailComponent — вихідний лист', () => {
     letters.update.mockRejectedValueOnce(new Error('x'));
     await s.saveMeta();
     expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('повідомлення — додаток без номера, з текстом і нагадуванням про незаповнені пункти', () => {
+    const { el } = render();
+    expect(el.textContent).toContain('Додаток 1');
+    const text = el.querySelector('details#notice-1');
+    expect(text?.hasAttribute('open')).toBe(true);
+    expect(text?.textContent).toContain('3. Військово-обліковий документ');
+    expect(el.textContent).toContain('Не заповнено: п. 3 — військово-обліковий документ');
+    expect(el.querySelector('a[href="/employees/e1/edit"]')).toBeTruthy();
   });
 
   it('видалити чернетку — з підтвердженням; блок «Позначити переданим» на сторінці', async () => {

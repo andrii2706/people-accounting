@@ -222,3 +222,61 @@ function emptyDocument() {
     generatedTime: '',
   };
 }
+
+describe('прийняття вводиться один раз', () => {
+  const position = (patch: Partial<EmployeeFormModel['positions'][number]> = {}) => ({
+    position: 'інженер',
+    department: '',
+    since: '',
+    orderDocName: '',
+    orderNumber: '',
+    orderDate: '',
+    ...patch,
+  });
+
+  it('перша посада бере дату й наказ прийняття, переведення — свої', () => {
+    const p = payload({
+      hireDate: '2026-11-01',
+      hireOrderDocName: 'наказ',
+      hireOrderNumber: '15-к',
+      hireOrderDate: '2026-10-30',
+      positions: [
+        position({ since: '2020-01-01', orderNumber: 'старий' }),
+        position({ position: 'старший інженер', since: '2026-12-01', orderNumber: '20-к' }),
+      ],
+    });
+    expect(p['positions']).toEqual([
+      expect.objectContaining({
+        since: '2026-11-01',
+        orderNumber: '15-к',
+        orderDate: '2026-10-30',
+      }),
+      expect.objectContaining({ since: '2026-12-01', orderNumber: '20-к' }),
+    ]);
+  });
+
+  it('стара картка без дати прийняття: дата й наказ з першої посади піднімаються в «Прийняття»', () => {
+    const m = employeeToForm(
+      {
+        hireDate: null,
+        hireOrderDocName: '',
+        positions: [
+          {
+            position: 'інженер',
+            since: '2019-05-01',
+            orderDocName: 'розпорядження',
+            orderNumber: '7',
+            orderDate: '2019-04-30',
+          },
+        ],
+      } as unknown as Employee,
+      TODAY,
+    );
+    expect(m).toMatchObject({
+      hireDate: '2019-05-01',
+      hireOrderDocName: 'розпорядження',
+      hireOrderNumber: '7',
+      hireOrderDate: '2019-04-30',
+    });
+  });
+});

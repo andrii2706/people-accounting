@@ -28,6 +28,7 @@ import { CHANGE_RULES, NULLABLE_DATES, RECENT_NOTICE_DAYS } from './employees.co
 import { summarizeWarnings } from './utils/employee-list.utils.js';
 import { applyDeferral, applyEducations, applyPositions, applyReservation } from './utils/employee-normalize.utils.js';
 import { capitalizeName, educationsText, positionsText } from './utils/employee-text.utils.js';
+import { assertIdentityKept } from './utils/employee-identity.utils.js';
 import type {
   CreateEmployeeDto,
   DismissEmployeeDto,
@@ -337,6 +338,7 @@ export class EmployeesService {
       const beforeEducations = educationsText(employee);
 
       if (data.legalEntityId) await this.entities.get(data.legalEntityId);
+      assertIdentityKept(employee, data, user);
       Object.assign(employee, this.normalize(data));
       applyReservation(employee);
       applyDeferral(employee);
@@ -355,8 +357,9 @@ export class EmployeesService {
       if (positions) {
         await m.getRepository(EmployeePosition).delete({ employeeId: id });
         employee.positions = this.positionRows(m, positions, id);
-        applyPositions(employee);
       }
+      // the first position follows the hiring even when only the hiring was edited
+      applyPositions(employee);
       if (familyMembers) {
         await m.getRepository(FamilyMember).delete({ employeeId: id });
         employee.familyMembers = familyMembers.map((f) =>

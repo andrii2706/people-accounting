@@ -59,6 +59,16 @@ export class LettersService {
     return this.http.get<EmployeeNotice[]>('api/change-notices', { params: { employeeId } });
   }
 
+  /** URL of a page of «Надіслані» (all notices of the scope). */
+  noticeRegistryUrl(params: { q?: string; state?: string; page?: number }) {
+    const query = new URLSearchParams();
+    if (params.q?.trim()) query.set('q', params.q.trim());
+    if (params.state) query.set('state', params.state);
+    if (params.page && params.page > 1) query.set('page', String(params.page));
+    const text = query.toString();
+    return `api/change-notices/registry${text ? `?${text}` : ''}`;
+  }
+
   noticeDocxUrl(noticeId: string) {
     return `api/change-notices/${noticeId}/docx`;
   }

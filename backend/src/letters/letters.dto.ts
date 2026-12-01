@@ -7,13 +7,17 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsInt,
   IsUUID,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { IsIsoDate, NotFuture } from '../common/validators/validators.js';
 import type { ListGroup } from '../shared/interfaces/dictionary.interface.js';
 import type { LetterType, LetterStatus, SentMethod } from '../shared/interfaces/letter.interface.js';
-import { SENT_METHODS } from './letters.constants.js';
+import { NOTICE_STATES, SENT_METHODS } from './letters.constants.js';
 
 export class CreateChangeNoticeDto {
   @IsUUID() employeeId: string;
@@ -45,6 +49,15 @@ export class CreateChangeNoticesDto {
 export class NoticeQueryDto {
   @IsOptional() @IsUUID() employeeId?: string;
   @IsOptional() @IsUUID() letterId?: string;
+}
+
+/** «Надіслані»: by the employee's name, the state of the delivery and the date of the letter. */
+export class NoticeRegistryQueryDto {
+  @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @IsIn(NOTICE_STATES) state?: (typeof NOTICE_STATES)[number];
+  @IsOptional() @IsIsoDate() from?: string;
+  @IsOptional() @IsIsoDate() to?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) page?: number;
 }
 
 export class CreateReportLetterDto {

@@ -25,6 +25,10 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../../shared/services/auth.service';
+import { PassportDialogComponent } from '../employee-detail/passport-dialog/passport-dialog.component';
+import { isoToDisplay } from '../../../shared/utils/date.utils';
 import {
   apiPathToFormPath,
   emptyDocument,
@@ -116,6 +120,7 @@ import {
     UaDatePipe,
     UiButtonComponent,
     UiIconButtonComponent,
+    PassportDialogComponent,
   ],
   templateUrl: './employee-form.component.html',
 })
@@ -126,6 +131,7 @@ export class EmployeeFormComponent {
   private readonly injector = inject(Injector);
   private readonly lettersService = inject(LettersService);
   protected readonly dict = inject(DictionariesService);
+  protected readonly auth = inject(AuthService);
 
   /** :id from the route; undefined for /employees/new. */
   readonly id = input<string>();
@@ -170,11 +176,61 @@ export class EmployeeFormComponent {
   }
   protected readonly isEdit = computed(() => !!this.id());
 
+  /** The loaded card; replaced after «Новий паспорт» so that the passport is not reported a second time. */
+  protected readonly card = linkedSignal(() => this.employee());
   /** Original state (to detect changes) and the edited model — both derived from the loaded employee. */
   private readonly original = computed(() => {
-    const e = this.employee();
+    const e = this.card();
     return e ? employeeToForm(e, this.today) : null;
   });
+
+  /** The personnel number, the RNOKPP and the date of birth are not edited once the card exists. */
+  protected readonly identityUnlocked = signal(false);
+  protected readonly identityLocked = computed(() => this.isEdit() && !this.identityUnlocked());
+  protected readonly identityHint = computed(() =>
+    this.identityLocked()
+      ? this.auth.isAdmin()
+        ? 'Не змінюється — виправити помилку можна кнопкою «Виправити»'
+        : 'Не змінюється після створення картки'
+      : '',
+  );
+  /** A passport in the card is replaced by «Новий паспорт»: the old one stays in the history, the TCK is told. */
+  protected readonly passportLocked = computed(
+    () => this.isEdit() && !!this.card()?.passportNumber,
+  );
+  protected readonly passportDialog = signal(false);
+
+  /** «наказ № 15-к від 30.10.2026» of the hiring — shown in the first position. */
+  protected readonly hireOrderText = computed(() => {
+    const m = this.model();
+    if (!m.hireOrderNumber && !m.hireOrderDate) return '';
+    return [
+      m.hireOrderDocName || 'наказ',
+      m.hireOrderNumber ? `№ ${m.hireOrderNumber}` : '',
+      m.hireOrderDate ? `від ${isoToDisplay(m.hireOrderDate)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  });
+
+  /** The new passport is saved by its own window — the card and the form take it, the other edits stay. */
+  protected async passportSaved() {
+    this.passportDialog.set(false);
+    const id = this.id();
+    if (!id) return;
+    const edited = this.model();
+    const fresh = await firstValueFrom(this.employeesService.details(id));
+    this.card.set(fresh);
+    const passport = employeeToForm(fresh, this.today);
+    this.model.set({
+      ...edited,
+      passportType: passport.passportType,
+      passportSeries: passport.passportSeries,
+      passportNumber: passport.passportNumber,
+      passportIssuedAt: passport.passportIssuedAt,
+      passportIssuedBy: passport.passportIssuedBy,
+    });
+  }
   /** «Копіювати»: the card the new one is prefilled from (employeeCopyResolver). */
   readonly source = input<EmployeeDetails | null>(null);
   protected readonly model = linkedSignal<EmployeeFormModel>(() => {
@@ -373,6 +429,17 @@ export class EmployeeFormComponent {
       when: () => this.dict.severalLegalEntities(),
     });
     pattern(p.email, PATTERN.email, { message: MESSAGE.email });
+
+    // identity: kept once the card exists
+    disabled(p.birthDate, () => this.identityLocked());
+    disabled(p.rnokpp, () => this.identityLocked());
+    disabled(p.personnelNumber, () => this.identityLocked());
+    // a passport in the card is replaced only by «Новий паспорт»
+    disabled(p.passportType, () => this.passportLocked());
+    disabled(p.passportSeries, () => this.passportLocked());
+    disabled(p.passportNumber, () => this.passportLocked());
+    disabled(p.passportIssuedAt, () => this.passportLocked());
+    disabled(p.passportIssuedBy, () => this.passportLocked());
 
     // passport: rules depend on the document type
     disabled(p.passportSeries, ({ valueOf }) =>
@@ -859,7 +926,7 @@ export class EmployeeFormComponent {
     this.serverErrors.set([]);
     this.submitAttempted.set(true);
     if (this.hireNoticeError() || this.dismissalNoticeError()) {
-      this.saveError.set('Не збережено — перевірте номер і дату повідомлення до ТЦК.');
+      this.saveError.set('Не збережено — перевірте номер і дату листа до ТЦК.');
       return;
     }
 

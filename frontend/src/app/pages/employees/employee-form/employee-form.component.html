@@ -221,24 +221,39 @@
                   ariaLabel="Стать"
                 />
               </ui-form-field>
-              <ui-form-field label="Дата народження" hint="Як у паспорті" [field]="f.birthDate">
+              <ui-form-field
+                label="Дата народження"
+                [hint]="identityHint() || 'Як у паспорті'"
+                [field]="f.birthDate"
+              >
                 <ui-date-input [formField]="f.birthDate" ariaLabel="Дата народження" />
               </ui-form-field>
               <ui-form-field
                 label="РНОКПП (ІПН)"
                 [field]="f.rnokpp"
-                hint="10 цифр"
+                [hint]="identityHint() || '10 цифр'"
                 [warning]="rnokppHint() ?? ''"
               >
                 <input class="input font-mono" inputmode="numeric" [formField]="f.rnokpp" />
               </ui-form-field>
               <ui-form-field
                 label="Табельний номер"
-                hint="Як у кадровому обліку, до 30 символів"
+                [hint]="identityHint() || 'Як у кадровому обліку, до 30 символів'"
                 [field]="f.personnelNumber"
               >
                 <input class="input font-mono" [formField]="f.personnelNumber" />
               </ui-form-field>
+              @if (identityLocked() && auth.isAdmin()) {
+                <div class="flex items-end pb-1">
+                  <ui-button
+                    variant="link-muted"
+                    size="sm"
+                    icon="edit"
+                    (click)="identityUnlocked.set(true)"
+                    >Виправити табельний, РНОКПП, дату народження</ui-button
+                  >
+                </div>
+              }
               <ui-form-field
                 label="Телефон"
                 [field]="f.phone"
@@ -269,7 +284,20 @@
           }
 
           @case ('passport') {
-            <h3 class="mb-3 text-sm font-semibold">Паспорт громадянина України</h3>
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">Паспорт громадянина України</h3>
+                @if (passportLocked()) {
+                  <p class="text-xs text-muted">
+                    Отримав новий паспорт — внесіть його кнопкою «Новий паспорт»: старий лишиться в
+                    історії, а повідомлення до ТЦК стане в чергу.
+                  </p>
+                }
+              </div>
+              @if (passportLocked()) {
+                <ui-button icon="plus" (click)="passportDialog.set(true)">Новий паспорт</ui-button>
+              }
+            </div>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <ui-form-field label="Тип">
                 <ui-select
@@ -553,17 +581,20 @@
                   }
                 </div>
               } @else {
-                <ui-form-field label="№ повідомлення до ТЦК" hint="вихідний номер про прийняття">
+                <ui-form-field
+                  label="Вих. № листа до ТЦК"
+                  hint="якщо про прийняття вже повідомили поза системою"
+                >
                   <input
                     class="input"
                     maxlength="50"
-                    aria-label="№ повідомлення до ТЦК про прийняття"
+                    aria-label="Вихідний номер листа до ТЦК про прийняття"
                     [attr.aria-invalid]="!!hireNoticeError() && !hireNotice().number.trim()"
                     [value]="hireNotice().number"
                     (input)="setNotice('HIRE', 'number', $any($event.target).value)"
                   />
                 </ui-form-field>
-                <ui-form-field label="Дата повідомлення до ТЦК">
+                <ui-form-field label="Дата листа до ТЦК">
                   <ui-date-input
                     [value]="hireNotice().date"
                     (valueChange)="setNotice('HIRE', 'date', $event)"
@@ -627,31 +658,44 @@
                     <ui-form-field class="lg:col-span-2" label="Підрозділ" [field]="pos.department">
                       <input class="input" [formField]="pos.department" />
                     </ui-form-field>
-                    <ui-form-field
-                      class="lg:col-span-2"
-                      label="На посаді з"
-                      hint="Дата наказу про призначення чи переведення"
-                      [field]="pos.since"
-                    >
-                      <ui-date-input [formField]="pos.since" ariaLabel="На посаді з" />
-                    </ui-form-field>
-                    <ui-form-field
-                      class="lg:col-span-2"
-                      label="Документ"
-                      [field]="pos.orderDocName"
-                    >
-                      <input class="input" list="orderDocNames" [formField]="pos.orderDocName" />
-                    </ui-form-field>
-                    <ui-form-field class="lg:col-span-2" label="Номер" [field]="pos.orderNumber">
-                      <input class="input" [formField]="pos.orderNumber" />
-                    </ui-form-field>
-                    <ui-form-field
-                      class="lg:col-span-2"
-                      label="Дата документа"
-                      [field]="pos.orderDate"
-                    >
-                      <ui-date-input [formField]="pos.orderDate" ariaLabel="Дата документа" />
-                    </ui-form-field>
+                    @if (i === 0) {
+                      <p class="text-xs text-muted sm:col-span-2 lg:col-span-6">
+                        На посаді з
+                        <span class="font-medium text-ink">{{
+                          (model().hireDate | uaDate) || '—'
+                        }}</span>
+                        @if (hireOrderText()) {
+                          · {{ hireOrderText() }}
+                        }
+                        — дата й наказ беруться з «Прийняття на роботу» вище.
+                      </p>
+                    } @else {
+                      <ui-form-field
+                        class="lg:col-span-2"
+                        label="На посаді з"
+                        hint="Дата наказу про призначення чи переведення"
+                        [field]="pos.since"
+                      >
+                        <ui-date-input [formField]="pos.since" ariaLabel="На посаді з" />
+                      </ui-form-field>
+                      <ui-form-field
+                        class="lg:col-span-2"
+                        label="Документ"
+                        [field]="pos.orderDocName"
+                      >
+                        <input class="input" list="orderDocNames" [formField]="pos.orderDocName" />
+                      </ui-form-field>
+                      <ui-form-field class="lg:col-span-2" label="Номер" [field]="pos.orderNumber">
+                        <input class="input" [formField]="pos.orderNumber" />
+                      </ui-form-field>
+                      <ui-form-field
+                        class="lg:col-span-2"
+                        label="Дата документа"
+                        [field]="pos.orderDate"
+                      >
+                        <ui-date-input [formField]="pos.orderDate" ariaLabel="Дата документа" />
+                      </ui-form-field>
+                    }
                   </div>
                 </div>
               }
@@ -701,11 +745,14 @@
                     }
                   </div>
                 } @else {
-                  <ui-form-field label="№ повідомлення до ТЦК" hint="вихідний номер про звільнення">
+                  <ui-form-field
+                    label="Вих. № листа до ТЦК"
+                    hint="якщо про звільнення вже повідомили поза системою"
+                  >
                     <input
                       class="input"
                       maxlength="50"
-                      aria-label="№ повідомлення до ТЦК про звільнення"
+                      aria-label="Вихідний номер листа до ТЦК про звільнення"
                       [attr.aria-invalid]="
                         !!dismissalNoticeError() && !dismissalNotice().number.trim()
                       "
@@ -713,7 +760,7 @@
                       (input)="setNotice('DISMISSAL', 'number', $any($event.target).value)"
                     />
                   </ui-form-field>
-                  <ui-form-field label="Дата повідомлення до ТЦК">
+                  <ui-form-field label="Дата листа до ТЦК">
                     <ui-date-input
                       [value]="dismissalNotice().date"
                       (valueChange)="setNotice('DISMISSAL', 'date', $event)"
@@ -1317,3 +1364,12 @@
     </ui-button>
   </div>
 </form>
+
+@if (card(); as c) {
+  <app-passport-dialog
+    [employee]="c"
+    [open]="passportDialog()"
+    (closed)="passportDialog.set(false)"
+    (saved)="passportSaved()"
+  />
+}
