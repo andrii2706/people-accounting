@@ -1,19 +1,9 @@
-import type { ICON_PATHS } from '../constants/icons.constants';
+import type { MenuAction, MenuPosition, SelectOption, UiFieldLike, UiIconName } from '@mr/ui';
 
-export interface SelectOption<T extends string = string> {
-  value: T;
-  label: string;
-  /** Second line in the list (e.g. the composition of a rank). */
-  hint?: string;
-}
-
-/** Structural type of a Signal Forms field, so it does not depend on the value type. */
-export type FieldLike = () => {
-  touched: () => boolean;
-  errors: () => readonly { message?: string }[];
-};
-
-export type IconName = keyof typeof ICON_PATHS;
+/** The list, the menu, the field and the icons are the library's (@mr/ui) — the same in every module. */
+export type { MenuAction, MenuPosition, SelectOption };
+export type FieldLike = UiFieldLike;
+export type IconName = UiIconName;
 
 export interface NavItem {
   path: string;
@@ -83,30 +73,4 @@ export interface ReportView {
   label: string;
   icon: IconName;
   hint: string;
-}
-
-/**
- * One item of a row's «⋯» menu: an action, a page of the app or a file.
- * Items the user may not use are simply left out; a `danger` item goes last, after a divider.
- */
-export interface MenuAction {
-  label: string;
-  icon?: IconName;
-  /** Destructive (block, delete, cancel) — red, separated from the rest. */
-  danger?: boolean;
-  disabled?: boolean;
-  /** A second line: why the item is disabled or what exactly it does. */
-  hint?: string;
-  /** A page of the app (routerLink). */
-  link?: string | readonly unknown[];
-  /** A file to download. */
-  href?: string;
-  run?: () => unknown;
-}
-
-/** Where the open menu stands (position: fixed — a table that scrolls sideways does not cut it off). */
-export interface MenuPosition {
-  right: number;
-  top: number | null;
-  bottom: number | null;
 }

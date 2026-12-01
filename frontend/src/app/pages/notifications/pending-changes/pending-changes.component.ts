@@ -2,16 +2,11 @@ import { AuthService } from '../../../shared/services/auth.service';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type { PendingChange } from '../../../shared/interfaces/employee.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { LettersService } from '../../../shared/services/letters.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
 import { externalNoticeType } from '../../../shared/utils/letter.utils';
 import { isoToDisplay, todayIso } from '../../../shared/utils/date.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
@@ -22,20 +17,27 @@ import type {
 } from '../../../shared/interfaces/letter.interface';
 import { combinedLetters } from '../../../shared/utils/notice-letter.utils';
 import { NOTICES_GROUPED_KEY } from '../../../shared/constants/letter.constants';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiToastService,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-pending-changes',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PageHeaderComponent,
+    UiPageHeaderComponent,
     RouterLink,
-    IconComponent,
+    UiIconComponent,
     UaDatePipe,
     FormField,
-    FormFieldComponent,
-    DateInputComponent,
+    UiFormFieldComponent,
+    UiDateInputComponent,
+    UiButtonComponent,
   ],
   templateUrl: './pending-changes.component.html',
 })
@@ -43,7 +45,7 @@ export class PendingChangesComponent {
   protected readonly auth = inject(AuthService);
   private readonly lettersService = inject(LettersService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly refresh = injectRouteRefresh();
 
   readonly pending = input.required<PendingChange[]>();

@@ -8,10 +8,9 @@ import type { Provider, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../shared/services/auth.service';
-import { ConfirmService } from '../shared/services/confirm.service';
 import { DictionariesService } from '../shared/services/dictionaries.service';
-import { ToastService } from '../shared/services/toast.service';
 import { authStub, dictionariesStub, internals, toastStub } from './fixtures.testing';
+import { UiConfirmService, UiToastService } from '@mr/ui';
 
 export interface RenderOptions {
   inputs?: Record<string, unknown>;
@@ -37,8 +36,8 @@ export function renderPage<C, S = Record<string, never>>(
       provideHttpClientTesting(),
       { provide: AuthService, useValue: authStub(options.auth) },
       { provide: DictionariesService, useValue: dictionariesStub() },
-      { provide: ToastService, useValue: toast },
-      { provide: ConfirmService, useValue: { confirm, unsaved } },
+      { provide: UiToastService, useValue: toast },
+      { provide: UiConfirmService, useValue: { confirm, unsaved } },
       ...(options.providers ?? []),
     ],
   });

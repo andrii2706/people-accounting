@@ -7,7 +7,6 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import type {
   PlanCode,
   PlanOffer,
@@ -15,22 +14,21 @@ import type {
 } from '../../../shared/interfaces/subscription.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { AccountService } from '../../../shared/services/account.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { money } from '../../../shared/utils/money.utils';
-import { UiBusyDirective } from '@mr/ui';
+import { UiButtonComponent, UiButtonLinkDirective, UiIconComponent, UiToastService } from '@mr/ui';
 
 /** Three plans: monthly, yearly, Enterprise (a request). The choice issues the first invoice. */
 @Component({
   selector: 'app-plans',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBusyDirective, IconComponent, RouterLink, UaDatePipe],
+  imports: [UiIconComponent, RouterLink, UaDatePipe, UiButtonComponent, UiButtonLinkDirective],
   templateUrl: './plans.component.html',
 })
 export class PlansComponent {
   private readonly account = inject(AccountService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   /** subscriptionResolver */
   readonly data = input.required<SubscriptionView>();

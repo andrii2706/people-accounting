@@ -8,10 +8,6 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { LABEL_FONT_OPTIONS } from '../../../shared/constants/label-settings.constants';
 import {
   DEFAULT_LETTERHEAD_SETTINGS,
@@ -28,7 +24,6 @@ import type {
   LetterheadSettings,
 } from '../../../shared/interfaces/letterhead.interface';
 import { LegalEntitiesService } from '../../../shared/services/legal-entities.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import {
   letterheadAddress,
@@ -38,7 +33,15 @@ import {
   missingRequisites,
 } from '../../../shared/utils/letterhead.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /** The checkboxes of the requisites. */
 type RequisiteToggle = 'showAddress' | 'showCode' | 'showPhone' | 'showEmail';
@@ -57,18 +60,19 @@ const PX_PER_PT = 96 / 72;
   selector: 'app-letterhead',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    FormFieldComponent,
-    IconComponent,
-    PageHeaderComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
+    UiPageHeaderComponent,
     RouterLink,
-    SelectComponent,
+    UiSelectComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './letterhead.component.html',
 })
 export class LetterheadComponent {
   private readonly service = inject(LegalEntitiesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly refresh = injectRouteRefresh();
 
   /** letterheadResolver */

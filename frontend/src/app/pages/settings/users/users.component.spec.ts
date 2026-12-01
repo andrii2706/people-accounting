@@ -5,9 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import type { ManagedUser } from '../../../shared/interfaces/auth.interface';
 import { AuthService } from '../../../shared/services/auth.service';
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { UsersService } from '../../../shared/services/users.service';
 import {
   authStub,
@@ -16,6 +14,7 @@ import {
   toastStub,
 } from '../../../testing/fixtures.testing';
 import { UsersComponent } from './users.component';
+import { UiConfirmService, UiToastService } from '@mr/ui';
 
 /** Fictional accounts. */
 const USERS = [
@@ -84,8 +83,8 @@ function render(auth = authStub()) {
       { provide: AuthService, useValue: auth },
       { provide: DictionariesService, useValue: dictionariesStub() },
       { provide: UsersService, useValue: users },
-      { provide: ToastService, useValue: toast },
-      { provide: ConfirmService, useValue: { confirm } },
+      { provide: UiToastService, useValue: toast },
+      { provide: UiConfirmService, useValue: { confirm } },
     ],
   });
   vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

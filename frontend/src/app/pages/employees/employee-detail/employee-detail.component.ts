@@ -1,4 +1,3 @@
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { tckOption } from '../../../shared/utils/tck.utils';
 import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
@@ -6,8 +5,8 @@ import { httpResource } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { CategoryBadgeComponent } from '../../../shared/components/category-badge/category-badge.component';
 import { GroupBadgeComponent } from '../../../shared/components/group-badge/group-badge.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LetterStatusBadgeComponent } from '../../../shared/components/letter-status-badge/letter-status-badge.component';
+import { DeliveryLineComponent } from '../../../shared/components/delivery-line/delivery-line.component';
 import { WarningsListComponent } from '../../../shared/components/warnings-list/warnings-list.component';
 import type { EmployeeDetails } from '../../../shared/interfaces/employee.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
@@ -20,9 +19,6 @@ import type {
   EmployeeNotice,
   ExternalNoticeForm,
 } from '../../../shared/interfaces/letter.interface';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import {
   EMPTY_EXTERNAL_NOTICE,
   EXTERNAL_NOTICE_TYPES,
@@ -31,12 +27,21 @@ import { todayIso } from '../../../shared/utils/date.utils';
 import { staffNoticeRows } from '../../../shared/utils/letter.utils';
 import type { StaffNoticeRow } from '../../../shared/interfaces/letter.interface';
 import { ReportsService } from '../../../shared/services/reports.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 import type { InfoRow, InfoSection } from '../../../shared/interfaces/ui.interface';
 import type { NotificationStatus } from '../../../shared/interfaces/organization.interface';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiIconButtonComponent,
+  UiIconComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 import { ContactsDialogComponent } from './contacts-dialog/contacts-dialog.component';
 import { PassportDialogComponent } from './passport-dialog/passport-dialog.component';
 import { TckDialogComponent } from './tck-dialog/tck-dialog.component';
@@ -56,32 +61,35 @@ import {
   selector: 'app-employee-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
     RouterLink,
-    IconComponent,
+    UiIconComponent,
     CategoryBadgeComponent,
     GroupBadgeComponent,
     LetterStatusBadgeComponent,
+    DeliveryLineComponent,
     WarningsListComponent,
     UaDatePipe,
     UaDateTimePipe,
     FormField,
-    FormFieldComponent,
-    DateInputComponent,
-    SelectComponent,
+    UiFormFieldComponent,
+    UiDateInputComponent,
+    UiSelectComponent,
     ContactsDialogComponent,
     PassportDialogComponent,
     TckDialogComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
+    UiIconButtonComponent,
   ],
   templateUrl: './employee-detail.component.html',
 })
 export class EmployeeDetailComponent {
-  private readonly dialogs = inject(ConfirmService);
+  private readonly dialogs = inject(UiConfirmService);
   private readonly employeesService = inject(EmployeesService);
   protected readonly lettersService = inject(LettersService);
   private readonly reportsService = inject(ReportsService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   protected readonly dict = inject(DictionariesService);
   protected readonly auth = inject(AuthService);
 

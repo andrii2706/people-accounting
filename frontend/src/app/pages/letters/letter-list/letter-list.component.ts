@@ -7,27 +7,35 @@ import {
   linkedSignal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LetterStatusBadgeComponent } from '../../../shared/components/letter-status-badge/letter-status-badge.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { DeliveryLineComponent } from '../../../shared/components/delivery-line/delivery-line.component';
 import { LETTER_TYPE_LABELS } from '../../../shared/constants/letter.constants';
 import type { Letter, LetterStatus, LetterType } from '../../../shared/interfaces/letter.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { LettersService } from '../../../shared/services/letters.service';
 import { injectQueryParamsUpdate } from '../../../shared/utils/router.utils';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import type { SelectOption } from '../../../shared/interfaces/ui.interface';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-letter-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    SelectComponent,
-    PageHeaderComponent,
+    UiSelectComponent,
+    UiPageHeaderComponent,
     RouterLink,
     LetterStatusBadgeComponent,
+    DeliveryLineComponent,
     UaDatePipe,
-    IconComponent,
+    UiIconComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './letter-list.component.html',
 })

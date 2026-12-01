@@ -3,13 +3,13 @@ import { BILLING_TEXT } from '../../constants/billing.constants';
 import type { BillingStatus } from '../../interfaces/billing.interface';
 import { UaDatePipe } from '../../pipes/ua-date.pipe';
 import { formatUah } from '../../utils/billing.utils';
-import { IconComponent } from '../icon/icon.component';
+import { UiIconComponent } from '@mr/ui';
 
 /** The block after a sign-in: «Ласкаво просимо» or «Є заборгованість» with the details that are set. */
 @Component({
   selector: 'app-billing-notice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, UaDatePipe],
+  imports: [UiIconComponent, UaDatePipe],
   templateUrl: './billing-notice.component.html',
 })
 export class BillingNoticeComponent {

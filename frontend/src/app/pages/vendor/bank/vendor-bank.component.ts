@@ -7,14 +7,12 @@ import {
   signal,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import type { BankRunView, BankTxView } from '../../../shared/interfaces/subscription.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
-import { ConfirmService } from '../../../shared/services/confirm.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { money } from '../../../shared/utils/money.utils';
+import { UiButtonComponent, UiConfirmService, UiIconComponent, UiToastService } from '@mr/ui';
 
 /**
  * «Оплати з банку» of the vendor: the statement of the bank is read by itself twice a working day (9:00 — the day
@@ -24,13 +22,13 @@ import { money } from '../../../shared/utils/money.utils';
 @Component({
   selector: 'app-vendor-bank',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, UaDatePipe],
+  imports: [UiIconComponent, UaDatePipe, UiButtonComponent],
   templateUrl: './vendor-bank.component.html',
 })
 export class VendorBankComponent {
   private readonly api = inject(VendorBillingService);
-  private readonly confirm = inject(ConfirmService);
-  private readonly toast = inject(ToastService);
+  private readonly confirm = inject(UiConfirmService);
+  private readonly toast = inject(UiToastService);
 
   protected readonly bank = resource({ loader: () => this.api.bank() });
   /** The legal entities that pay here — to tie a payment to. */

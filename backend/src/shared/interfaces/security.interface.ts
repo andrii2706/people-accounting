@@ -90,4 +90,4 @@ export interface UnsafeFileVerdict {
 }
 
 /** What an upload is expected to be. */
-export type UploadKind = 'table' | 'docx' | 'signature';
+export type UploadKind = 'table' | 'docx' | 'signature' | 'proof';

@@ -9,24 +9,19 @@
     </div>
     <div class="flex flex-wrap gap-2">
       @if (exportUrl(); as url) {
-        <a class="btn btn-secondary cursor-pointer" [href]="url" download
-          ><app-icon name="download" /> Списки .docx</a
-        >
+        <a uiButton="secondary" [href]="url" download><ui-icon name="download" /> Списки .docx</a>
       } @else {
-        <button
-          type="button"
-          class="btn btn-secondary cursor-pointer"
-          disabled
+        <ui-button
+          [disabled]="true"
           title="Оберіть юридичну особу у фільтрі — списки формуються від її імені"
+          icon="download"
         >
-          <app-icon name="download" /> Списки .docx
-        </button>
+          Списки .docx
+        </ui-button>
       }
       @if (auth.canEdit()) {
-        <a routerLink="/employees/import" class="btn btn-secondary"
-          ><app-icon name="upload" /> Імпорт</a
-        >
-        <a routerLink="/employees/new" class="btn btn-primary"><app-icon name="plus" /> Додати</a>
+        <a uiButton="secondary" routerLink="/employees/import"><ui-icon name="upload" /> Імпорт</a>
+        <a uiButton="primary" routerLink="/employees/new"><ui-icon name="plus" /> Додати</a>
       }
     </div>
   </div>
@@ -63,7 +58,7 @@
     <label
       class="flex min-w-[240px] flex-[1_1_260px] items-center gap-2 rounded-[10px] border border-line bg-surface px-3 py-2 text-muted sm:max-w-sm"
     >
-      <app-icon name="search" [size]="16" />
+      <ui-icon name="search" [size]="16" />
       <span class="sr-only">Пошук працівника</span>
       <input
         class="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted/70"
@@ -87,7 +82,7 @@
           aria-label="Прибрати фільтр категорії"
           (click)="setCategory('')"
         >
-          <app-icon name="x" [size]="12" />
+          <ui-icon name="x" [size]="12" />
         </button>
       </span>
     } @else {
@@ -118,7 +113,7 @@
           aria-label="Прибрати фільтр групи"
           (click)="setGroup('')"
         >
-          <app-icon name="x" [size]="12" />
+          <ui-icon name="x" [size]="12" />
         </button>
       </span>
     } @else {
@@ -149,19 +144,23 @@
       <span class="flex-1"></span>
       @if (auth.canEdit()) {
         <a
+          uiButton="secondary"
+          size="sm"
+          class="bg-surface text-ink hover:bg-white/90"
           routerLink="/notifications"
-          class="btn cursor-pointer bg-surface btn-sm text-ink hover:bg-white/90"
         >
-          <app-icon name="send" [size]="15" /> Сформувати лист ТЦК
+          <ui-icon name="send" [size]="15" /> Сформувати лист ТЦК
         </a>
       }
       @if (selectedExtractUrl(); as url) {
         <a
+          uiButton="secondary"
+          size="sm"
+          class="border border-white/30 text-white hover:bg-white/10"
           [href]="url"
           download
-          class="btn cursor-pointer border border-white/30 btn-sm text-white hover:bg-white/10"
         >
-          <app-icon name="download" [size]="15" /> Витяг .docx
+          <ui-icon name="download" [size]="15" /> Витяг .docx
         </a>
       } @else {
         <span class="text-[13px] text-white/70">Витяг — лише для працівників однієї юрособи</span>
@@ -172,7 +171,7 @@
         aria-label="Скасувати вибір"
         (click)="clearSelection()"
       >
-        <app-icon name="x" [size]="16" />
+        <ui-icon name="x" [size]="16" />
       </button>
     </div>
   }
@@ -182,8 +181,8 @@
       <p class="text-sm text-muted">
         Окрема таблиця звільнених: дата й наказ про звільнення, чи повідомлено ТЦК.
       </p>
-      <a class="btn btn-secondary btn-sm cursor-pointer" [href]="dismissedXlsxUrl()" download
-        ><app-icon name="download" [size]="15" /> Експорт звільнених .xlsx</a
+      <a uiButton="secondary" size="sm" [href]="dismissedXlsxUrl()" download
+        ><ui-icon name="download" [size]="15" /> Експорт звільнених .xlsx</a
       >
     </div>
     <div class="card overflow-x-auto">
@@ -259,7 +258,7 @@
                 <td class="max-w-56 truncate text-sm">{{ e.legalEntityName || '—' }}</td>
               }
               <td class="text-right whitespace-nowrap" (click)="$event.stopPropagation()">
-                <app-actions-menu
+                <ui-menu
                   [actions]="employeeActions(e, previewId() === e.id)"
                   [label]="'Дії: ' + e.fullName"
                 />
@@ -386,10 +385,7 @@
                 }
               </td>
               <td class="text-right whitespace-nowrap" (click)="$event.stopPropagation()">
-                <app-actions-menu
-                  [actions]="employeeActions(e, active)"
-                  [label]="'Дії: ' + e.fullName"
-                />
+                <ui-menu [actions]="employeeActions(e, active)" [label]="'Дії: ' + e.fullName" />
               </td>
             </tr>
           } @empty {

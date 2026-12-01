@@ -1,46 +1,34 @@
-<app-page-header
+<ui-page-header
   eyebrow="Юридичні особи"
   [title]="isNew() ? 'Нова юридична особа' : model().shortName || model().fullName"
   subtitle="Реквізити, керівник і відповідальний підставляються в документи цієї юрособи: бланк листа, списки, відомості, повідомлення ТЦК, наклейки."
 >
-  <a routerLink="/settings" class="btn btn-ghost cursor-pointer"
-    ><app-icon name="arrowLeft" /> До списку</a
-  >
+  <a uiButton="ghost" routerLink="/settings"><ui-icon name="arrowLeft" /> До списку</a>
   @if (page().entity; as entity) {
-    <a
-      [routerLink]="['/settings/legal-entities', entity.id, 'lists']"
-      class="btn btn-secondary cursor-pointer"
-      ><app-icon name="table" /> Вигляд списків</a
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, 'lists']"
+      ><ui-icon name="table" /> Вигляд списків</a
     >
-    <a
-      [routerLink]="['/settings/legal-entities', entity.id, 'letterhead']"
-      class="btn btn-secondary cursor-pointer"
-      ><app-icon name="file" /> Бланк листа</a
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, 'letterhead']"
+      ><ui-icon name="file" /> Бланк листа</a
     >
-    <a
-      [routerLink]="['/settings/legal-entities', entity.id, 'labels']"
-      class="btn btn-secondary cursor-pointer"
-      ><app-icon name="mail" /> Наклейки на конверти</a
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, 'labels']"
+      ><ui-icon name="mail" /> Наклейки на конверти</a
     >
-    <a
-      [routerLink]="['/settings/legal-entities', entity.id, 'database']"
-      class="btn btn-secondary cursor-pointer"
-      ><app-icon name="database" /> Власна база даних</a
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, 'database']"
+      ><ui-icon name="database" /> Власна база даних</a
     >
-    <a
-      [routerLink]="['/settings/legal-entities', entity.id, '1c']"
-      class="btn btn-secondary cursor-pointer"
-      ><app-icon name="download" /> Інтеграція з 1С</a
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, '1c']"
+      ><ui-icon name="download" /> Інтеграція з 1С</a
     >
   }
-</app-page-header>
+</ui-page-header>
 
 <form class="grid gap-6 xl:grid-cols-[1.3fr_1fr]" (submit)="save($event)" novalidate>
   <section class="card p-5 sm:p-6">
     <h2 class="mb-4 font-semibold">Реквізити</h2>
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="sm:col-span-2">
-        <app-form-field
+        <ui-form-field
           label="Код ЄДРПОУ"
           [required]="true"
           hint="8 цифр; для ФОП — РНОКПП, 10 цифр"
@@ -52,32 +40,31 @@
               inputmode="numeric"
               [formField]="entityForm.edrpou"
             />
-            <button
-              type="button"
-              class="btn btn-secondary cursor-pointer"
+            <ui-button
               [disabled]="lookingUp()"
               (click)="pullFromRegistry()"
               title="Назва, адреса й керівник з Єдиного державного реєстру"
+              icon="download"
             >
-              <app-icon name="download" /> {{ lookingUp() ? 'Шукаю…' : 'Підтягнути з ЄДР' }}
-            </button>
+              {{ lookingUp() ? 'Шукаю…' : 'Підтягнути з ЄДР' }}
+            </ui-button>
             @if (youControl(); as url) {
               <a
-                class="btn btn-ghost cursor-pointer"
+                uiButton="ghost"
                 [href]="url"
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Перевірити компанію: стан, керівник, суди, санкції"
-                ><app-icon name="externalLink" /> Перевірити в YouControl</a
+                ><ui-icon name="externalLink" /> Перевірити в YouControl</a
               >
             }
           </div>
-        </app-form-field>
+        </ui-form-field>
         @if (registryNote()) {
           <p class="mt-1.5 text-xs text-brand-700">{{ registryNote() }}</p>
         }
       </div>
-      <app-form-field
+      <ui-form-field
         class="sm:col-span-2"
         label="Повна назва"
         [required]="true"
@@ -85,55 +72,55 @@
         hint="Товариство з обмеженою відповідальністю «…»"
       >
         <input class="input" [formField]="entityForm.fullName" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         class="sm:col-span-2"
         label="Назва в місцевому відмінку"
         hint="Для заголовків списків: «…які працюють в Товаристві з обмеженою відповідальністю «…»»"
         [field]="entityForm.nameLocative"
       >
         <input class="input" [formField]="entityForm.nameLocative" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         label="Скорочена назва"
         hint="Для підписів і наклейок: ТОВ «…»"
         [field]="entityForm.shortName"
       >
         <input class="input" [formField]="entityForm.shortName" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         label="Префікс вихідного номера"
         hint="напр. «ВО-» → ВО-15"
         [field]="entityForm.letterNumberPrefix"
       >
         <input class="input font-mono" [formField]="entityForm.letterNumberPrefix" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         class="sm:col-span-2"
         label="Місцезнаходження"
         hint="Область, місто, вулиця, будинок"
         [field]="entityForm.address"
       >
         <input class="input" [formField]="entityForm.address" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         label="Поштовий індекс"
         hint="5 цифр, напр. 79000"
         [field]="entityForm.postalCode"
       >
         <input class="input font-mono" inputmode="numeric" [formField]="entityForm.postalCode" />
-      </app-form-field>
-      <app-form-field label="Email" hint="напр. hr@company.ua" [field]="entityForm.email">
+      </ui-form-field>
+      <ui-form-field label="Email" hint="напр. hr@company.ua" [field]="entityForm.email">
         <input class="input" type="email" [formField]="entityForm.email" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         class="sm:col-span-2"
         label="Телефон"
         hint="Країна окремо, далі лише цифри номера"
         [field]="entityForm.phone"
       >
-        <app-phone-input [formField]="entityForm.phone" />
-      </app-form-field>
+        <ui-phone-input [formField]="entityForm.phone" />
+      </ui-form-field>
     </div>
   </section>
 
@@ -145,16 +132,16 @@
         «Змінити керівника» нижче (там само доступ до системи).
       </p>
       <div class="grid gap-4">
-        <app-form-field label="Посада" [field]="entityForm.headPosition">
+        <ui-form-field label="Посада" [field]="entityForm.headPosition">
           <input class="input" [formField]="entityForm.headPosition" />
-        </app-form-field>
-        <app-form-field
+        </ui-form-field>
+        <ui-form-field
           label="Ім’я та ПРІЗВИЩЕ"
           hint="Як у підписі: Іван ПЕТРЕНКО"
           [field]="entityForm.headName"
         >
           <input class="input" [formField]="entityForm.headName" />
-        </app-form-field>
+        </ui-form-field>
       </div>
       @if (page().entity; as entity) {
         <app-person-access
@@ -174,19 +161,19 @@
         відповідального» нижче.
       </p>
       <div class="grid gap-4">
-        <app-form-field
+        <ui-form-field
           label="Ім’я та ПРІЗВИЩЕ"
           hint="Як у підписі виконавця"
           [field]="entityForm.responsibleName"
         >
           <input class="input" [formField]="entityForm.responsibleName" />
-        </app-form-field>
-        <app-form-field label="Посада" [field]="entityForm.responsiblePosition">
+        </ui-form-field>
+        <ui-form-field label="Посада" [field]="entityForm.responsiblePosition">
           <input class="input" [formField]="entityForm.responsiblePosition" />
-        </app-form-field>
-        <app-form-field label="Телефон" [field]="entityForm.responsiblePhone">
-          <app-phone-input [formField]="entityForm.responsiblePhone" />
-        </app-form-field>
+        </ui-form-field>
+        <ui-form-field label="Телефон" [field]="entityForm.responsiblePhone">
+          <ui-phone-input [formField]="entityForm.responsiblePhone" />
+        </ui-form-field>
       </div>
       @if (page().entity; as entity) {
         <app-person-access
@@ -212,7 +199,7 @@
         автоматично з округленням униз; вільні місця — мінус уже заброньовані цією юрособою.
       </p>
       <div class="grid gap-4 sm:grid-cols-[10rem_14rem]">
-        <app-form-field
+        <ui-form-field
           label="Квота, %"
           hint="Порожньо — не задано"
           [field]="entityForm.reservationQuotaPercent"
@@ -223,43 +210,43 @@
             placeholder="50"
             [formField]="entityForm.reservationQuotaPercent"
           />
-        </app-form-field>
-        <app-form-field
+        </ui-form-field>
+        <ui-form-field
           label="Критичність до (включно)"
           hint="Останній день, на який надано критичність"
           [field]="entityForm.reservationQuotaValidUntil"
         >
-          <app-date-input
+          <ui-date-input
             [formField]="entityForm.reservationQuotaValidUntil"
             ariaLabel="Критичність до (включно)"
           />
-        </app-form-field>
+        </ui-form-field>
       </div>
       <h3 class="mt-5 mb-3 text-sm font-semibold">Документ про критичність</h3>
       <div class="grid gap-4 sm:grid-cols-2">
-        <app-form-field
+        <ui-form-field
           label="Назва документа"
           hint="напр. рішення про визначення підприємства критично важливим"
           [field]="entityForm.reservationQuotaDocName"
         >
           <input class="input" [formField]="entityForm.reservationQuotaDocName" />
-        </app-form-field>
-        <app-form-field
+        </ui-form-field>
+        <ui-form-field
           label="Орган, що видав"
           hint="напр. Львівська обласна військова адміністрація"
           [field]="entityForm.reservationQuotaAuthority"
         >
           <input class="input" [formField]="entityForm.reservationQuotaAuthority" />
-        </app-form-field>
-        <app-form-field label="Дата документа" [field]="entityForm.reservationQuotaDocDate">
-          <app-date-input
+        </ui-form-field>
+        <ui-form-field label="Дата документа" [field]="entityForm.reservationQuotaDocDate">
+          <ui-date-input
             [formField]="entityForm.reservationQuotaDocDate"
             ariaLabel="Дата документа"
           />
-        </app-form-field>
-        <app-form-field label="Номер документа" [field]="entityForm.reservationQuotaDocNumber">
+        </ui-form-field>
+        <ui-form-field label="Номер документа" [field]="entityForm.reservationQuotaDocNumber">
           <input class="input" [formField]="entityForm.reservationQuotaDocNumber" />
-        </app-form-field>
+        </ui-form-field>
       </div>
       @if (criticalityExpired()) {
         <p class="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
@@ -308,51 +295,53 @@
           docs/DEPLOYMENT.md)
         }
       </p>
-      <app-form-field
+      <ui-form-field
         label="Додаткові адреси"
         hint="через кому, напр. hr@company.ua, office@company.ua"
         [field]="entityForm.notifyEmails"
       >
         <input class="input" [formField]="entityForm.notifyEmails" />
-      </app-form-field>
+      </ui-form-field>
       @if (auth.isEntityManager() && !auth.needsEntity()) {
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm mt-3 -ml-3 cursor-pointer"
+        <ui-button
+          class="mt-3 -ml-3"
+          variant="ghost"
+          size="sm"
           [disabled]="testingMail() || !status().mailConfigured"
           (click)="testMail()"
+          icon="mail"
         >
-          <app-icon name="mail" [size]="15" /> Надіслати тестовий лист собі
-        </button>
+          Надіслати тестовий лист собі
+        </ui-button>
       }
     </section>
 
     <div class="flex gap-2">
-      <button
-        [uiBusy]="entityForm().submitting()"
+      <ui-button
+        variant="primary"
+        [busy]="entityForm().submitting()"
         type="submit"
-        class="btn btn-primary cursor-pointer"
         [disabled]="entityForm().submitting()"
       >
         {{ isNew() ? 'Додати юрособу' : 'Зберегти' }}
-      </button>
-      <a routerLink="/settings" class="btn btn-ghost cursor-pointer">Скасувати</a>
+      </ui-button>
+      <a uiButton="ghost" routerLink="/settings">Скасувати</a>
     </div>
 
     @if (page().entity && auth.isEntityManager()) {
       <section>
-        <button
-          type="button"
-          class="btn btn-ghost -ml-3.5 cursor-pointer"
+        <ui-button
+          class="-ml-3.5"
+          variant="ghost"
           (click)="showHistory.set(!showHistory())"
+          icon="clock"
         >
-          <app-icon name="clock" />
           {{
             showHistory()
               ? 'Сховати журнал змін'
               : 'Журнал змін (керівник, відповідальний, доступи, реквізити)'
           }}
-        </button>
+        </ui-button>
         @if (showHistory()) {
           <div class="card mt-2 divide-y divide-line">
             @for (a of history.value(); track a.id) {

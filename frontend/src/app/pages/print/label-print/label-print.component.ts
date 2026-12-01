@@ -9,7 +9,6 @@ import {
   input,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LabelSheetComponent } from '../../../shared/components/label-sheet/label-sheet.component';
 import {
   ENVELOPE_SIZES,
@@ -17,6 +16,7 @@ import {
 } from '../../../shared/constants/label-settings.constants';
 import type { LabelPrintData } from '../../../shared/interfaces/label-settings.interface';
 import { labelPages, pageRules } from '../../../shared/utils/label-settings.utils';
+import { UiButtonComponent } from '@mr/ui';
 
 /**
  * Envelope labels for the printer of the browser: each legal entity with its settings,
@@ -25,7 +25,7 @@ import { labelPages, pageRules } from '../../../shared/utils/label-settings.util
 @Component({
   selector: 'app-label-print',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, LabelSheetComponent],
+  imports: [LabelSheetComponent, UiButtonComponent],
   host: { class: 'block min-h-screen bg-sunken print:bg-white' },
   templateUrl: './label-print.component.html',
 })

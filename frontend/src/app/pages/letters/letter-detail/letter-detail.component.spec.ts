@@ -51,6 +51,7 @@ const LETTER = (over: Partial<LetterDetails> = {}): LetterDetails => ({
     },
   ],
   signatureCount: 0,
+  proofs: [],
   ...over,
 });
 const SIGNING = {
@@ -71,7 +72,6 @@ type State = {
   saveMeta: () => Promise<void>;
   changeTck: (id: string) => Promise<void>;
   refreshPage: () => void;
-  markSent: () => Promise<void>;
   remove: () => Promise<void>;
 };
 
@@ -124,10 +124,9 @@ describe('LetterDetailComponent — вихідний лист', () => {
     expect(toast.error).toHaveBeenCalled();
   });
 
-  it('позначити переданим і видалити чернетку — з підтвердженням', async () => {
-    const { s, letters, toast, navigate } = render();
-    await s.markSent();
-    expect(letters.markSent).toHaveBeenCalledWith('l1');
+  it('видалити чернетку — з підтвердженням; блок «Позначити переданим» на сторінці', async () => {
+    const { s, letters, toast, navigate, el } = render();
+    expect(el.querySelector('app-letter-delivery')?.textContent).toContain('Позначити переданим');
     await s.remove();
     expect(letters.remove).toHaveBeenCalledWith('l1');
     expect(toast.success).toHaveBeenCalledWith('Чернетку видалено');
@@ -137,14 +136,14 @@ describe('LetterDetailComponent — вихідний лист', () => {
     expect(toast.error).toHaveBeenCalled();
   });
 
-  it('«Залишити» — нічого не змінює; переданий лист показано', async () => {
-    const { s, letters } = render({
+  it('«Залишити» — нічого не змінює; переданий лист — окремий блок «Передача в ТЦК»', async () => {
+    const { s, letters, el } = render({
       confirm: false,
       letter: { status: 'SENT', sentAt: '2026-11-21T10:00:00Z', external: true },
     });
-    await s.markSent();
     await s.remove();
-    expect(letters.markSent).not.toHaveBeenCalled();
     expect(letters.remove).not.toHaveBeenCalled();
+    expect(el.querySelector('#delivery-title')?.textContent).toContain('Передача в ТЦК');
+    expect(el.textContent).toContain('Документи для передачі');
   });
 });

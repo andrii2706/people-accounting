@@ -11,3 +11,12 @@ export const EXTERNAL_NO_DOCUMENT = 'Повідомлення внесено в�
 
 /** Labels for at most this many letters in one file / print. */
 export const LABELS_MAX_LETTERS = 200;
+
+/** Ways of handing a letter over to the TCK (the order of the choice on the letter page). */
+export const SENT_METHODS = ['POST', 'HAND', 'EDMS', 'EMAIL'] as const;
+
+/** Proof of sending: a scan or a photo of the stamped copy, the post receipt, the delivery notice. */
+export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
+export const PROOFS_PER_LETTER = 10;
+export const PROOF_MIME = { pdf: 'application/pdf', jpeg: 'image/jpeg', png: 'image/png' } as const;
+export const PROOF_ONLY_SENT = 'Підтвердження додається до переданого листа — спершу позначте його переданим у ТЦК';

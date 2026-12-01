@@ -34,6 +34,10 @@ beforeEach(() => {
     inventory: ok(FILE),
     postPackage: ok({ ...FILE, filename: 'Для пошти ВО-1.zip' }),
     markSent: ok(),
+    updateDelivery: ok(),
+    addProof: ok(),
+    proofFile: ok({ buffer: Buffer.from('%PDF-1'), fileName: 'скан.pdf', mime: 'application/pdf' }),
+    removeProof: ok(),
     notices: ok([]),
     noticeDocument: ok({ ...FILE, letterId: ID }),
   };
@@ -79,13 +83,24 @@ describe('LettersController', () => {
       () => c.get(ID, 'le1'),
       () => c.update(ID, {} as never, 'le1'),
       () => c.remove(ID, 'le1'),
-      () => c.markSent(ID, HR, 'le1'),
+      () => c.markSent(ID, { method: 'POST' }, HR, 'le1'),
+      () => c.updateDelivery(ID, {}, HR, 'le1'),
+      () => c.addProof(ID, undefined, HR, 'le1'),
+      () => c.proofFile(ID, ID, HR, 'le1'),
+      () => c.removeProof(ID, ID, HR, 'le1'),
     ]) {
       letters['assertAccess'].mockRejectedValueOnce(new Error('Лист не знайдено'));
       await expect(run()).rejects.toThrow('Лист не знайдено');
     }
     await c.list({} as never, 'le1');
     expect(letters['list']).toHaveBeenCalledWith({}, 'le1');
+  });
+
+  it('підтвердження передачі: завантаження файлу пишеться в журнал як EXPORT', async () => {
+    await c.markSent(ID, { method: 'HAND', track: '' }, HR, 'le1');
+    expect(letters['markSent']).toHaveBeenLastCalledWith(ID, HR, { method: 'HAND', track: '' });
+    await c.proofFile(ID, ID, HR, 'le1');
+    expect(journal()[0]).toMatchObject({ entityId: ID, action: 'EXPORT', diff: { proof: [null, 'скан.pdf'] } });
   });
 });
 

@@ -20,11 +20,13 @@ import {
   submit,
   validate,
 } from '@angular/forms/signals';
-import { UiBusyDirective } from '@mr/ui';
-import { DateInputComponent } from '../../../../shared/components/date-input/date-input.component';
-import { FormFieldComponent } from '../../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../../shared/components/icon/icon.component';
-import { ModalComponent } from '../../../../shared/components/modal/modal.component';
+import {
+  UiButtonComponent,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiModalComponent,
+  UiToastService,
+} from '@mr/ui';
 import type {
   NoticeDraftInfo,
   PassportChangeForm,
@@ -34,7 +36,6 @@ import type {
   PendingChange,
 } from '../../../../shared/interfaces/employee.interface';
 import { EmployeesService } from '../../../../shared/services/employees.service';
-import { ToastService } from '../../../../shared/services/toast.service';
 import { formSubmitErrors } from '../../../../shared/utils/api-error.utils';
 import { todayIso } from '../../../../shared/utils/date.utils';
 import { noticeDraftInfo } from '../../../../shared/utils/notice-letter.utils';
@@ -48,18 +49,17 @@ import { MAX_LENGTH, MESSAGE, PATTERN } from '../../../../shared/validators/empl
   selector: 'app-passport-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ModalComponent,
+    UiModalComponent,
     FormField,
-    FormFieldComponent,
-    DateInputComponent,
-    IconComponent,
-    UiBusyDirective,
+    UiFormFieldComponent,
+    UiDateInputComponent,
+    UiButtonComponent,
   ],
   templateUrl: './passport-dialog.component.html',
 })
 export class PassportDialogComponent {
   private readonly employees = inject(EmployeesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   readonly employee = input.required<EmployeeDetails>();
   readonly open = input(false);

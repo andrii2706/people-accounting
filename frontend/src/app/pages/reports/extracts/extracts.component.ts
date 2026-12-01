@@ -1,11 +1,8 @@
 import { AuthService } from '../../../shared/services/auth.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { ReportSwitchComponent } from '../../../shared/components/report-switch/report-switch.component';
 import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { EXTRACT_SECTIONS, LIST_SECTION_ORDER } from '../../../shared/constants/lists.constants';
 import type { ListSection } from '../../../shared/interfaces/dictionary.interface';
 import type { TckExtractSummary } from '../../../shared/interfaces/report.interface';
@@ -14,12 +11,19 @@ import { LettersService } from '../../../shared/services/letters.service';
 import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { NavigationStateService } from '../../../shared/services/navigation-state.service';
 import { ReportsService } from '../../../shared/services/reports.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { todayIso } from '../../../shared/utils/date.utils';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { extractCount, groupsOfSections } from '../../../shared/utils/lists-view.utils';
 import { injectQueryParamsUpdate, orEmpty } from '../../../shared/utils/router.utils';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiDateInputComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Extracts from the lists for every TCK: each TCK gets «ВИТЯГ ІЗ СПИСКІВ» only about the people
@@ -29,13 +33,15 @@ import { injectQueryParamsUpdate, orEmpty } from '../../../shared/utils/router.u
   selector: 'app-extracts',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DateInputComponent,
-    PageHeaderComponent,
-    IconComponent,
+    UiDateInputComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
     LegalEntityFilterComponent,
     ReportSwitchComponent,
     RouterLink,
     UaDatePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './extracts.component.html',
 })
@@ -45,7 +51,7 @@ export class ExtractsComponent {
   protected readonly lettersService = inject(LettersService);
   protected readonly files = inject(FileDownloadService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly dict = inject(DictionariesService);
   private readonly updateQuery = injectQueryParamsUpdate();
   protected readonly isLoading = inject(NavigationStateService).isNavigating;

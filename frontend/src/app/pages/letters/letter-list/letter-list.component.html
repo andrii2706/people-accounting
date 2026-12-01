@@ -1,11 +1,12 @@
-<app-page-header
+<ui-page-header
   eyebrow="Журнал"
   title="Вихідні листи"
   subtitle="Реєстр усіх листів до ТЦК з вихідними номерами, датами та статусом відправки."
 />
 
 <div class="card mb-4 flex flex-wrap gap-3 p-3">
-  <app-select
+  <ui-select
+    [clearable]="true"
     class="w-full sm:w-64"
     ariaLabel="Тип"
     placeholder="Усі типи"
@@ -13,7 +14,8 @@
     [value]="type()"
     (valueChange)="setType($event)"
   />
-  <app-select
+  <ui-select
+    [clearable]="true"
     class="w-full sm:w-48"
     ariaLabel="Статус"
     placeholder="Усі статуси"
@@ -27,28 +29,27 @@
     }
     @if (selected().size) {
       <a
-        class="btn btn-secondary cursor-pointer"
+        uiButton="secondary"
         [href]="lettersService.labelsPrintUrl(selectedIds())"
         target="_blank"
         title="Відкриється сторінка друку з налаштуваннями наклейок юрособи"
-        ><app-icon name="printer" /> Друкувати наклейки</a
+        ><ui-icon name="printer" /> Друкувати наклейки</a
       >
       <a
-        class="btn btn-ghost cursor-pointer"
+        uiButton="ghost"
         [href]="lettersService.labelsUrl(selectedIds())"
         download
         title="Ті самі наклейки файлом Word"
-        ><app-icon name="download" /> .docx</a
+        ><ui-icon name="download" /> .docx</a
       >
     } @else {
-      <button
-        type="button"
-        class="btn btn-secondary cursor-pointer"
-        disabled
+      <ui-button
+        [disabled]="true"
         title="Позначте листи, для яких потрібні наклейки"
+        icon="printer"
       >
-        <app-icon name="printer" /> Друкувати наклейки
-      </button>
+        Друкувати наклейки
+      </ui-button>
     }
   </div>
 </div>
@@ -105,7 +106,10 @@
           <td class="max-w-[220px] text-sm text-muted">
             {{ l.tck?.name || '—' }}
           </td>
-          <td><app-letter-status [status]="l.status" /></td>
+          <td class="min-w-52">
+            <app-letter-status [status]="l.status" />
+            <app-delivery-line [letter]="l" />
+          </td>
           <td class="text-right">
             @if (!l.external) {
               <a
@@ -113,7 +117,7 @@
                 [href]="lettersService.documentUrl(l.id)"
                 download
                 title="Завантажити .docx"
-                ><app-icon name="download"
+                ><ui-icon name="download"
               /></a>
             }
           </td>

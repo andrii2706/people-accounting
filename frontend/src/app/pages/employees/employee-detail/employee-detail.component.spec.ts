@@ -7,7 +7,6 @@ import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { EmployeesService } from '../../../shared/services/employees.service';
 import { LettersService } from '../../../shared/services/letters.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import {
   authStub,
   dictionariesStub,
@@ -16,6 +15,7 @@ import {
   toastStub,
 } from '../../../testing/fixtures.testing';
 import { EmployeeDetailComponent } from './employee-detail.component';
+import { UiToastService } from '@mr/ui';
 
 let toast: ReturnType<typeof toastStub>;
 let letters: Record<string, ReturnType<typeof vi.fn> | ((...a: never[]) => string)>;
@@ -39,7 +39,7 @@ function render(over: Partial<EmployeeDetails> = {}, auth = authStub()) {
       provideHttpClientTesting(),
       { provide: AuthService, useValue: auth },
       { provide: DictionariesService, useValue: dictionariesStub() },
-      { provide: ToastService, useValue: toast },
+      { provide: UiToastService, useValue: toast },
       { provide: LettersService, useValue: letters },
       { provide: EmployeesService, useValue: employees },
     ],

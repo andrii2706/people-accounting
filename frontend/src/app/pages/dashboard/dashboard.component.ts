@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IconComponent } from '../../shared/components/icon/icon.component';
 import { LIST_SECTION_ORDER } from '../../shared/constants/lists.constants';
 import type { Dashboard } from '../../shared/interfaces/report.interface';
 import { UaDatePipe } from '../../shared/pipes/ua-date.pipe';
@@ -9,12 +8,18 @@ import { DictionariesService } from '../../shared/services/dictionaries.service'
 import { InboxService } from '../../shared/services/inbox.service';
 import { buildTasks, upcomingTerms } from '../../shared/utils/dashboard-tasks.utils';
 import { percentText } from '../../shared/utils/legal-entity.utils';
-import { UiSkeletonListComponent } from '@mr/ui';
+import { UiButtonLinkDirective, UiIconComponent, UiSkeletonListComponent } from '@mr/ui';
 
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiSkeletonListComponent, RouterLink, IconComponent, UaDatePipe],
+  imports: [
+    UiSkeletonListComponent,
+    RouterLink,
+    UiIconComponent,
+    UaDatePipe,
+    UiButtonLinkDirective,
+  ],
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent {

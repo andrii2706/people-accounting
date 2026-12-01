@@ -8,9 +8,9 @@ import type {
 } from '../../../shared/interfaces/legal-entity.interface';
 import { AuthService } from '../../../shared/services/auth.service';
 import { LegalEntitiesService } from '../../../shared/services/legal-entities.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { authStub, internals, toastStub } from '../../../testing/fixtures.testing';
 import { QuotaComponent } from './quota.component';
+import { UiToastService } from '@mr/ui';
 
 const ROW = (over: Partial<QuotaRecalculation> = {}): QuotaRecalculation => ({
   id: 'r1',
@@ -71,7 +71,7 @@ function render(data: QuotaPageData = DATA) {
       provideHttpClientTesting(),
       { provide: AuthService, useValue: authStub({ isAdmin: () => true }) },
       { provide: LegalEntitiesService, useValue: { saveQuotaNotify } },
-      { provide: ToastService, useValue: toast },
+      { provide: UiToastService, useValue: toast },
     ],
   });
   const fixture = TestBed.createComponent(QuotaComponent);

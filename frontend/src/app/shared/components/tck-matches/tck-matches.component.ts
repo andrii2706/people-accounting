@@ -8,10 +8,9 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { UiBusyDirective } from '@mr/ui';
+import { UiButtonComponent, UiToastService } from '@mr/ui';
 import type { TckMatch } from '../../interfaces/employee.interface';
 import { EmployeesService } from '../../services/employees.service';
-import { ToastService } from '../../services/toast.service';
 import { apiErrorMessage } from '../../utils/api-error.utils';
 
 /**
@@ -21,7 +20,7 @@ import { apiErrorMessage } from '../../utils/api-error.utils';
 @Component({
   selector: 'app-tck-matches',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBusyDirective],
+  imports: [UiButtonComponent],
   template: `
     @if (matches().length) {
       <section
@@ -52,22 +51,16 @@ import { apiErrorMessage } from '../../utils/api-error.utils';
           }
         </ul>
         <div class="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            class="btn btn-primary btn-sm cursor-pointer"
-            [uiBusy]="busy()"
+          <ui-button
+            variant="primary"
+            size="sm"
+            [busy]="busy()"
             [disabled]="busy() || !chosen().size"
             (click)="assign()"
           >
             Підставити ({{ chosen().size }})
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm cursor-pointer"
-            (click)="matches.set([])"
-          >
-            Не зараз
-          </button>
+          </ui-button>
+          <ui-button variant="ghost" size="sm" (click)="matches.set([])"> Не зараз </ui-button>
         </div>
       </section>
     }
@@ -75,7 +68,7 @@ import { apiErrorMessage } from '../../utils/api-error.utils';
 })
 export class TckMatchesComponent {
   private readonly employees = inject(EmployeesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   /** The TCK just added to the directory. */
   readonly tckId = input<string | null>(null);

@@ -1,4 +1,4 @@
-<app-page-header
+<ui-page-header
   eyebrow="Повідомлення ТЦК"
   [title]="grouped() ? 'Об’єднані листи до ТЦК' : 'Зміни, про які треба повідомити'"
   [subtitle]="
@@ -17,7 +17,7 @@
     />
     Об’єднувати в листи за ТЦК
   </label>
-</app-page-header>
+</ui-page-header>
 
 @if (grouped()) {
   @if (letters().length) {
@@ -55,15 +55,15 @@
                 </p>
               </button>
               @if (auth.canEdit()) {
-                <button
-                  [uiBusy]="busy() === g.key"
-                  type="button"
-                  class="btn btn-primary cursor-pointer"
+                <ui-button
+                  variant="primary"
+                  [busy]="busy() === g.key"
                   [disabled]="busy() !== null || !g.included.length"
                   (click)="createCombined(g)"
+                  icon="file"
                 >
-                  <app-icon name="file" /> Сформувати лист
-                </button>
+                  Сформувати лист
+                </ui-button>
               }
             </header>
             <ul class="divide-y divide-line">
@@ -104,15 +104,16 @@
                           <span class="badge bg-danger/10 text-danger">прострочено</span>
                         }
                         @if (auth.canEdit()) {
-                          <button
-                            type="button"
-                            class="btn btn-ghost btn-sm cursor-pointer"
-                            [attr.aria-expanded]="recording()?.id === c.id"
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            [expanded]="recording()?.id === c.id"
                             title="Повідомлення вже надіслано поза застосунком — внести його номер і дату"
                             (click)="openRecord(c)"
+                            icon="edit"
                           >
-                            <app-icon name="edit" [size]="14" /> № і дата
-                          </button>
+                            № і дата
+                          </ui-button>
                         }
                         @if (recording()?.id === c.id) {
                           <form
@@ -120,7 +121,7 @@
                             (submit)="saveRecord($event, emp)"
                             novalidate
                           >
-                            <app-form-field
+                            <ui-form-field
                               label="№ повідомлення"
                               [required]="true"
                               [field]="recordForm.number"
@@ -130,33 +131,25 @@
                                 autocomplete="off"
                                 [formField]="recordForm.number"
                               />
-                            </app-form-field>
-                            <app-form-field
-                              label="Дата"
-                              [required]="true"
-                              [field]="recordForm.date"
-                            >
-                              <app-date-input
+                            </ui-form-field>
+                            <ui-form-field label="Дата" [required]="true" [field]="recordForm.date">
+                              <ui-date-input
                                 ariaLabel="Дата повідомлення"
                                 [formField]="recordForm.date"
                               />
-                            </app-form-field>
+                            </ui-form-field>
                             <div class="flex gap-2 sm:pt-6">
-                              <button
-                                [uiBusy]="recordForm().submitting()"
+                              <ui-button
+                                variant="primary"
+                                [busy]="recordForm().submitting()"
                                 type="submit"
-                                class="btn btn-primary cursor-pointer"
                                 [disabled]="recordForm().submitting()"
                               >
                                 Зберегти
-                              </button>
-                              <button
-                                type="button"
-                                class="btn btn-ghost cursor-pointer"
-                                (click)="recording.set(null)"
-                              >
+                              </ui-button>
+                              <ui-button variant="ghost" (click)="recording.set(null)">
                                 Скасувати
-                              </button>
+                              </ui-button>
                             </div>
                           </form>
                         }
@@ -173,7 +166,7 @@
             class="rounded-2xl border border-dashed border-warning/50 bg-warning/10 px-5 py-4 text-sm"
           >
             <p class="flex items-center gap-2 font-semibold text-warning">
-              <app-icon name="alert" [size]="16" /> ТЦК не вказано —
+              <ui-icon name="alert" [size]="16" /> ТЦК не вказано —
               {{ g.employees.length }} працівн.
             </p>
             <p class="mt-1 text-muted">
@@ -236,7 +229,7 @@
   } @else {
     <div class="card flex flex-col items-center gap-2 px-6 py-16 text-center">
       <span class="grid size-12 place-items-center rounded-full bg-brand-100 text-brand-600"
-        ><app-icon name="check" [size]="22"
+        ><ui-icon name="check" [size]="22"
       /></span>
       <p class="font-medium">Усі зміни повідомлено</p>
       <p class="text-sm text-muted">
@@ -266,16 +259,15 @@
           </span>
         }
         @if (auth.canEdit()) {
-          <button
-            [uiBusy]="busy() === 'selected'"
-            type="button"
-            class="btn btn-primary cursor-pointer"
+          <ui-button
+            variant="primary"
+            [busy]="busy() === 'selected'"
             [disabled]="!selectedCount() || busy() !== null"
             (click)="createForSelected()"
+            icon="file"
           >
-            <app-icon name="file" />
             {{ busy() === 'selected' ? 'Формуємо…' : 'Сформувати для вибраних' }}
-          </button>
+          </ui-button>
         }
       </div>
     </div>
@@ -307,15 +299,15 @@
             </div>
           </div>
           @if (auth.canEdit()) {
-            <button
-              [uiBusy]="busy() === g.employeeId"
-              type="button"
-              class="btn btn-primary cursor-pointer"
+            <ui-button
+              variant="primary"
+              [busy]="busy() === g.employeeId"
               [disabled]="busy() !== null || !g.tckId"
               (click)="createLetter(g)"
+              icon="file"
             >
-              <app-icon name="file" /> Сформувати лист ({{ g.changes.length }})
-            </button>
+              Сформувати лист ({{ g.changes.length }})
+            </ui-button>
           }
         </header>
         <ul class="divide-y divide-line">
@@ -339,15 +331,16 @@
                   {{ c.overdue ? 'прострочено з' : 'до' }} {{ c.deadline | uaDate }}
                 </p>
                 @if (auth.canEdit()) {
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm cursor-pointer"
-                    [attr.aria-expanded]="recording()?.id === c.id"
+                  <ui-button
+                    variant="ghost"
+                    size="sm"
+                    [expanded]="recording()?.id === c.id"
                     title="Повідомлення вже надіслано поза застосунком — внести його номер і дату"
                     (click)="openRecord(c)"
+                    icon="edit"
                   >
-                    <app-icon name="edit" [size]="14" /> № і дата повідомлення
-                  </button>
+                    № і дата повідомлення
+                  </ui-button>
                 }
               </div>
               @if (recording()?.id === c.id) {
@@ -361,7 +354,7 @@
                     застосунком. Внесіть його вихідний номер і дату — зміна піде з черги і буде в
                     реєстрі листів та в картці працівника.
                   </p>
-                  <app-form-field
+                  <ui-form-field
                     label="№ повідомлення"
                     [required]="true"
                     [field]="recordForm.number"
@@ -371,26 +364,20 @@
                       autocomplete="off"
                       [formField]="recordForm.number"
                     />
-                  </app-form-field>
-                  <app-form-field label="Дата" [required]="true" [field]="recordForm.date">
-                    <app-date-input ariaLabel="Дата повідомлення" [formField]="recordForm.date" />
-                  </app-form-field>
+                  </ui-form-field>
+                  <ui-form-field label="Дата" [required]="true" [field]="recordForm.date">
+                    <ui-date-input ariaLabel="Дата повідомлення" [formField]="recordForm.date" />
+                  </ui-form-field>
                   <div class="flex gap-2 sm:pt-6">
-                    <button
-                      [uiBusy]="recordForm().submitting()"
+                    <ui-button
+                      variant="primary"
+                      [busy]="recordForm().submitting()"
                       type="submit"
-                      class="btn btn-primary cursor-pointer"
                       [disabled]="recordForm().submitting()"
                     >
                       Зберегти
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-ghost cursor-pointer"
-                      (click)="recording.set(null)"
-                    >
-                      Скасувати
-                    </button>
+                    </ui-button>
+                    <ui-button variant="ghost" (click)="recording.set(null)"> Скасувати </ui-button>
                   </div>
                 </form>
               }
@@ -401,7 +388,7 @@
     } @empty {
       <div class="card flex flex-col items-center gap-2 px-6 py-16 text-center">
         <span class="grid size-12 place-items-center rounded-full bg-brand-100 text-brand-600"
-          ><app-icon name="check" [size]="22"
+          ><ui-icon name="check" [size]="22"
         /></span>
         <p class="font-medium">Усі зміни повідомлено</p>
         <p class="text-sm text-muted">

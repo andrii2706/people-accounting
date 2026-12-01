@@ -9,9 +9,9 @@ import type {
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { AccountService } from '../../../shared/services/account.service';
 import { AuthService } from '../../../shared/services/auth.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
+import { UiButtonComponent, UiToastService } from '@mr/ui';
 
 /**
  * The offer: accepted only when the head of the legal entity signs the acceptance document with KEP.
@@ -20,13 +20,13 @@ import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 @Component({
   selector: 'app-terms',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TermsDocumentComponent, KepSignComponent, UaDateTimePipe],
+  imports: [TermsDocumentComponent, KepSignComponent, UaDateTimePipe, UiButtonComponent],
   templateUrl: './terms.component.html',
 })
 export class TermsComponent {
   private readonly account = inject(AccountService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly refresh = injectRouteRefresh();
   protected readonly auth = inject(AuthService);
 

@@ -12,8 +12,6 @@ import {
   untracked,
 } from '@angular/core';
 import { tckOption, tckPlaceText } from '../../../shared/utils/tck.utils';
-import { SuggestInputComponent } from '../../../shared/components/suggest-input/suggest-input.component';
-import { TimeInputComponent } from '../../../shared/components/time-input/time-input.component';
 import {
   applyEach,
   disabled,
@@ -55,11 +53,6 @@ import {
 } from '../../../shared/constants/employee-form.constants';
 import { sensibleDate } from '../../../shared/utils/date.utils';
 import { httpResource } from '@angular/common/http';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
-import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import type { FamilyRelation } from '../../../shared/interfaces/dictionary.interface';
 import type { EmployeeDetails } from '../../../shared/interfaces/employee.interface';
 import type { EmployeeNotice, StaffNoticeDraft } from '../../../shared/interfaces/letter.interface';
@@ -68,7 +61,6 @@ import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { staffNoticeError, staffNoticeRequest } from '../../../shared/utils/letter.utils';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { EmployeesService } from '../../../shared/services/employees.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import {
   apiErrorMessage,
   apiFieldErrors,
@@ -95,30 +87,42 @@ import type {
   FormErrorItem,
 } from '../../../shared/interfaces/employee-form.interface';
 import type { NotificationStatus } from '../../../shared/interfaces/organization.interface';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiIconButtonComponent,
+  UiIconComponent,
+  UiPhoneInputComponent,
+  UiSelectComponent,
+  UiSuggestInputComponent,
+  UiTimeInputComponent,
+  UiToastService,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-employee-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    SuggestInputComponent,
-    TimeInputComponent,
+    UiSuggestInputComponent,
+    UiTimeInputComponent,
     FormField,
-    FormFieldComponent,
+    UiFormFieldComponent,
     RouterLink,
-    IconComponent,
-    DateInputComponent,
-    SelectComponent,
-    PhoneInputComponent,
+    UiIconComponent,
+    UiDateInputComponent,
+    UiSelectComponent,
+    UiPhoneInputComponent,
     UaDatePipe,
+    UiButtonComponent,
+    UiIconButtonComponent,
   ],
   templateUrl: './employee-form.component.html',
 })
 export class EmployeeFormComponent {
   private readonly employeesService = inject(EmployeesService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly injector = inject(Injector);
   private readonly lettersService = inject(LettersService);
   protected readonly dict = inject(DictionariesService);

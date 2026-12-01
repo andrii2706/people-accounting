@@ -22,11 +22,7 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LabelSheetComponent } from '../../../shared/components/label-sheet/label-sheet.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { SortableListComponent } from '../../../shared/components/sortable-list/sortable-list.component';
 import {
   DEFAULT_LABEL_SETTINGS,
@@ -56,7 +52,6 @@ import type {
   LabelTestPrintState,
 } from '../../../shared/interfaces/label-settings.interface';
 import { LegalEntitiesService } from '../../../shared/services/legal-entities.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import {
   labelSettingsProblems,
@@ -66,7 +61,15 @@ import {
   withEnvelope,
 } from '../../../shared/utils/label-settings.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Envelope labels of a legal entity: A4 sheet or the envelope itself, the font, the sizes, the lines,
@@ -76,21 +79,22 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-label-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PageHeaderComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
     LabelSheetComponent,
-    SelectComponent,
+    UiSelectComponent,
     SortableListComponent,
     RouterLink,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './label-settings.component.html',
 })
 export class LabelSettingsComponent {
   private readonly service = inject(LegalEntitiesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
   private readonly refresh = injectRouteRefresh();
   private readonly notifyError = (message: string) => this.toast.error(message);

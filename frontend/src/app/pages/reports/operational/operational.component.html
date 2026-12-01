@@ -1,11 +1,11 @@
-<app-page-header
+<ui-page-header
   eyebrow="Додаток 12 до Порядку"
   title="Відомість оперативного обліку"
   subtitle="Кількість призовників, військовозобов’язаних та резервістів за групами. Розрахунок — як на аркуші OCL."
 >
   <label class="flex items-center gap-2 text-sm">
     <span class="text-muted">Станом на</span>
-    <app-date-input
+    <ui-date-input
       class="w-40"
       ariaLabel="Станом на дату"
       [value]="date()"
@@ -13,7 +13,8 @@
     />
   </label>
   <app-legal-entity-filter [value]="entity()" (changed)="setEntity($event)" />
-  <app-select
+  <ui-select
+    [clearable]="true"
     class="w-72 max-w-full"
     ariaLabel="ТЦК, якому надсилається відомість"
     placeholder="ТЦК — де на обліку більшість"
@@ -23,32 +24,29 @@
     (valueChange)="tckId.set($event)"
   />
   @if (needsEntity()) {
-    <button
-      type="button"
-      class="btn btn-secondary cursor-pointer"
-      disabled
+    <ui-button
+      [disabled]="true"
       title="Оберіть юридичну особу — відомість формується від її імені"
+      icon="download"
     >
-      <app-icon name="download" /> .docx
-    </button>
+      .docx
+    </ui-button>
   } @else {
-    <a class="btn btn-secondary cursor-pointer" [href]="downloadUrl()" download
-      ><app-icon name="download" /> .docx</a
-    >
+    <a uiButton="secondary" [href]="downloadUrl()" download><ui-icon name="download" /> .docx</a>
   }
   @if (auth.canEdit()) {
-    <button
-      [uiBusy]="busy()"
-      type="button"
-      class="btn btn-primary cursor-pointer"
+    <ui-button
+      variant="primary"
+      [busy]="busy()"
       [disabled]="busy() || needsEntity()"
       [title]="needsEntity() ? 'Оберіть юридичну особу' : ''"
       (click)="register()"
+      icon="mail"
     >
-      <app-icon name="mail" /> Зареєструвати лист
-    </button>
+      Зареєструвати лист
+    </ui-button>
   }
-</app-page-header>
+</ui-page-header>
 
 <div class="card overflow-x-auto">
   <table class="table-base">

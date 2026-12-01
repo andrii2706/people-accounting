@@ -1,5 +1,6 @@
 import { afterNextRender, ChangeDetectionStrategy, Component } from '@angular/core';
 import { MODULE_DENIED_URL } from '../../shared/constants/auth.constants';
+import { UiButtonLinkDirective } from '@mr/ui';
 
 /**
  * The account has other applications of the domain, not «Військовий облік». The page comes from the server
@@ -8,6 +9,7 @@ import { MODULE_DENIED_URL } from '../../shared/constants/auth.constants';
 @Component({
   selector: 'app-no-module',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [UiButtonLinkDirective],
   template: `
     <main
       id="main"
@@ -19,7 +21,7 @@ import { MODULE_DENIED_URL } from '../../shared/constants/auth.constants';
         Для вашого облікового запису цей модуль не підключено. На порталі — модулі, які вам
         доступні.
       </p>
-      <a [href]="portal" class="btn btn-primary cursor-pointer">Перейти на портал</a>
+      <a uiButton="primary" [href]="portal">Перейти на портал</a>
     </main>
   `,
 })

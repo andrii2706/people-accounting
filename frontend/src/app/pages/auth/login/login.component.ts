@@ -5,7 +5,6 @@ import {
   SSO_FAILURE_TEXT,
 } from '../../../shared/constants/auth.constants';
 import { COPYRIGHT_TEXT } from '../../../shared/constants/subscription.constants';
-import { PasswordInputComponent } from '../../../shared/components/password-input/password-input.component';
 import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -18,37 +17,43 @@ import {
 } from '@angular/core';
 import { email, form, FormField, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { FormAlertComponent } from '../../../shared/components/form-alert/form-alert.component';
 import { LoginPreviewComponent } from './login-preview/login-preview.component';
 import { AccountService } from '../../../shared/services/account.service';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
 import { AuthService } from '../../../shared/services/auth.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
-import { CodeInputComponent } from '../../../shared/components/code-input/code-input.component';
-import { RecoveryCodesComponent } from '../../../shared/components/recovery-codes/recovery-codes.component';
-import { TwoFactorSetupComponent } from '../../../shared/components/two-factor-setup/two-factor-setup.component';
 import type { LoginStep, SsoFailure } from '../../../shared/interfaces/auth.interface';
-import { isCodeLike, normalizeCode } from '../../../shared/utils/two-factor.utils';
 import type { LoginChallenge, TwoFactorSetup } from '../../../../platform/contracts/session';
-import { UiAppIconComponent, UiBusyDirective, UiLeaveDirective } from '@mr/ui';
+import {
+  UiAlertComponent,
+  UiAppIconComponent,
+  UiButtonComponent,
+  UiCodeInputComponent,
+  UiFormFieldComponent,
+  uiIsCodeLike,
+  UiLeaveDirective,
+  uiNormalizeCode,
+  UiPasswordInputComponent,
+  UiRecoveryCodesComponent,
+  UiTwoFactorSetupComponent,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
     UiLeaveDirective,
-    PasswordInputComponent,
+    UiPasswordInputComponent,
     FormField,
-    FormFieldComponent,
+    UiFormFieldComponent,
     UiAppIconComponent,
     RouterLink,
-    CodeInputComponent,
-    RecoveryCodesComponent,
-    TwoFactorSetupComponent,
-    FormAlertComponent,
+    UiCodeInputComponent,
+    UiRecoveryCodesComponent,
+    UiTwoFactorSetupComponent,
+    UiAlertComponent,
     LoginPreviewComponent,
     NgTemplateOutlet,
+    UiButtonComponent,
   ],
   host: { class: 'flex min-h-dvh' },
   templateUrl: './login.component.html',
@@ -88,7 +93,7 @@ export class LoginComponent {
   /** The phone is not at hand — a recovery code instead. */
   protected readonly recovery = signal(false);
   protected readonly busy = signal(false);
-  protected readonly codeReady = computed(() => isCodeLike(this.code()));
+  protected readonly codeReady = computed(() => uiIsCodeLike(this.code()));
   /** The link «Зареєструвати компанію» — when the self sign-up is on. */
   protected readonly signupEnabled = signal(false);
   /** The three reports — each its own paragraph under the title (the left panel). */
@@ -159,7 +164,7 @@ export class LoginComponent {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.auth.loginCode(ticket, normalizeCode(this.code()));
+      await this.auth.loginCode(ticket, uiNormalizeCode(this.code()));
       await this.done();
     } catch (err) {
       this.error.set(apiErrorMessage(err, 'Не вдалося увійти'));

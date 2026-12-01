@@ -1,6 +1,12 @@
 import type { ChangeType } from '../interfaces/dictionary.interface';
 import type { EmployeeDetails, EmployeePosition } from '../interfaces/employee.interface';
 import type {
+  DeliveryForm,
+  DeliveryInfo,
+  DeliveryState,
+  DeliveryUpdate,
+  LetterDetails,
+  MarkSentRequest,
   EmployeeNotice,
   ExternalNoticeRequest,
   ExternalNoticeType,
@@ -8,6 +14,7 @@ import type {
   StaffNoticeRow,
 } from '../interfaces/letter.interface';
 import { isoToDisplay } from './date.utils';
+import { SENT_METHODS } from '../constants/letter.constants';
 
 /**
  * What a notice about a queued change reports: hiring, a transfer (new position), dismissal — they go into
@@ -148,4 +155,63 @@ export function staffNoticeRequest(
         : 'про звільнення з роботи',
     changeIds: pending.map((c) => c.id),
   };
+}
+
+/** How far the hand-over of a letter is proven. */
+export function deliveryState(l: DeliveryInfo): DeliveryState {
+  if (l.status !== 'SENT') return 'draft';
+  if (l.receivedNumber || l.receivedDate) return 'received';
+  return l.proofCount ? 'proof' : 'sent';
+}
+
+/** «Укрпошта · RR123456789UA» — the way and the tracking number (empty when the way is not known). */
+export function deliveryMethodText(l: DeliveryInfo): string {
+  if (!l.sentMethod) return '';
+  return [SENT_METHODS[l.sentMethod].short, l.sentTrack].filter(Boolean).join(' · ');
+}
+
+/** «вх. № 4512 від 25.11.2026» — how the TCK registered the letter. */
+export function receivedText(l: DeliveryInfo): string {
+  if (!l.receivedNumber && !l.receivedDate) return '';
+  return [
+    l.receivedNumber ? `вх. № ${l.receivedNumber}` : 'отримано',
+    l.receivedDate ? `від ${isoToDisplay(l.receivedDate)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** The form of a letter already handed over (for editing its details). */
+export function deliveryForm(l: LetterDetails): DeliveryForm {
+  return {
+    method: l.sentMethod ?? '',
+    track: l.sentTrack ?? '',
+    sentDate: '',
+    receivedNumber: l.receivedNumber ?? '',
+    receivedDate: l.receivedDate ?? '',
+  };
+}
+
+/** «Позначити переданим»: the way is required; the date only when it was handed over on another day. */
+export function markSentRequest(form: DeliveryForm, today: string): MarkSentRequest | null {
+  if (!form.method) return null;
+  const track = SENT_METHODS[form.method].trackLabel ? form.track.trim() : '';
+  return {
+    method: form.method,
+    ...(track ? { track } : {}),
+    ...(form.sentDate && form.sentDate !== today ? { sentDate: form.sentDate } : {}),
+  };
+}
+
+/** Only what changed in the delivery details of a letter. */
+export function deliveryUpdate(form: DeliveryForm, l: LetterDetails): DeliveryUpdate {
+  const body: DeliveryUpdate = {};
+  if (form.method && form.method !== l.sentMethod) body.method = form.method;
+  const track = form.method && !SENT_METHODS[form.method].trackLabel ? '' : form.track.trim();
+  if (track !== (l.sentTrack ?? '')) body.track = track;
+  if (form.receivedNumber.trim() !== (l.receivedNumber ?? ''))
+    body.receivedNumber = form.receivedNumber.trim();
+  if ((form.receivedDate || null) !== (l.receivedDate ?? null))
+    body.receivedDate = form.receivedDate || null;
+  return body;
 }

@@ -1,12 +1,17 @@
 import {
+  A11ySettingsService,
   UiAppIconComponent,
+  UiAppSwitcherComponent,
+  UiButtonComponent,
+  UiCopyrightComponent,
+  UiIconButtonComponent,
+  UiIconComponent,
   UiIdleHostComponent,
   UiIdleService,
   UiThemeToggleComponent,
 } from '@mr/ui';
 import { PlatformLocation } from '@angular/common';
 import { REPORT_NAMES } from '../../shared/constants/lists.constants';
-import { CopyrightComponent } from '../../shared/components/copyright/copyright.component';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -21,7 +26,6 @@ import {
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
-import { IconComponent } from '../../shared/components/icon/icon.component';
 import { AccountService } from '../../shared/services/account.service';
 import { AuthService } from '../../shared/services/auth.service';
 import { EmployeesService } from '../../shared/services/employees.service';
@@ -37,7 +41,6 @@ import { DictionariesService } from '../../shared/services/dictionaries.service'
 import { KYIV_TIME } from '../../shared/utils/date.utils';
 import { legalEntitiesCount, legalEntityName } from '../../shared/utils/legal-entity.utils';
 import type { NavGroup } from '../../shared/interfaces/ui.interface';
-import { A11ySettingsService, UiAppSwitcherComponent, UiIconComponent } from '@mr/ui';
 import { SUBSCRIPTION_MANAGER_ROLES } from '../../shared/constants/subscription.constants';
 
 @Component({
@@ -52,11 +55,13 @@ import { SUBSCRIPTION_MANAGER_ROLES } from '../../shared/constants/subscription.
     RouterLink,
     RouterLinkActive,
     UiAppIconComponent,
-    IconComponent,
+    UiIconComponent,
     InboxListComponent,
     CommandPaletteComponent,
     BillingNoticeComponent,
-    CopyrightComponent,
+    UiCopyrightComponent,
+    UiButtonComponent,
+    UiIconButtonComponent,
   ],
   host: {
     '(document:keydown.escape)': 'closeInbox()',

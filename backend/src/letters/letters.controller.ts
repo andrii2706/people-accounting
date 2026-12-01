@@ -1,10 +1,24 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { ReconciliationPart } from '../shared/interfaces/document.interface.js';
 import type { LabelPrintData } from '../shared/interfaces/label-settings.interface.js';
 import { ApiTags } from '@nestjs/swagger';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser, EntityScope } from '../common/decorators/auth.decorators.js';
-import { docxFile, documentFile } from '../common/utils/file-response.utils.js';
+import { attachmentFile, docxFile, documentFile } from '../common/utils/file-response.utils.js';
 import {
   CreateChangeNoticeDto,
   CreateChangeNoticesDto,
@@ -12,11 +26,15 @@ import {
   NoticeQueryDto,
   CreateReportLetterDto,
   LetterQueryDto,
+  MarkSentDto,
+  UpdateDeliveryDto,
   UpdateLetterDto,
 } from './letters.dto.js';
+import { PROOF_MAX_BYTES } from './letters.constants.js';
 import { LettersService } from './letters.service.js';
 import { letterIds } from './utils/letters.utils.js';
 import type { AuthUser, Scope } from '../shared/interfaces/auth.interface.js';
+import type { UploadedProof } from '../shared/interfaces/letter.interface.js';
 import { scopedEntity } from '../common/utils/entity-scope.utils.js';
 
 @ApiTags('letters')
@@ -178,9 +196,64 @@ export class LettersController {
   /** Mark as handed over to the TCK (Ukrposhta, by hand, document management system, e-cabinet). */
   @Post(':id/mark-sent')
   @HttpCode(200)
-  async markSent(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @EntityScope() scope: Scope) {
+  async markSent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MarkSentDto,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
     await this.letters.assertAccess(id, scope);
-    return this.letters.markSent(id, user);
+    return this.letters.markSent(id, user, dto);
+  }
+
+  /** Delivery details added later: the tracking number, the TCK incoming number and date. */
+  @Patch(':id/delivery')
+  async updateDelivery(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateDeliveryDto,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    return this.letters.updateDelivery(id, user, dto);
+  }
+
+  /** Proof of handing over: a stamped copy, a post receipt, a delivery notice (PDF / JPG / PNG, ≤ 5 MB). */
+  @Post(':id/proofs')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PROOF_MAX_BYTES, files: 1 } }))
+  async addProof(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: UploadedProof | undefined,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    return this.letters.addProof(id, file, user);
+  }
+
+  @Get(':id/proofs/:proofId')
+  async proofFile(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('proofId', ParseUUIDPipe) proofId: string,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    const { buffer, fileName, mime } = await this.letters.proofFile(id, proofId);
+    await this.audit.log('letter', id, 'EXPORT', { proof: [null, fileName] }, user);
+    return attachmentFile(buffer, fileName, mime);
+  }
+
+  @Delete(':id/proofs/:proofId')
+  @HttpCode(204)
+  async removeProof(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('proofId', ParseUUIDPipe) proofId: string,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    await this.letters.removeProof(id, proofId, user);
   }
 }
 

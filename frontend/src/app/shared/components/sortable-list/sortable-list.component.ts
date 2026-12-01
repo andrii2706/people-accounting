@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import type { SortableItem } from '../../interfaces/label-settings.interface';
 import { moveItem } from '../../utils/label-settings.utils';
-import { IconComponent } from '../icon/icon.component';
+import { UiIconButtonComponent, UiIconComponent } from '@mr/ui';
 
 /**
  * A short list sorted by dragging with the mouse (HTML drag and drop, no library); the arrows do the same
@@ -10,7 +10,7 @@ import { IconComponent } from '../icon/icon.component';
 @Component({
   selector: 'app-sortable-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent],
+  imports: [UiIconComponent, UiIconButtonComponent],
   templateUrl: './sortable-list.component.html',
 })
 export class SortableListComponent {

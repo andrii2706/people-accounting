@@ -43,7 +43,7 @@
         <span class="flex items-center justify-between">
           <span class="text-lg font-semibold">{{ p.label }}</span>
           @if (selected() === p.plan) {
-            <app-icon name="check" class="text-brand-600" />
+            <ui-icon name="check" class="text-brand-600" />
           }
         </span>
         <span class="mt-3 text-2xl font-semibold tabular-nums">
@@ -74,10 +74,9 @@
   }
 
   <div class="mt-6 flex flex-wrap items-center gap-3">
-    <button
-      [uiBusy]="saving()"
-      type="button"
-      class="btn btn-primary cursor-pointer"
+    <ui-button
+      variant="primary"
+      [busy]="saving()"
       [disabled]="!selected() || saving()"
       (click)="choose()"
     >
@@ -88,9 +87,9 @@
             ? 'Надіслати заявку'
             : 'Обрати й отримати рахунок'
       }}
-    </button>
+    </ui-button>
     @if (d.state !== 'NONE') {
-      <a routerLink="/account/subscription" class="btn btn-ghost cursor-pointer">Скасувати</a>
+      <a uiButton="ghost" routerLink="/account/subscription">Скасувати</a>
     }
     @if (!d.sellerReady) {
       <p class="text-xs text-muted">

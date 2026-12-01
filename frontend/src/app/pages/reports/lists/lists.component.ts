@@ -1,4 +1,3 @@
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import { AuthService } from '../../../shared/services/auth.service';
 import {
   ChangeDetectionStrategy,
@@ -10,8 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type { ListSection } from '../../../shared/interfaces/dictionary.interface';
 import type { ListQuickFilter, ListRow } from '../../../shared/interfaces/report.interface';
 import type {
@@ -20,11 +17,9 @@ import type {
 } from '../../../shared/interfaces/list-settings.interface';
 import type { SelectOption } from '../../../shared/interfaces/ui.interface';
 import { ListsService } from '../../../shared/services/lists.service';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { LettersService } from '../../../shared/services/letters.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import {
   formatKyivDateTime,
@@ -36,7 +31,6 @@ import { injectQueryParamsUpdate, orEmpty } from '../../../shared/utils/router.u
 import { ReportSwitchComponent } from '../../../shared/components/report-switch/report-switch.component';
 import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
 import { InViewDirective } from '../../../shared/directives/in-view.directive';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { CategoryBadgeComponent } from '../../../shared/components/category-badge/category-badge.component';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import {
@@ -55,34 +49,44 @@ import {
   matchesQuickFilter,
   splitTck,
 } from '../../../shared/utils/lists-view.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiDateInputComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-lists',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
     InViewDirective,
-    DateInputComponent,
-    PageHeaderComponent,
-    IconComponent,
+    UiDateInputComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
     RouterLink,
     CategoryBadgeComponent,
     UaDatePipe,
     LegalEntityFilterComponent,
     ReportSwitchComponent,
-    SelectComponent,
+    UiSelectComponent,
     UaDateTimePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './lists.component.html',
 })
 export class ListsComponent {
-  private readonly dialogs = inject(ConfirmService);
+  private readonly dialogs = inject(UiConfirmService);
   protected readonly auth = inject(AuthService);
   private readonly lettersService = inject(LettersService);
   private readonly listsService = inject(ListsService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   protected readonly dictionaries = inject(DictionariesService);
 
   protected readonly today = todayIso();

@@ -32,3 +32,14 @@ export function letterIds(ids: string | undefined): string[] {
   if (list.some((id) => !isUUID(id))) throw new BadRequestException('ids: очікуються UUID листів через кому');
   return list;
 }
+
+/** A safe display name for a proof file: no path, no control characters, at most 200 characters. */
+export function proofFileName(name: string) {
+  const base = name.split(/[\\/]/).pop() ?? '';
+  // eslint-disable-next-line no-control-regex
+  const clean = base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '').trim();
+  if (!clean) return 'підтвердження';
+  if (clean.length <= 200) return clean;
+  const ext = /\.[a-z0-9]{1,5}$/i.exec(clean)?.[0] ?? '';
+  return clean.slice(0, 200 - ext.length) + ext;
+}

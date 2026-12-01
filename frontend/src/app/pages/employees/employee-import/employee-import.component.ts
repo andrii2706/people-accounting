@@ -8,9 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { isElectronicDocType } from '../../../shared/validators/employee-rules';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type {
   CheckedImportRow,
   ImportCommitErrorBody,
@@ -23,9 +21,7 @@ import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { EmployeeImportService } from '../../../shared/services/employee-import.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { addDaysIso, todayIso } from '../../../shared/utils/date.utils';
 import {
   IMPORT_ALWAYS_SHOWN,
@@ -33,7 +29,15 @@ import {
   IMPORT_RECENT_NOTICE_DAYS,
 } from '../../../shared/constants/employee-import.constants';
 import { importRowStatus } from '../../../shared/utils/employee-import.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiDateInputComponent,
+  UiIconButtonComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Import of many employees from a file (.xlsx / .csv, e.g. a 1C report).
@@ -45,20 +49,22 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-employee-import',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PageHeaderComponent,
-    IconComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
     RouterLink,
     UaDatePipe,
-    DateInputComponent,
+    UiDateInputComponent,
     LegalEntityFilterComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
+    UiIconButtonComponent,
   ],
   templateUrl: './employee-import.component.html',
 })
 export class EmployeeImportComponent {
   private readonly importer = inject(EmployeeImportService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   protected readonly dictionaries = inject(DictionariesService);
 
   protected readonly templateUrl = this.importer.templateUrl;

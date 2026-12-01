@@ -1,16 +1,14 @@
 @let s = data().settings;
 @let m = model();
-<app-page-header
+<ui-page-header
   [eyebrow]="data().entityName"
   title="Інтеграція з 1С"
   subtitle="Нові працівники, зміни ПІБ і посади, звільнення приходять з 1С / BAS. Зміни, про які треба повідомити ТЦК, стають у чергу повідомлень."
 >
-  <a
-    [routerLink]="['/settings/legal-entities', data().entityId]"
-    class="btn btn-ghost cursor-pointer"
-    ><app-icon name="arrowLeft" /> До юрособи</a
+  <a uiButton="ghost" [routerLink]="['/settings/legal-entities', data().entityId]"
+    ><ui-icon name="arrowLeft" /> До юрособи</a
   >
-</app-page-header>
+</ui-page-header>
 
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
   <form class="grid min-w-0 content-start gap-6" (submit)="save($event)" novalidate>
@@ -23,17 +21,16 @@
 
     <section class="card space-y-4 p-5 sm:p-6">
       <h2 class="font-semibold">Звідки беремо працівників</h2>
-      <app-form-field label="Облікова система" [field]="f.system">
-        <app-select
+      <ui-form-field label="Облікова система" [field]="f.system">
+        <ui-select
           ariaLabel="Облікова система"
-          [clearable]="false"
           [searchable]="false"
           [disabled]="!canConfigure()"
           [options]="systemOptions"
           [value]="m.system"
           (valueChange)="setSystem($event)"
         />
-      </app-form-field>
+      </ui-form-field>
       <fieldset class="space-y-2">
         <legend class="mb-2 text-sm font-medium">Як дані потрапляють сюди</legend>
         <div class="grid gap-2 lg:grid-cols-3">
@@ -88,7 +85,7 @@
     @if (m.mode === 'PUSH') {
       <section class="card space-y-3 p-5 sm:p-6">
         <h2 class="font-semibold">Звідки приймати дані</h2>
-        <app-form-field
+        <ui-form-field
           label="Дозволені адреси сервера 1С"
           hint="IP-адреси або мережі через кому: 203.0.113.5, 198.51.100.0/24. Ключ з інших адрес не прийматиметься, навіть якщо його вкрадуть. Порожньо — з будь-якої адреси."
           [field]="f.pushAllowedIps"
@@ -99,14 +96,14 @@
             placeholder="будь-яка адреса"
             [formField]="f.pushAllowedIps"
           />
-        </app-form-field>
+        </ui-form-field>
       </section>
     }
 
     @if (m.mode === 'ODATA') {
       <section class="card space-y-4 p-5 sm:p-6">
         <h2 class="font-semibold">Публікація бази 1С</h2>
-        <app-form-field
+        <ui-form-field
           label="Адреса публікації"
           [required]="true"
           hint="Напр. https://1c.company.ua/zup — адреса, за якою база опублікована на веб-сервері"
@@ -119,17 +116,17 @@
             inputmode="url"
             [formField]="f.odataUrl"
           />
-        </app-form-field>
+        </ui-form-field>
         <div class="grid gap-4 sm:grid-cols-2">
-          <app-form-field
+          <ui-form-field
             label="Користувач 1С"
             [required]="true"
             hint="Окремий, лише з правом читання"
             [field]="f.odataUser"
           >
             <input class="input" autocomplete="off" spellcheck="false" [formField]="f.odataUser" />
-          </app-form-field>
-          <app-form-field
+          </ui-form-field>
+          <ui-form-field
             label="Пароль"
             [required]="!s.hasOdataPassword"
             [hint]="
@@ -139,17 +136,17 @@
             "
             [field]="f.odataPassword"
           >
-            <app-password-input>
+            <ui-password-input>
               <input
                 class="input"
                 type="password"
                 autocomplete="new-password"
                 [formField]="f.odataPassword"
               />
-            </app-password-input>
-          </app-form-field>
+            </ui-password-input>
+          </ui-form-field>
         </div>
-        <app-form-field
+        <ui-form-field
           label="Код ЄДРПОУ організації в 1С"
           [hint]="
             'Якщо в базі кілька організацій. Порожньо — код юрособи' +
@@ -162,7 +159,7 @@
             inputmode="numeric"
             [formField]="f.organizationCode"
           />
-        </app-form-field>
+        </ui-form-field>
         <div class="flex flex-wrap items-center gap-x-6 gap-y-3" [hidden]="m.frequency === 'ONCE'">
           <label class="flex cursor-pointer items-center gap-2 text-sm">
             <input
@@ -173,9 +170,8 @@
             Читати щодня о
           </label>
           <div class="w-28">
-            <app-select
+            <ui-select
               ariaLabel="Година щоденного читання"
-              [clearable]="false"
               [searchable]="false"
               [disabled]="!canConfigure() || !m.scheduleEnabled"
               [options]="hourOptions"
@@ -188,15 +184,9 @@
         @if (s.configured && s.mode === 'ODATA') {
           <div class="flex flex-wrap gap-2 pt-1">
             @if (canConfigure()) {
-              <button
-                type="button"
-                class="btn btn-secondary cursor-pointer"
-                [disabled]="busy() !== ''"
-                (click)="check()"
-              >
-                <app-icon name="check" />
+              <ui-button [disabled]="busy() !== ''" (click)="check()" icon="check">
                 {{ busy() === 'check' ? 'Перевіряємо…' : 'Перевірити з’єднання' }}
-              </button>
+              </ui-button>
             }
           </div>
         }
@@ -244,8 +234,8 @@
           прийняття), збережіть як Excel і завантажте в «Працівники → Імпорт». Колонки розпізнаються
           автоматично.
         </p>
-        <a routerLink="/employees/import" class="btn btn-secondary w-fit cursor-pointer"
-          ><app-icon name="upload" /> До імпорту</a
+        <a uiButton="secondary" class="w-fit" routerLink="/employees/import"
+          ><ui-icon name="upload" /> До імпорту</a
         >
       </section>
     } @else {
@@ -261,21 +251,20 @@
             >
           </span>
         </label>
-        <app-form-field
+        <ui-form-field
           label="Військові дані з 1С"
           hint="Звання, ВОС, ТЦК, придатність, документ. Кадрові дані (ПІБ, посада, звільнення) завжди беруться з 1С."
           [field]="f.militaryPolicy"
         >
-          <app-select
+          <ui-select
             ariaLabel="Військові дані з 1С"
-            [clearable]="false"
             [searchable]="false"
             [disabled]="!canConfigure()"
             [options]="policyOptions"
             [value]="m.militaryPolicy"
             (valueChange)="setPolicy($event)"
           />
-        </app-form-field>
+        </ui-form-field>
         <label class="flex cursor-pointer items-start gap-3 text-sm">
           <input
             type="checkbox"
@@ -295,24 +284,25 @@
 
     @if (canConfigure()) {
       <div class="flex flex-wrap gap-2">
-        <button
-          [uiBusy]="f().submitting()"
+        <ui-button
+          variant="primary"
+          [busy]="f().submitting()"
           type="submit"
-          class="btn btn-primary cursor-pointer"
           [disabled]="f().submitting()"
         >
           Зберегти
-        </button>
+        </ui-button>
         @if (s.configured) {
-          <button
-            type="button"
-            class="btn btn-ghost cursor-pointer text-danger sm:ml-auto"
+          <ui-button
+            class="sm:ml-auto"
+            variant="ghost"
             [disabled]="busy() !== ''"
             (click)="remove()"
+            buttonClass="text-danger"
+            icon="trash"
           >
-            <app-icon name="trash" />
             {{ confirmRemove() ? 'Так, вимкнути й видалити історію' : 'Вимкнути інтеграцію' }}
-          </button>
+          </ui-button>
         }
       </div>
     }
@@ -331,17 +321,11 @@
               class="block break-all rounded bg-surface px-2 py-1.5 font-mono text-xs select-all"
               >{{ token }}</code
             >
-            <button
-              type="button"
-              class="btn btn-secondary cursor-pointer"
-              (click)="copy(token, 'Ключ')"
-            >
-              <app-icon name="copy" /> Скопіювати ключ
-            </button>
+            <ui-button (click)="copy(token, 'Ключ')" icon="copy"> Скопіювати ключ </ui-button>
           </div>
         } @else if (s.tokenPrefix) {
           <p class="flex items-center gap-2">
-            <app-icon name="key" />
+            <ui-icon name="key" />
             <span class="font-mono">{{ s.tokenPrefix }}_…</span>
             <span class="text-muted">видано {{ s.tokenIssuedAt | uaDate }}</span>
           </p>
@@ -374,46 +358,38 @@
             <code class="min-w-0 flex-1 truncate rounded bg-sunken px-2 py-1.5 font-mono text-xs">{{
               pushUrl() || '…'
             }}</code>
-            <button
-              type="button"
-              class="btn btn-ghost cursor-pointer"
-              aria-label="Скопіювати адресу"
+            <ui-button
+              variant="ghost"
+              label="Скопіювати адресу"
               [disabled]="!pushUrl()"
               (click)="copy(pushUrl(), 'Адресу')"
+              icon="copy"
             >
-              <app-icon name="copy" />
-            </button>
+            </ui-button>
           </div>
         </div>
         @if (canConfigure() && !done()) {
           <div class="flex flex-wrap items-center gap-2">
             <div class="w-40">
-              <app-select
+              <ui-select
                 ariaLabel="Строк дії нового ключа"
-                [clearable]="false"
                 [options]="tokenDaysOptions"
                 [value]="tokenDays()"
                 (valueChange)="tokenDays.set($event || '365')"
               />
             </div>
-            <button
-              type="button"
-              class="btn btn-secondary cursor-pointer"
-              [disabled]="busy() !== ''"
-              (click)="issueToken()"
-            >
-              <app-icon name="key" />
+            <ui-button [disabled]="busy() !== ''" (click)="issueToken()" icon="key">
               {{ s.tokenPrefix ? 'Видати новий ключ' : 'Видати ключ' }}
-            </button>
+            </ui-button>
             @if (s.tokenPrefix) {
-              <button
-                type="button"
-                class="btn btn-ghost cursor-pointer text-danger"
+              <ui-button
+                variant="ghost"
                 [disabled]="busy() !== ''"
                 (click)="revokeToken()"
+                buttonClass="text-danger"
               >
                 {{ confirmRevoke() ? 'Так, відкликати' : 'Відкликати' }}
-              </button>
+              </ui-button>
             }
           </div>
           @if (s.tokenPrefix && !issuedToken()) {
@@ -449,21 +425,15 @@
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="mr-auto font-semibold">Отримання</h2>
         @if (s.configured && s.mode === 'ODATA' && !done()) {
-          <button
-            type="button"
-            class="btn btn-secondary cursor-pointer"
-            [disabled]="busy() !== ''"
-            (click)="pull()"
-          >
-            <app-icon name="download" />
+          <ui-button [disabled]="busy() !== ''" (click)="pull()" icon="download">
             {{ busy() === 'pull' ? 'Отримуємо…' : 'Отримати зараз' }}
-          </button>
+          </ui-button>
         }
       </div>
       @if (done()) {
         <div class="space-y-2 rounded-lg bg-ok/10 px-3 py-2.5">
           <p class="font-medium text-ok">
-            <app-icon name="check" [size]="14" /> Дані з 1С отримано {{ time(s.completedAt) }}
+            <ui-icon name="check" [size]="14" /> Дані з 1С отримано {{ time(s.completedAt) }}
           </p>
           <p class="text-xs text-muted">
             Разове завантаження завершено: 1С більше нічого не змінює, працівники ведуться в
@@ -473,14 +443,15 @@
             }
           </p>
           @if (canConfigure()) {
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm cursor-pointer"
+            <ui-button
+              variant="ghost"
+              size="sm"
               [disabled]="busy() !== ''"
               (click)="reopen()"
+              icon="download"
             >
-              <app-icon name="download" [size]="14" /> Отримати ще раз
-            </button>
+              Отримати ще раз
+            </ui-button>
           }
         </div>
       }
@@ -556,33 +527,21 @@
         </p>
       </div>
       @if (b.status === 'PENDING') {
-        <button
-          type="button"
-          class="btn btn-ghost cursor-pointer"
-          [disabled]="busy() !== ''"
-          (click)="discard()"
-        >
+        <ui-button variant="ghost" [disabled]="busy() !== ''" (click)="discard()">
           Відхилити
-        </button>
-        <button
-          [uiBusy]="busy() === 'apply'"
-          type="button"
-          class="btn btn-primary cursor-pointer"
+        </ui-button>
+        <ui-button
+          variant="primary"
+          [busy]="busy() === 'apply'"
           [disabled]="busy() !== '' || b.counts.create + b.counts.update + b.counts.dismiss === 0"
           (click)="apply()"
+          icon="check"
         >
-          <app-icon name="check" />
           {{ busy() === 'apply' ? 'Застосовуємо…' : 'Застосувати' }}
-        </button>
+        </ui-button>
       }
-      <button
-        type="button"
-        class="btn btn-ghost cursor-pointer"
-        aria-label="Закрити перегляд"
-        (click)="batch.set(null)"
-      >
-        <app-icon name="x" />
-      </button>
+      <ui-button variant="ghost" label="Закрити перегляд" (click)="batch.set(null)" icon="x">
+      </ui-button>
     </div>
     @if (b.status === 'PENDING') {
       <p class="border-b border-line bg-sunken px-4 py-2 text-xs text-muted sm:px-6">

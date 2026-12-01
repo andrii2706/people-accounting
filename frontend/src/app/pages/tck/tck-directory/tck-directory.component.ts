@@ -1,14 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, maxLength, pattern, required, submit } from '@angular/forms/signals';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import type { Tck, TckFilter } from '../../../shared/interfaces/dictionary.interface';
 import type { PendingTckImport, TckForm } from '../../../shared/interfaces/organization.interface';
 import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import {
   EMPTY_TCK_FILTER,
@@ -24,7 +19,15 @@ import {
   tckToForm,
 } from '../../../shared/utils/tck.utils';
 import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiFormFieldComponent,
+  UiIconButtonComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 import { TckMatchesComponent } from '../../../shared/components/tck-matches/tck-matches.component';
 
 /** Directory of TCKs: addresses and e-mails for letters, notices and extracts; filters by region, town, district. */
@@ -32,20 +35,21 @@ import { TckMatchesComponent } from '../../../shared/components/tck-matches/tck-
   selector: 'app-tck-directory',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PageHeaderComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
-    SelectComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
+    UiSelectComponent,
     TckMatchesComponent,
+    UiButtonComponent,
+    UiIconButtonComponent,
   ],
   templateUrl: './tck-directory.component.html',
 })
 export class TckDirectoryComponent {
   protected readonly auth = inject(AuthService);
   protected readonly dict = inject(DictionariesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly notifyError = (message: string) => this.toast.error(message);
 
   // TCK import file is produced by `npm run tck:export`

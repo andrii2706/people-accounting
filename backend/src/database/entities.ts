@@ -12,6 +12,7 @@ import { FamilyMember } from '../employees/entities/family-member.entity.js';
 import { MilitaryDocument } from '../employees/entities/military-document.entity.js';
 import { ChangeNotice } from '../letters/entities/change-notice.entity.js';
 import { LetterSignature } from '../letters/entities/letter-signature.entity.js';
+import { LetterProof } from '../letters/entities/letter-proof.entity.js';
 import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
 import { NotificationLog } from '../notifications/notification-log.entity.js';
 import { OrganizationHead } from '../organization/organization-head.entity.js';
@@ -52,6 +53,7 @@ export const ENTITIES = [
   AuditLog,
   OutgoingLetter,
   LetterSignature,
+  LetterProof,
   ChangeNotice,
   NotificationLog,
   InboxRead,

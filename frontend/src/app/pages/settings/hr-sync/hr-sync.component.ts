@@ -8,7 +8,6 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { PasswordInputComponent } from '../../../shared/components/password-input/password-input.component';
 import {
   disabled,
   form,
@@ -19,10 +18,6 @@ import {
   submit,
 } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import {
   EMPTY_HR_FORM,
   HR_1C_PROCESSOR_URLS,
@@ -51,12 +46,20 @@ import type {
 } from '../../../shared/interfaces/hr-sync.interface';
 import { AuthService } from '../../../shared/services/auth.service';
 import { HrSyncService } from '../../../shared/services/hr-sync.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 import { hrBatchTime, hrCountsText } from '../../../shared/utils/hr-sync.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiPasswordInputComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * «Налаштування → Юрособа → Інтеграція з 1С»: where the employees come from (1C sends them with a key, or we
@@ -66,21 +69,22 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-hr-sync',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PasswordInputComponent,
-    PageHeaderComponent,
+    UiPasswordInputComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
-    SelectComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
+    UiSelectComponent,
     RouterLink,
     UaDatePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './hr-sync.component.html',
 })
 export class HrSyncComponent {
   private readonly service = inject(HrSyncService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly refresh = injectRouteRefresh();
   private readonly notifyError = (message: string) => this.toast.error(message);
   protected readonly auth = inject(AuthService);

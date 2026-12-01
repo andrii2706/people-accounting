@@ -15,7 +15,6 @@ import { LegalEntitiesService } from '../../../shared/services/legal-entities.se
 import { ListsService } from '../../../shared/services/lists.service';
 import { OrganizationService } from '../../../shared/services/organization.service';
 import { ReportsService } from '../../../shared/services/reports.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { UsersService } from '../../../shared/services/users.service';
 import { toastStub } from '../../../testing/fixtures.testing';
 import {
@@ -34,6 +33,7 @@ import {
   signupsResolver,
   usersResolver,
 } from './settings.resolvers';
+import { UiToastService } from '@mr/ui';
 
 const ENTITY = {
   id: 'le1',
@@ -60,7 +60,7 @@ function setup(over: Record<string, Record<string, unknown>> = {}) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: ToastService, useValue: toast },
+      { provide: UiToastService, useValue: toast },
       {
         provide: LegalEntitiesService,
         useValue: answering({ get: () => of(ENTITY), ...over['entities'] }),

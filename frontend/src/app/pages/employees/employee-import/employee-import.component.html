@@ -1,13 +1,11 @@
-<app-page-header
+<ui-page-header
   eyebrow="Працівники"
   title="Імпорт з файлу"
   subtitle="Завантажте звіт з 1С або таблицю Excel — перед збереженням ви побачите всіх працівників, помилки й дублікати."
 >
-  <a class="btn btn-secondary" [href]="templateUrl" download
-    ><app-icon name="download" /> Шаблон .xlsx</a
-  >
-  <a routerLink="/employees" class="btn btn-ghost">Скасувати</a>
-</app-page-header>
+  <a uiButton="secondary" [href]="templateUrl" download><ui-icon name="download" /> Шаблон .xlsx</a>
+  <a uiButton="ghost" routerLink="/employees">Скасувати</a>
+</ui-page-header>
 
 @if (!preview()) {
   <section class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -19,7 +17,7 @@
       (dragleave)="dragOver.set(false)"
       (drop)="onDrop($event)"
     >
-      <app-icon name="upload" [size]="32" class="text-brand-600" />
+      <ui-icon name="upload" [size]="32" class="text-brand-600" />
       @if (busy()) {
         <span class="font-medium">Читаю файл і перевіряю рядки…</span>
       } @else {
@@ -96,7 +94,7 @@
         </button>
       }
     </div>
-    <button type="button" class="btn btn-ghost cursor-pointer" (click)="reset()">Інший файл</button>
+    <ui-button variant="ghost" (click)="reset()">Інший файл</ui-button>
   </section>
 
   <details class="card mb-4 p-4 text-sm">
@@ -207,15 +205,13 @@
                 {{ tckLabel(row.values['tckId']) || '—' }}
               </td>
               <td>
-                <button
+                <ui-icon-button
+                  icon="edit"
                   type="button"
-                  class="icon-btn"
-                  [attr.aria-expanded]="expanded() === row.rowNumber"
-                  [attr.aria-label]="'Редагувати рядок ' + row.rowNumber"
+                  [expanded]="expanded() === row.rowNumber"
+                  [label]="'Редагувати рядок ' + row.rowNumber"
                   (click)="toggleExpanded(row)"
-                >
-                  <app-icon name="edit" [size]="16" />
-                </button>
+                />
               </td>
             </tr>
             @if (expanded() === row.rowNumber) {
@@ -227,7 +223,7 @@
                         <span class="label">{{ f.label }}</span>
                         @switch (f.kind) {
                           @case ('date') {
-                            <app-date-input
+                            <ui-date-input
                               [ariaLabel]="f.label"
                               [value]="text(row, f.key)"
                               (valueChange)="setValue(row, f.key, $event)"
@@ -438,19 +434,13 @@
       </fieldset>
       @if (dirty()) {
         <span class="text-sm text-warning">Є зміни — перевірте ще раз</span>
-        <button
-          type="button"
-          class="btn btn-secondary cursor-pointer"
-          [disabled]="busy()"
-          (click)="recheck()"
-        >
-          <app-icon name="check" /> Перевірити ще раз
-        </button>
+        <ui-button [disabled]="busy()" (click)="recheck()" icon="check">
+          Перевірити ще раз
+        </ui-button>
       }
-      <button
-        [uiBusy]="busy()"
-        type="button"
-        class="btn btn-primary cursor-pointer"
+      <ui-button
+        variant="primary"
+        [busy]="busy()"
         [disabled]="
           busy() ||
           dirty() ||
@@ -458,9 +448,10 @@
           (dictionaries.severalLegalEntities() && !legalEntityId())
         "
         (click)="commit()"
+        icon="upload"
       >
-        <app-icon name="upload" /> Імпортувати {{ selectedCount() }}
-      </button>
+        Імпортувати {{ selectedCount() }}
+      </ui-button>
     </div>
   </div>
 }

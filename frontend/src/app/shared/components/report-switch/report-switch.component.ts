@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { REPORT_VIEWS } from '../../constants/lists.constants';
-import { IconComponent } from '../icon/icon.component';
+import { UiIconComponent } from '@mr/ui';
 
 /**
  * Switch between the full lists and the extracts for the TCKs — the same data in two views;
@@ -10,7 +10,7 @@ import { IconComponent } from '../icon/icon.component';
 @Component({
   selector: 'app-report-switch',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, IconComponent],
+  imports: [RouterLink, RouterLinkActive, UiIconComponent],
   template: `
     <nav class="segmented" aria-label="Вигляд списків">
       @for (v of views; track v.path) {
@@ -21,7 +21,7 @@ import { IconComponent } from '../icon/icon.component';
           routerLinkActive="is-active"
           ariaCurrentWhenActive="page"
           [title]="v.hint"
-          ><app-icon [name]="v.icon" [size]="15" /> {{ v.label }}</a
+          ><ui-icon [name]="v.icon" [size]="15" /> {{ v.label }}</a
         >
       }
     </nav>

@@ -1,16 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { SIGNUP_REASON_LABELS } from '../../../shared/constants/subscription.constants';
 import type { SignupRequestView } from '../../../shared/interfaces/auth.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
+import { UiButtonLinkDirective, UiIconComponent, UiPageHeaderComponent } from '@mr/ui';
 
 /** The main administrator: who signed up which legal entity with KEP, and the refused attempts. */
 @Component({
   selector: 'app-signups',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, IconComponent, RouterLink, UaDateTimePipe],
+  imports: [
+    UiPageHeaderComponent,
+    UiIconComponent,
+    RouterLink,
+    UaDateTimePipe,
+    UiButtonLinkDirective,
+  ],
   templateUrl: './signups.component.html',
 })
 export class SignupsComponent {

@@ -79,7 +79,7 @@
           <label class="label mt-6" for="login-code">{{
             recovery() ? 'Резервний код' : 'Код із застосунку'
           }}</label>
-          <app-code-input
+          <ui-code-input
             inputId="login-code"
             [recovery]="recovery()"
             [invalid]="!!error()"
@@ -87,23 +87,21 @@
             [(value)]="code"
           />
           @if (error()) {
-            <app-form-alert id="login-error" class="mt-5">{{ error() }}</app-form-alert>
+            <ui-alert id="login-error" class="mt-5">{{ error() }}</ui-alert>
           }
-          <button
-            [uiBusy]="busy()"
+          <ui-button
+            class="mt-5 w-full"
+            variant="primary"
+            [busy]="busy()"
             type="submit"
-            class="btn btn-primary mt-5 h-11 w-full cursor-pointer text-[15px]"
             [disabled]="busy() || !codeReady()"
+            buttonClass="h-11 text-[15px]"
           >
             {{ busy() ? 'Перевіряємо…' : 'Увійти' }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm mt-4 -ml-3 cursor-pointer"
-            (click)="toggleRecovery()"
-          >
+          </ui-button>
+          <ui-button class="mt-4 -ml-3" variant="ghost" size="sm" (click)="toggleRecovery()">
             {{ recovery() ? 'Ввести код з застосунку' : 'Немає телефону? Резервний код' }}
-          </button>
+          </ui-button>
           @if (recovery()) {
             <p class="mt-3 text-[13px] leading-relaxed text-muted">
               Немає ні телефона, ні резервних кодів — попросіть адміністратора скинути вхід з кодом
@@ -122,7 +120,7 @@
             Налаштування займе хвилину.
           </p>
           @if (setup(); as s) {
-            <app-two-factor-setup
+            <ui-two-factor-setup
               [setup]="s"
               [busy]="busy()"
               [error]="error()"
@@ -138,7 +136,8 @@
           <p class="mt-2 mb-6 text-[15px] text-muted">
             Вхід з кодом увімкнено. Якщо телефон загубиться, увійти можна буде одним із цих кодів.
           </p>
-          <app-recovery-codes
+          <ui-recovery-codes
+            appName="Військовий облік"
             [codes]="recoveryCodes()"
             [email]="model().email"
             doneLabel="Перейти до роботи"
@@ -154,13 +153,13 @@
           </p>
 
           @if (reason() === 'idle') {
-            <app-form-alert class="mt-6" tone="warning" heading="Сеанс завершено">
+            <ui-alert class="mt-6" tone="warning" heading="Сеанс завершено">
               Ви не працювали в системі 10 хвилин. Увійдіть знову — відкриється сторінка, на якій ви
               були.
-            </app-form-alert>
+            </ui-alert>
           }
           @if (ssoMessage(); as text) {
-            <app-form-alert class="mt-6" tone="warning" heading="Не вдалося увійти з порталу">
+            <ui-alert class="mt-6" tone="warning" heading="Не вдалося увійти з порталу">
               {{ text }}
               <a
                 [href]="portalHome"
@@ -169,20 +168,20 @@
                 class="mt-1 block cursor-pointer font-medium underline"
                 >Повернутись на портал</a
               >
-            </app-form-alert>
+            </ui-alert>
           }
           @if (reason() === 'billing') {
-            <app-form-alert class="mt-6">{{ closedMessage() || billingClosedText }}</app-form-alert>
+            <ui-alert class="mt-6">{{ closedMessage() || billingClosedText }}</ui-alert>
           }
           @if (signup() === 'rejected') {
-            <app-form-alert class="mt-6" heading="Реєстрацію не підтверджено">
+            <ui-alert class="mt-6" heading="Реєстрацію не підтверджено">
               Підписант не є керівником цієї юридичної особи за даними ЄДР або підпис недійсний.
               Адміністратора повідомлено. Якщо це помилка — зверніться до постачальника.
-            </app-form-alert>
+            </ui-alert>
           }
 
           <div class="mt-7 space-y-5">
-            <app-form-field label="Email" [field]="loginForm.email" [required]="true">
+            <ui-form-field label="Email" [field]="loginForm.email" [required]="true">
               <input
                 class="input h-11 px-3.5 text-[15px]"
                 type="email"
@@ -190,31 +189,33 @@
                 placeholder="name@company.ua"
                 [formField]="loginForm.email"
               />
-            </app-form-field>
-            <app-form-field label="Пароль" [field]="loginForm.password" [required]="true">
-              <app-password-input>
+            </ui-form-field>
+            <ui-form-field label="Пароль" [field]="loginForm.password" [required]="true">
+              <ui-password-input>
                 <input
                   class="input h-11 px-3.5 pr-12 text-[15px]"
                   type="password"
                   autocomplete="current-password"
                   [formField]="loginForm.password"
                 />
-              </app-password-input>
-            </app-form-field>
+              </ui-password-input>
+            </ui-form-field>
           </div>
 
           @if (error()) {
-            <app-form-alert class="mt-5">{{ error() }}</app-form-alert>
+            <ui-alert class="mt-5">{{ error() }}</ui-alert>
           }
 
-          <button
-            [uiBusy]="loginForm().submitting()"
+          <ui-button
+            class="mt-6 w-full"
+            variant="primary"
+            [busy]="loginForm().submitting()"
             type="submit"
-            class="btn btn-primary mt-6 h-11 w-full cursor-pointer text-[15px]"
             [disabled]="loginForm().submitting()"
+            buttonClass="h-11 text-[15px]"
           >
             {{ loginForm().submitting() ? 'Входимо…' : 'Увійти' }}
-          </button>
+          </ui-button>
 
           <div
             class="mt-8 space-y-2 border-t border-line pt-5 text-[13px] leading-relaxed text-muted"
@@ -245,12 +246,8 @@
     class="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1 pr-1 pl-3 text-[13px]"
   >
     <span class="truncate">{{ model().email }}</span>
-    <button
-      type="button"
-      class="btn btn-ghost btn-sm cursor-pointer rounded-full! px-2.5! py-1!"
-      (click)="back()"
-    >
+    <ui-button variant="ghost" size="sm" (click)="back()" buttonClass="rounded-full! px-2.5! py-1!">
       Змінити
-    </button>
+    </ui-button>
   </div>
 </ng-template>

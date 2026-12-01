@@ -5,6 +5,30 @@ export type LetterType = 'CHANGE_NOTICE' | 'LISTS' | 'OPERATIONAL_REPORT' | 'OTH
 /** DRAFT — in preparation; SENT — handed over to the TCK (Ukrposhta, by hand, document management system etc.). */
 export type LetterStatus = 'DRAFT' | 'SENT';
 
+/**
+ * How the letter was handed over to the TCK: POST — Ukrposhta registered letter with an inventory (form 107);
+ * HAND — by hand, the TCK stamps the copy; EDMS — the document management system (СЕВ ОВВ / СЕД);
+ * EMAIL — e-mail with a qualified e-signature.
+ */
+export type SentMethod = 'POST' | 'HAND' | 'EDMS' | 'EMAIL';
+
+/** A proof file uploaded through multer. */
+export interface UploadedProof {
+  originalname: string;
+  buffer: Buffer;
+  size: number;
+}
+
+/** A file that proves the letter was handed over: a stamped copy, a post receipt, a delivery notice. */
+export interface LetterProofSummary {
+  id: string;
+  fileName: string;
+  mime: string;
+  size: number;
+  uploadedByName: string;
+  createdAt: Date;
+}
+
 /** Number and date of a letter a document is attached to. */
 export interface LetterNumberDate {
   number: string;

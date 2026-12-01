@@ -12,7 +12,8 @@ import {
 } from 'class-validator';
 import { IsIsoDate, NotFuture } from '../common/validators/validators.js';
 import type { ListGroup } from '../shared/interfaces/dictionary.interface.js';
-import type { LetterType, LetterStatus } from '../shared/interfaces/letter.interface.js';
+import type { LetterType, LetterStatus, SentMethod } from '../shared/interfaces/letter.interface.js';
+import { SENT_METHODS } from './letters.constants.js';
 
 export class CreateChangeNoticeDto {
   @IsUUID() employeeId: string;
@@ -76,6 +77,27 @@ export class UpdateLetterDto {
   @IsOptional() @IsIsoDate() date?: string;
   @IsOptional() @IsString() @MaxLength(500) subject?: string;
   @IsOptional() @IsUUID() tckId?: string;
+}
+
+const METHOD_MESSAGE = 'Оберіть спосіб передачі: Укрпошта, нарочно, СЕД або e-mail з КЕП';
+
+/** «Позначити переданим у ТЦК»: how and when it was handed over. */
+export class MarkSentDto {
+  @IsIn(SENT_METHODS, { message: METHOD_MESSAGE }) method: SentMethod;
+
+  /** Tracking number / EDMS registration number / the e-mail address of the TCK. */
+  @IsOptional() @IsString() @MaxLength(100, { message: 'Не більше 100 символів' }) track?: string;
+
+  /** The day it was handed over when it is marked later; today when omitted. */
+  @IsOptional() @IsIsoDate() @NotFuture() sentDate?: string;
+}
+
+/** Delivery details added later: the tracking number, the TCK incoming number and date from the stamp. */
+export class UpdateDeliveryDto {
+  @IsOptional() @IsIn(SENT_METHODS, { message: METHOD_MESSAGE }) method?: SentMethod;
+  @IsOptional() @IsString() @MaxLength(100, { message: 'Не більше 100 символів' }) track?: string;
+  @IsOptional() @IsString() @MaxLength(50, { message: 'Не більше 50 символів' }) receivedNumber?: string;
+  @IsOptional() @IsIsoDate({ nullable: true }) @NotFuture() receivedDate?: string | null;
 }
 
 export class LetterQueryDto {

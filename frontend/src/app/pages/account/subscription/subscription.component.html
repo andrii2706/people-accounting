@@ -7,9 +7,9 @@
     </p>
   </div>
   @if (canWork()) {
-    <button type="button" class="btn btn-primary cursor-pointer" (click)="toWork()">
-      До роботи <app-icon name="arrowRight" />
-    </button>
+    <ui-button variant="primary" (click)="toWork()">
+      До роботи <ui-icon name="arrowRight" />
+    </ui-button>
   }
 </div>
 
@@ -87,7 +87,7 @@
           class="grid size-10 shrink-0 place-items-center rounded-full"
           [class]="inv.overdue ? 'bg-danger/10 text-danger' : 'bg-warning/10 text-warning'"
         >
-          <app-icon [name]="inv.overdue ? 'alert' : 'clock'" [size]="20" />
+          <ui-icon [name]="inv.overdue ? 'alert' : 'clock'" [size]="20" />
         </span>
         <div class="min-w-0 flex-[1_1_320px]">
           <h2 id="open-h" class="font-semibold">
@@ -102,8 +102,8 @@
             {{ d.bankAuto ? bankAutoText : bankManualText }}
           </p>
         </div>
-        <a class="btn btn-primary cursor-pointer" [href]="invoiceUrl(inv.id)" download
-          ><app-icon name="download" /> Завантажити рахунок</a
+        <a uiButton="primary" [href]="invoiceUrl(inv.id)" download
+          ><ui-icon name="download" /> Завантажити рахунок</a
         >
       </div>
       <form
@@ -123,9 +123,7 @@
             (input)="sendTo.set($any($event.target).value)"
           />
         </div>
-        <button type="submit" class="btn btn-secondary cursor-pointer" [disabled]="sending()">
-          <app-icon name="mail" /> Надіслати
-        </button>
+        <ui-button type="submit" [disabled]="sending()" icon="mail"> Надіслати </ui-button>
         @if (inv.sentAt) {
           <span class="pb-2.5 text-xs text-muted">надіслано {{ sentText(inv.sentAt) }}</span>
         }
@@ -143,14 +141,9 @@
         </p>
       </div>
       @if (canRenew()) {
-        <button
-          type="button"
-          class="btn btn-secondary cursor-pointer"
-          [disabled]="issuing()"
-          (click)="renew()"
-        >
-          <app-icon name="plus" /> Сформувати рахунок на наступний період
-        </button>
+        <ui-button [disabled]="issuing()" (click)="renew()" icon="plus">
+          Сформувати рахунок на наступний період
+        </ui-button>
       }
     </div>
     <table class="table-base">
@@ -191,11 +184,12 @@
             </td>
             <td class="text-right">
               <a
-                class="btn btn-ghost btn-sm cursor-pointer"
+                uiButton="ghost"
+                size="sm"
                 [href]="invoiceUrl(i.id)"
                 download
                 title="Рахунок на оплату .docx"
-                ><app-icon name="download" /> .docx</a
+                ><ui-icon name="download" /> .docx</a
               >
             </td>
           </tr>

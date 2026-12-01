@@ -1,4 +1,4 @@
-<app-page-header
+<ui-page-header
   eyebrow="Довідники"
   title="Довідник ТЦК та СП"
   subtitle="Територіальні центри комплектування: куди надсилаються повідомлення, списки й витяги."
@@ -15,7 +15,7 @@
         <div class="flex gap-2">
           @if (auth.isAdmin()) {
             <label class="btn btn-ghost cursor-pointer" title="Файл з npm run tck:export">
-              <app-icon name="upload" /> Імпорт
+              <ui-icon name="upload" /> Імпорт
               <input
                 type="file"
                 class="sr-only"
@@ -24,9 +24,7 @@
               />
             </label>
           }
-          <button type="button" class="btn btn-secondary cursor-pointer" (click)="editTck(null)">
-            <app-icon name="plus" /> Додати
-          </button>
+          <ui-button (click)="editTck(null)" icon="plus"> Додати </ui-button>
         </div>
       }
     </div>
@@ -42,21 +40,24 @@
         [value]="filter().query"
         (input)="setQuery($any($event.target).value)"
       />
-      <app-select
+      <ui-select
+        [clearable]="true"
         ariaLabel="Область"
         placeholder="Усі області"
         [options]="regionOptions()"
         [value]="filter().region"
         (valueChange)="setRegion($event)"
       />
-      <app-select
+      <ui-select
+        [clearable]="true"
         ariaLabel="Місто"
         placeholder="Усі міста"
         [options]="cityOptions()"
         [value]="filter().city"
         (valueChange)="setCity($event)"
       />
-      <app-select
+      <ui-select
+        [clearable]="true"
         ariaLabel="Район"
         placeholder="Усі райони"
         [options]="districtOptions()"
@@ -64,9 +65,7 @@
         (valueChange)="setDistrict($event)"
       />
       @if (filtered()) {
-        <button type="button" class="btn btn-ghost cursor-pointer" (click)="resetFilter()">
-          <app-icon name="x" /> Скинути
-        </button>
+        <ui-button variant="ghost" (click)="resetFilter()" icon="x"> Скинути </ui-button>
       }
     </div>
   </header>
@@ -81,17 +80,10 @@
         нічого не видаляється.
       </p>
       <div class="flex gap-2">
-        <button
-          type="button"
-          class="btn btn-primary cursor-pointer"
-          [disabled]="importingTck()"
-          (click)="confirmTckImport()"
-        >
+        <ui-button variant="primary" [disabled]="importingTck()" (click)="confirmTckImport()">
           Імпортувати
-        </button>
-        <button type="button" class="btn btn-ghost cursor-pointer" (click)="tckImport.set(null)">
-          Скасувати
-        </button>
+        </ui-button>
+        <ui-button variant="ghost" (click)="tckImport.set(null)"> Скасувати </ui-button>
       </div>
     </div>
   }
@@ -105,61 +97,59 @@
       (submit)="saveTck($event)"
       novalidate
     >
-      <app-form-field label="Назва" [required]="true" [field]="tckForm.name">
+      <ui-form-field label="Назва" [required]="true" [field]="tckForm.name">
         <input class="input" [formField]="tckForm.name" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         label="Назва в родовому відмінку"
         hint="Шевченківського РТЦК та СП"
         [field]="tckForm.nameGenitive"
       >
         <input class="input" [formField]="tckForm.nameGenitive" />
-      </app-form-field>
-      <app-form-field label="Адреса" hint="Для конверта й наклейки" [field]="tckForm.address">
+      </ui-form-field>
+      <ui-form-field label="Адреса" hint="Для конверта й наклейки" [field]="tckForm.address">
         <input class="input" [formField]="tckForm.address" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         label="Поштовий індекс"
         hint="5 цифр, напр. 01001"
         [field]="tckForm.postalCode"
       >
         <input class="input font-mono" inputmode="numeric" [formField]="tckForm.postalCode" />
-      </app-form-field>
+      </ui-form-field>
       <div class="grid gap-3 md:col-span-2 md:grid-cols-3">
-        <app-form-field label="Область" hint="Порожньо — з адреси" [field]="tckForm.region">
+        <ui-form-field label="Область" hint="Порожньо — з адреси" [field]="tckForm.region">
           <input class="input" [formField]="tckForm.region" />
-        </app-form-field>
-        <app-form-field label="Місто" hint="Порожньо — з назви чи адреси" [field]="tckForm.city">
+        </ui-form-field>
+        <ui-form-field label="Місто" hint="Порожньо — з назви чи адреси" [field]="tckForm.city">
           <input class="input" [formField]="tckForm.city" />
-        </app-form-field>
-        <app-form-field
+        </ui-form-field>
+        <ui-form-field
           label="Район"
           hint="Порожньо — з назви; в обласних і міських ТЦК немає"
           [field]="tckForm.district"
         >
           <input class="input" [formField]="tckForm.district" />
-        </app-form-field>
+        </ui-form-field>
       </div>
       <div class="grid grid-cols-2 gap-3">
-        <app-form-field label="Телефон" [field]="tckForm.phone">
+        <ui-form-field label="Телефон" [field]="tckForm.phone">
           <input class="input" type="tel" [formField]="tckForm.phone" />
-        </app-form-field>
-        <app-form-field label="Email" hint="Для листів ТЦК" [field]="tckForm.email">
+        </ui-form-field>
+        <ui-form-field label="Email" hint="Для листів ТЦК" [field]="tckForm.email">
           <input class="input" type="email" [formField]="tckForm.email" />
-        </app-form-field>
+        </ui-form-field>
       </div>
       <div class="flex gap-2 md:col-span-2">
-        <button
-          [uiBusy]="tckForm().submitting()"
+        <ui-button
+          variant="primary"
+          [busy]="tckForm().submitting()"
           type="submit"
-          class="btn btn-primary cursor-pointer"
           [disabled]="tckForm().submitting()"
         >
           Зберегти
-        </button>
-        <button type="button" class="btn btn-ghost cursor-pointer" (click)="editingTck.set(null)">
-          Скасувати
-        </button>
+        </ui-button>
+        <ui-button variant="ghost" (click)="editingTck.set(null)"> Скасувати </ui-button>
       </div>
     </form>
   }
@@ -205,14 +195,7 @@
             </td>
             <td class="text-right">
               @if (auth.isAdmin()) {
-                <button
-                  type="button"
-                  class="icon-btn cursor-pointer"
-                  (click)="editTck(t)"
-                  aria-label="Редагувати"
-                >
-                  <app-icon name="edit" [size]="16" />
-                </button>
+                <ui-icon-button icon="edit" type="button" (click)="editTck(t)" label="Редагувати" />
               }
             </td>
           </tr>

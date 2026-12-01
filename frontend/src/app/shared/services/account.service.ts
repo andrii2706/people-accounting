@@ -113,9 +113,7 @@ export class AccountService {
     return firstValueFrom(
       this.http.post<{ sentTo: number; invoice: InvoiceView }>(
         `api/subscription/invoices/${id}/send`,
-        {
-          ...(email.trim() ? { email: email.trim() } : {}),
-        },
+        email.trim() ? { email: email.trim() } : {},
       ),
     );
   }

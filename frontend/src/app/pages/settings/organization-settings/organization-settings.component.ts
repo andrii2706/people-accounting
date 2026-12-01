@@ -17,9 +17,6 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type {
   NotificationStatus,
   OrganizationExtraForm,
@@ -29,32 +26,39 @@ import type {
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
 import { OrganizationService } from '../../../shared/services/organization.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 import { MESSAGE } from '../../../shared/validators/employee-rules';
 import { wholeDays } from '../../../shared/validators/organization.validators';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiToastService,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-organization-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    DateInputComponent,
-    PageHeaderComponent,
+    UiDateInputComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
     UaDatePipe,
     RouterLink,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './organization-settings.component.html',
 })
 export class OrganizationSettingsComponent {
   private readonly organizationService = inject(OrganizationService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   protected readonly auth = inject(AuthService);
 
   private readonly refresh = injectRouteRefresh();

@@ -2,7 +2,7 @@
   @if (s.hasDebt) {
     <div class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3.5 text-sm" role="alert">
       <p class="flex items-center gap-2 font-semibold text-danger">
-        <app-icon name="alert" [size]="18" /> {{ text.debtTitle }}
+        <ui-icon name="alert" [size]="18" /> {{ text.debtTitle }}
       </p>
       <p class="mt-1.5 text-ink">{{ text.debtBody }}</p>
       @if (s.amount !== null || s.debtSince || s.paymentContact) {
@@ -25,7 +25,7 @@
   } @else {
     <div class="rounded-xl border border-ok/30 bg-ok/10 px-4 py-3.5 text-sm">
       <p class="flex items-center gap-2 font-semibold text-ok">
-        <app-icon name="check" [size]="18" /> {{ text.welcomeTitle
+        <ui-icon name="check" [size]="18" /> {{ text.welcomeTitle
         }}{{ name() ? ', ' + name() : '' }}!
       </p>
       <p class="mt-1 text-ink">{{ text.welcomeBody }}</p>

@@ -1,14 +1,20 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { CopyrightComponent } from '../../../shared/components/copyright/copyright.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { AuthService } from '../../../shared/services/auth.service';
+import { UiButtonComponent, UiCopyrightComponent, UiIconComponent } from '@mr/ui';
 
 /** The vendor's area: the debt, the prices and requisites, the subscriptions and invoices. */
 @Component({
   selector: 'app-vendor-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, CopyrightComponent],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    UiIconComponent,
+    UiCopyrightComponent,
+    UiButtonComponent,
+  ],
   host: { class: 'flex min-h-screen flex-col' },
   templateUrl: './vendor-layout.component.html',
 })

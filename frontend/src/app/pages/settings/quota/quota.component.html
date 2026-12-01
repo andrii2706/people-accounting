@@ -1,26 +1,26 @@
 <a
   routerLink="/settings"
   class="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
-  ><app-icon name="arrowLeft" [size]="16" /> Юридичні особи</a
+  ><ui-icon name="arrowLeft" [size]="16" /> Юридичні особи</a
 >
-<app-page-header
+<ui-page-header
   eyebrow="Налаштування · Юридичні особи"
   [title]="data().entityName + ' · квота бронювання'"
   subtitle="Квота перераховується сама після прийняття, звільнення, бронювання, зміни відсотка — і щодня. Кожен перерахунок, що змінив цифри, — у таблиці нижче."
 >
   @if (auth.isEntityManager()) {
-    <a class="btn btn-secondary" [routerLink]="['/settings/legal-entities', data().entityId]"
-      ><app-icon name="edit" /> Відсоток і рішення</a
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', data().entityId]"
+      ><ui-icon name="edit" /> Відсоток і рішення</a
     >
   }
-</app-page-header>
+</ui-page-header>
 
 @if (q().exceeded) {
   <p
     class="mb-4 flex gap-2.5 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-sm"
     role="alert"
   >
-    <app-icon name="alert" [size]="18" class="mt-0.5 shrink-0 text-danger" />
+    <ui-icon name="alert" [size]="18" class="mt-0.5 shrink-0 text-danger" />
     <span
       ><b class="font-semibold">Квоту перевищено на {{ over() }}.</b>
       @if (last(); as r) {

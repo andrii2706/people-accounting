@@ -1,51 +1,49 @@
 @let db = data().db;
-<app-page-header
+<ui-page-header
   [eyebrow]="data().entityName"
   title="Власна база даних"
   subtitle="Сервер PostgreSQL вашої компанії, де зберігатимуться дані працівників цієї юрособи."
 >
-  <a
-    [routerLink]="['/settings/legal-entities', data().entityId]"
-    class="btn btn-ghost cursor-pointer"
-    ><app-icon name="arrowLeft" /> До юрособи</a
+  <a uiButton="ghost" [routerLink]="['/settings/legal-entities', data().entityId]"
+    ><ui-icon name="arrowLeft" /> До юрособи</a
   >
-</app-page-header>
+</ui-page-header>
 
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
   <form class="card min-w-0 space-y-4 p-5 sm:p-6" (submit)="save($event)" novalidate>
     <h2 class="font-semibold">Параметри підключення</h2>
     <div class="grid gap-4 sm:grid-cols-[1fr_8rem]">
-      <app-form-field
+      <ui-form-field
         label="Адреса сервера"
         [required]="true"
         hint="Ім’я або IP, напр. db.company.ua"
         [field]="f.host"
       >
         <input class="input font-mono" autocomplete="off" spellcheck="false" [formField]="f.host" />
-      </app-form-field>
-      <app-form-field label="Порт" [required]="true" [field]="f.port">
+      </ui-form-field>
+      <ui-form-field label="Порт" [required]="true" [field]="f.port">
         <input class="input tabular-nums" type="number" [formField]="f.port" />
-      </app-form-field>
+      </ui-form-field>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
-      <app-form-field label="Назва бази" [required]="true" [field]="f.database">
+      <ui-form-field label="Назва бази" [required]="true" [field]="f.database">
         <input
           class="input font-mono"
           autocomplete="off"
           spellcheck="false"
           [formField]="f.database"
         />
-      </app-form-field>
-      <app-form-field label="Користувач" [required]="true" [field]="f.username">
+      </ui-form-field>
+      <ui-form-field label="Користувач" [required]="true" [field]="f.username">
         <input
           class="input font-mono"
           autocomplete="off"
           spellcheck="false"
           [formField]="f.username"
         />
-      </app-form-field>
+      </ui-form-field>
     </div>
-    <app-form-field
+    <ui-form-field
       label="Пароль"
       [required]="!db.hasPassword"
       [hint]="
@@ -55,45 +53,41 @@
       "
       [field]="f.password"
     >
-      <app-password-input>
+      <ui-password-input>
         <input class="input" type="password" autocomplete="new-password" [formField]="f.password" />
-      </app-password-input>
-    </app-form-field>
-    <app-form-field label="Шифрування з’єднання" [field]="f.sslMode">
-      <app-select
+      </ui-password-input>
+    </ui-form-field>
+    <ui-form-field label="Шифрування з’єднання" [field]="f.sslMode">
+      <ui-select
         ariaLabel="Шифрування з’єднання"
-        [clearable]="false"
         [options]="sslOptions()"
         [value]="model().sslMode"
         (valueChange)="setSsl($event)"
       />
-    </app-form-field>
+    </ui-form-field>
     <div class="flex flex-wrap gap-2 pt-2">
-      <button
-        [uiBusy]="f().submitting()"
+      <ui-button
+        variant="primary"
+        [busy]="f().submitting()"
         type="submit"
-        class="btn btn-primary cursor-pointer"
         [disabled]="f().submitting()"
       >
         Зберегти
-      </button>
+      </ui-button>
       @if (db.configured) {
-        <button
-          type="button"
-          class="btn btn-secondary cursor-pointer"
-          [disabled]="checking() || f().submitting()"
-          (click)="check()"
-        >
-          <app-icon name="database" /> {{ checking() ? 'Перевіряємо…' : 'Перевірити підключення' }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-ghost cursor-pointer text-danger sm:ml-auto"
+        <ui-button [disabled]="checking() || f().submitting()" (click)="check()" icon="database">
+          {{ checking() ? 'Перевіряємо…' : 'Перевірити підключення' }}
+        </ui-button>
+        <ui-button
+          class="sm:ml-auto"
+          variant="ghost"
           [disabled]="removing()"
           (click)="remove()"
+          buttonClass="text-danger"
+          icon="trash"
         >
-          <app-icon name="trash" /> Видалити
-        </button>
+          Видалити
+        </ui-button>
       }
     </div>
   </form>
@@ -111,7 +105,7 @@
           [class.text-ok]="db.status === 'OK'"
           [class.text-danger]="db.status === 'ERROR'"
         >
-          <app-icon
+          <ui-icon
             [name]="db.status === 'OK' ? 'check' : db.status === 'ERROR' ? 'alert' : 'clock'"
           />
           {{ statusLabels[db.status] }}

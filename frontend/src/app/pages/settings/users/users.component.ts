@@ -1,4 +1,3 @@
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import {
   ENTITY_ISSUED_ROLES,
   NEW_ACCOUNT_MODULES,
@@ -16,9 +15,6 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type {
   IssuedPassword,
   ManagedUser,
@@ -31,14 +27,11 @@ import { modulesLabel, toggleModule } from '../../../shared/utils/modules.utils'
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { KYIV_DATETIME } from '../../../shared/utils/date.utils';
 import { AuthService } from '../../../shared/services/auth.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { UsersService } from '../../../shared/services/users.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 import { temporaryPasswordProblems } from '../../../shared/validators/password.validators';
-import { SelectComponent } from '../../../shared/components/select/select.component';
-import { ActionsMenuComponent } from '../../../shared/components/actions-menu/actions-menu.component';
 import type { MenuAction, SelectOption } from '../../../shared/interfaces/ui.interface';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import {
@@ -47,7 +40,17 @@ import {
   temporaryPasswordExpired,
 } from '../../../shared/utils/user-policy.utils';
 import { legalEntityName } from '../../../shared/utils/legal-entity.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiMenuComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Accounts: the main administrator — all of them (role, legal entity); the administrator / director of a
@@ -57,22 +60,23 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-users',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    ActionsMenuComponent,
-    SelectComponent,
-    PageHeaderComponent,
+    UiMenuComponent,
+    UiSelectComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
     RouterLink,
     UaDateTimePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './users.component.html',
 })
 export class UsersComponent {
-  private readonly dialogs = inject(ConfirmService);
+  private readonly dialogs = inject(UiConfirmService);
   private readonly usersService = inject(UsersService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly refresh = injectRouteRefresh();
   protected readonly auth = inject(AuthService);
   private readonly dict = inject(DictionariesService);

@@ -1,41 +1,39 @@
-<app-page-header
+<ui-page-header
   eyebrow="Налаштування"
   title="Юридичні особи"
   subtitle="Кожен працівник належить юрособі: списки, відомості й листи до ТЦК формуються від її імені, з її керівником і відповідальним. Квота бронювання й адреси нагадувань — теж у юрособі."
 >
   @if (auth.isAdmin()) {
     <a
+      uiButton="ghost"
       routerLink="/settings/system"
-      class="btn btn-ghost cursor-pointer"
       title="Строки попереджень і строк мобілізації — однакові для всіх юросіб"
-      ><app-icon name="settings" /> Загальні параметри</a
+      ><ui-icon name="settings" /> Загальні параметри</a
     >
   }
   @if (auth.isEntityManager()) {
-    <a routerLink="/settings/users" class="btn btn-secondary cursor-pointer"
-      ><app-icon name="users" /> Користувачі</a
-    >
+    <a uiButton="secondary" routerLink="/settings/users"><ui-icon name="users" /> Користувачі</a>
     <a
+      uiButton="secondary"
       routerLink="/settings/security"
-      class="btn btn-secondary cursor-pointer"
       title="Невдалі входи, нові пристрої, масові вивантаження, заблоковані файли"
-      ><app-icon name="shield" /> Безпека</a
+      ><ui-icon name="shield" /> Безпека</a
     >
   }
   @if (auth.isAdmin()) {
     <a
+      uiButton="secondary"
       routerLink="/settings/signups"
-      class="btn btn-secondary cursor-pointer"
       title="Хто й коли реєстрував юрособи з КЕП, відхилені спроби"
-      ><app-icon name="signature" /> Реєстрації</a
+      ><ui-icon name="signature" /> Реєстрації</a
     >
   }
   @if (auth.canAddEntity()) {
-    <a routerLink="/settings/legal-entities/new" class="btn btn-primary cursor-pointer"
-      ><app-icon name="plus" /> Додати юрособу</a
+    <a uiButton="primary" routerLink="/settings/legal-entities/new"
+      ><ui-icon name="plus" /> Додати юрособу</a
     >
   }
-</app-page-header>
+</ui-page-header>
 
 <div class="card overflow-x-auto">
   <table class="table-base">
@@ -76,7 +74,7 @@
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Перевірити компанію в YouControl"
-                >YouControl <app-icon name="externalLink" [size]="12"
+                >YouControl <ui-icon name="externalLink" [size]="12"
               /></a>
             }
           </td>
@@ -144,7 +142,7 @@
           <td class="text-right whitespace-nowrap">
             @let actions = entityActions(e);
             @if (actions.length) {
-              <app-actions-menu [actions]="actions" [label]="'Дії: ' + name(e)" />
+              <ui-menu [actions]="actions" [label]="'Дії: ' + name(e)" />
             }
           </td>
         </tr>

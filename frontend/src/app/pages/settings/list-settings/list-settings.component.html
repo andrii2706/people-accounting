@@ -1,13 +1,11 @@
 @let s = model();
-<app-page-header
+<ui-page-header
   [eyebrow]="data().entityName"
   title="Вигляд списків"
   subtitle="Як друкуються списки персонального обліку цієї юрособи: колонки, порядок, шапка, підписи — або ваш власний шаблон Word для кожного списку."
 >
-  <a routerLink="/reports/lists" class="btn btn-ghost cursor-pointer"
-    ><app-icon name="arrowLeft" /> До списків</a
-  >
-</app-page-header>
+  <a uiButton="ghost" routerLink="/reports/lists"><ui-icon name="arrowLeft" /> До списків</a>
+</ui-page-header>
 
 <div class="mb-5 overflow-x-auto">
   <div class="segmented" role="tablist" aria-label="Список">
@@ -21,7 +19,7 @@
       >
         {{ t.label }}
         @if (settings()[t.value].template) {
-          <app-icon name="file" [size]="14" class="text-brand-600" />
+          <ui-icon name="file" [size]="14" class="text-brand-600" />
         }
       </button>
     }
@@ -90,9 +88,8 @@
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="text-sm">
           <span class="label">Порядок осіб</span>
-          <app-select
+          <ui-select
             ariaLabel="Порядок осіб"
-            [clearable]="false"
             [options]="sortOptions"
             [value]="s.sort"
             (valueChange)="setSort($event)"
@@ -100,9 +97,8 @@
         </label>
         <label class="text-sm">
           <span class="label">Підзаголовки</span>
-          <app-select
+          <ui-select
             ariaLabel="Підзаголовки"
-            [clearable]="false"
             [options]="groupingOptions"
             [value]="s.groupBy"
             (valueChange)="setGrouping($event)"
@@ -116,20 +112,20 @@
 
     <section class="card space-y-4 p-5 sm:p-6">
       <h2 class="font-semibold">Шапка</h2>
-      <app-form-field
+      <ui-form-field
         label="Заголовок"
         hint="Порожньо — «СПИСКИ» (у витягу — «ВИТЯГ ІЗ СПИСКІВ»)"
         [field]="settingsForm.title"
       >
         <input class="input" placeholder="СПИСКИ" [formField]="settingsForm.title" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         label="Рядок під заголовком"
         hint="Порожньо — «персонального військового обліку … , які працюють в …» з назвою юрособи"
         [field]="settingsForm.subtitle"
       >
         <textarea class="input min-h-20" rows="2" [formField]="settingsForm.subtitle"></textarea>
-      </app-form-field>
+      </ui-form-field>
       <label class="flex cursor-pointer items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -150,48 +146,40 @@
       <div class="space-y-3">
         @for (signer of settingsForm.signers; track $index; let i = $index) {
           <div class="grid items-start gap-3 sm:grid-cols-[1fr_1fr_auto]">
-            <app-form-field label="Посада" [required]="true" [field]="signer.position">
+            <ui-form-field label="Посада" [required]="true" [field]="signer.position">
               <input class="input" [formField]="signer.position" />
-            </app-form-field>
-            <app-form-field label="Ім’я ПРІЗВИЩЕ" [required]="true" [field]="signer.name">
+            </ui-form-field>
+            <ui-form-field label="Ім’я ПРІЗВИЩЕ" [required]="true" [field]="signer.name">
               <input class="input" [formField]="signer.name" />
-            </app-form-field>
-            <button
+            </ui-form-field>
+            <ui-icon-button
+              class="mt-6 justify-self-end"
+              icon="x"
               type="button"
-              class="icon-btn mt-6 cursor-pointer justify-self-end"
-              [attr.aria-label]="'Прибрати підписанта ' + (i + 1)"
-              title="Прибрати"
+              [label]="'Прибрати підписанта ' + (i + 1)"
               (click)="removeSigner(i)"
-            >
-              <app-icon name="x" [size]="16" />
-            </button>
+            />
           </div>
         }
       </div>
       @if (s.signers.length < maxSigners) {
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm mt-3 cursor-pointer"
-          (click)="addSigner()"
-        >
-          <app-icon name="plus" /> Додати підписанта
-        </button>
+        <ui-button class="mt-3" variant="ghost" size="sm" (click)="addSigner()" icon="plus">
+          Додати підписанта
+        </ui-button>
       }
     </section>
 
     <div class="flex flex-wrap items-center gap-2">
-      <button
-        [uiBusy]="settingsForm().submitting()"
+      <ui-button
+        variant="primary"
+        [busy]="settingsForm().submitting()"
         type="submit"
-        class="btn btn-primary cursor-pointer"
         [disabled]="settingsForm().submitting() || !dirty()"
       >
         Зберегти
-      </button>
+      </ui-button>
       @if (dirty()) {
-        <button type="button" class="btn btn-ghost cursor-pointer" (click)="reset()">
-          Скасувати зміни
-        </button>
+        <ui-button variant="ghost" (click)="reset()"> Скасувати зміни </ui-button>
         <span class="text-xs text-warning">Є незбережені зміни</span>
       }
     </div>
@@ -202,7 +190,7 @@
       <h2 class="mb-1 font-semibold">Шаблон Word</h2>
       @if (template(); as t) {
         <div class="mt-3 flex items-start gap-3 rounded-lg border border-line p-3">
-          <app-icon name="file" class="mt-0.5 text-brand-600" />
+          <ui-icon name="file" class="mt-0.5 text-brand-600" />
           <div class="min-w-0 flex-1 text-sm">
             <p class="font-medium break-words">{{ t.fileName }}</p>
             <p class="text-xs text-muted">
@@ -225,7 +213,7 @@
           [class.pointer-events-none]="busy()"
           [class.opacity-60]="busy()"
         >
-          <app-icon name="upload" /> {{ template() ? 'Замінити' : 'Завантажити свій .docx' }}
+          <ui-icon name="upload" /> {{ template() ? 'Замінити' : 'Завантажити свій .docx' }}
           <input
             type="file"
             class="sr-only"
@@ -235,17 +223,19 @@
           />
         </label>
         @if (template()) {
-          <a class="btn btn-secondary btn-sm cursor-pointer" [href]="templateUrl()" download
-            ><app-icon name="download" /> Поточний</a
+          <a uiButton="secondary" size="sm" [href]="templateUrl()" download
+            ><ui-icon name="download" /> Поточний</a
           >
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm cursor-pointer text-danger"
+          <ui-button
+            variant="ghost"
+            size="sm"
             [disabled]="busy()"
             (click)="removeTemplate()"
+            buttonClass="text-danger"
+            icon="trash"
           >
-            <app-icon name="trash" /> Прибрати
-          </button>
+            Прибрати
+          </ui-button>
         }
       </div>
       <div class="mt-5 rounded-lg bg-sunken/60 p-3 text-xs text-muted">

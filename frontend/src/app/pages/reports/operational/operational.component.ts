@@ -1,33 +1,37 @@
 import { AuthService } from '../../../shared/services/auth.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type { OperationalReport } from '../../../shared/interfaces/report.interface';
 import { LettersService } from '../../../shared/services/letters.service';
 import { NavigationStateService } from '../../../shared/services/navigation-state.service';
 import { ReportsService } from '../../../shared/services/reports.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { todayIso } from '../../../shared/utils/date.utils';
 import { injectQueryParamsUpdate, orEmpty } from '../../../shared/utils/router.utils';
 import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { tckOption } from '../../../shared/utils/tck.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiDateInputComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-operational',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    DateInputComponent,
-    PageHeaderComponent,
-    IconComponent,
+    UiDateInputComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
     LegalEntityFilterComponent,
-    SelectComponent,
+    UiSelectComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './operational.component.html',
 })
@@ -36,7 +40,7 @@ export class OperationalComponent {
   private readonly lettersService = inject(LettersService);
   protected readonly reportsService = inject(ReportsService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   protected readonly today = todayIso();
   private readonly updateQuery = injectQueryParamsUpdate();

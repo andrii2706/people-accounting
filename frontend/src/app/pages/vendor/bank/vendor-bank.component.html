@@ -15,17 +15,12 @@
   </div>
   <div class="flex flex-wrap gap-2">
     @if (bank.hasValue() && bank.value().connected) {
-      <button
-        type="button"
-        class="btn btn-secondary cursor-pointer"
-        [disabled]="!!busy()"
-        (click)="syncNow()"
-      >
-        <app-icon name="clock" /> Перевірити зараз
-      </button>
+      <ui-button [disabled]="!!busy()" (click)="syncNow()" icon="clock">
+        Перевірити зараз
+      </ui-button>
     }
     <label class="btn btn-secondary cursor-pointer" [class.opacity-60]="!!busy()">
-      <app-icon name="upload" /> Завантажити виписку
+      <ui-icon name="upload" /> Завантажити виписку
       <input
         type="file"
         class="sr-only"
@@ -45,9 +40,7 @@
 } @else if (bank.error()) {
   <div class="card p-5 text-sm" role="alert">
     Не вдалося завантажити оплати.
-    <button type="button" class="btn btn-secondary ml-2 cursor-pointer" (click)="bank.reload()">
-      Спробувати ще раз
-    </button>
+    <ui-button class="ml-2" (click)="bank.reload()"> Спробувати ще раз </ui-button>
   </div>
 } @else if (bank.hasValue()) {
   @if (bank.value().runs.length) {
@@ -125,22 +118,12 @@
             </td>
             <td>
               <div class="flex justify-end gap-1.5">
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm cursor-pointer"
-                  [disabled]="!!busy()"
-                  (click)="linkTx(tx)"
-                >
+                <ui-button variant="primary" size="sm" [disabled]="!!busy()" (click)="linkTx(tx)">
                   Зарахувати
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm cursor-pointer"
-                  [disabled]="!!busy()"
-                  (click)="ignoreTx(tx)"
-                >
+                </ui-button>
+                <ui-button variant="ghost" size="sm" [disabled]="!!busy()" (click)="ignoreTx(tx)">
                   Не за модуль
-                </button>
+                </ui-button>
               </div>
             </td>
           </tr>

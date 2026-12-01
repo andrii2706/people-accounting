@@ -158,9 +158,31 @@ httpContract('LettersService', LettersService, [
   },
   {
     name: 'надіслано поза системою',
-    run: (s) => s.markSent(L),
+    run: (s) => s.markSent(L, { method: 'POST', track: 'RR123456789UA' }),
     method: 'POST',
     url: `api/letters/${L}/mark-sent`,
+    body: { method: 'POST', track: 'RR123456789UA' },
+  },
+  {
+    name: 'дані передачі: вхідний № ТЦК',
+    run: (s) => s.updateDelivery(L, { receivedNumber: '45', receivedDate: '2026-11-25' }),
+    method: 'PATCH',
+    url: `api/letters/${L}/delivery`,
+    body: { receivedNumber: '45', receivedDate: '2026-11-25' },
+  },
+  {
+    name: 'підтвердження: файл',
+    run: (s) => s.addProof(L, new File(['%PDF-1'], 'скан.pdf', { type: 'application/pdf' })),
+    method: 'POST',
+    url: `api/letters/${L}/proofs`,
+    body: ['file'],
+  },
+  {
+    name: 'підтвердження: прибрати',
+    run: (s) => s.removeProof(L, 'p1'),
+    method: 'DELETE',
+    url: `api/letters/${L}/proofs/p1`,
+    response: null,
   },
 ]);
 

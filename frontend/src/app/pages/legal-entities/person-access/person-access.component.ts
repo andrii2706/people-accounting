@@ -1,4 +1,3 @@
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,10 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { form, FormField, maxLength, pattern, required, submit } from '@angular/forms/signals';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { ROLE_LABELS } from '../../../shared/constants/auth.constants';
 import { ACCESS_ROLE_OPTIONS, PERSON_TEXT } from '../../../shared/constants/legal-entity.constants';
 import type { IssuedPassword } from '../../../shared/interfaces/auth.interface';
@@ -27,11 +22,17 @@ import type {
 } from '../../../shared/interfaces/legal-entity.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { LegalEntitiesService } from '../../../shared/services/legal-entities.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { AuthService } from '../../../shared/services/auth.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiConfirmService,
+  UiFormFieldComponent,
+  UiPhoneInputComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Access of the head / the responsible person to the system and the replacement of the person.
@@ -42,20 +43,19 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-person-access',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
     FormField,
-    FormFieldComponent,
-    IconComponent,
-    PhoneInputComponent,
-    SelectComponent,
+    UiFormFieldComponent,
+    UiPhoneInputComponent,
+    UiSelectComponent,
     UaDateTimePipe,
+    UiButtonComponent,
   ],
   templateUrl: './person-access.component.html',
 })
 export class PersonAccessComponent {
-  private readonly dialogs = inject(ConfirmService);
+  private readonly dialogs = inject(UiConfirmService);
   private readonly service = inject(LegalEntitiesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly auth = inject(AuthService);
 
   readonly entityId = input.required<string>();

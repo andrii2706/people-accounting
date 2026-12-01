@@ -16,29 +16,26 @@
       (drop)="drop($event, i)"
       (dragend)="end()"
     >
-      <app-icon name="grip" [size]="16" class="text-muted" />
+      <ui-icon name="grip" [size]="16" class="text-muted" />
       <span class="w-5 text-xs text-muted tabular-nums">{{ i + 1 }}.</span>
       <span class="flex-1">{{ item.label }}</span>
-      <button
+      <ui-icon-button
         type="button"
-        class="icon-btn cursor-pointer disabled:cursor-default disabled:opacity-30"
         [disabled]="first"
-        [attr.aria-label]="'Вище: ' + item.label"
-        title="Вище"
+        [label]="'Вище: ' + item.label"
         (click)="move(i, i - 1)"
+        buttonClass="disabled:cursor-default disabled:opacity-30"
       >
-        <app-icon name="chevronDown" [size]="16" class="rotate-180" />
-      </button>
-      <button
+        <ui-icon name="chevronDown" [size]="16" class="rotate-180" />
+      </ui-icon-button>
+      <ui-icon-button
+        icon="chevronDown"
         type="button"
-        class="icon-btn cursor-pointer disabled:cursor-default disabled:opacity-30"
         [disabled]="last"
-        [attr.aria-label]="'Нижче: ' + item.label"
-        title="Нижче"
+        [label]="'Нижче: ' + item.label"
         (click)="move(i, i + 1)"
-      >
-        <app-icon name="chevronDown" [size]="16" />
-      </button>
+        buttonClass="disabled:cursor-default disabled:opacity-30"
+      />
     </li>
   }
 </ol>

@@ -47,7 +47,7 @@
             "
             class="relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium text-muted transition-colors hover:bg-sunken hover:text-ink lg:justify-center xl:justify-start"
           >
-            <app-icon [name]="item.icon" [size]="17" />
+            <ui-icon [name]="item.icon" [size]="17" />
             <span class="flex-1 lg:hidden xl:inline">{{ item.label }}</span>
             @if (item.path === '/notifications' && pendingCount() > 0) {
               {{ ' '
@@ -69,7 +69,7 @@
         aria-label="Налаштування"
         class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium text-muted hover:bg-sunken hover:text-ink lg:justify-center xl:justify-start"
       >
-        <app-icon name="settings" [size]="17" />
+        <ui-icon name="settings" [size]="17" />
         <span class="lg:hidden xl:inline">Налаштування</span>
       </a>
     </div>
@@ -88,20 +88,20 @@
     <header
       class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur sm:px-6 xl:px-8"
     >
-      <button
+      <ui-icon-button
+        class="lg:hidden"
+        icon="menu"
+        size="lg"
         type="button"
-        class="icon-btn size-9 lg:hidden"
         (click)="menuOpen.set(true)"
-        aria-label="Меню"
-      >
-        <app-icon name="menu" />
-      </button>
+        label="Меню"
+      />
       <button
         type="button"
         class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-sunken px-3 py-2 text-left text-sm text-muted transition-colors hover:border-[var(--ui-field-border)] sm:max-w-[30rem]"
         (click)="paletteOpen.set(true)"
       >
-        <app-icon name="search" [size]="16" />
+        <ui-icon name="search" [size]="16" />
         <span class="flex-1 truncate">Знайти працівника, РНОКПП, лист або дію…</span>
         <kbd
           class="hidden rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] sm:inline"
@@ -121,7 +121,7 @@
         title="Сповіщення"
         (click)="toggleInbox()"
       >
-        <app-icon name="bell" [size]="18" />
+        <ui-icon name="bell" [size]="18" />
         @if (inbox.unreadCount()) {
           <span
             class="absolute -top-1.5 -right-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] leading-[18px] font-semibold text-white"
@@ -161,7 +161,7 @@
               role="menuitem"
               class="flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-sunken"
               (click)="profileOpen.set(false)"
-              ><app-icon name="key" [size]="16" /> Профіль і пароль</a
+              ><ui-icon name="key" [size]="16" /> Профіль і пароль</a
             >
             <a
               routerLink="/accessibility"
@@ -179,7 +179,7 @@
               class="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left text-sm text-danger hover:bg-sunken"
               (click)="logout()"
             >
-              <app-icon name="logout" [size]="16" /> Вийти
+              <ui-icon name="logout" [size]="16" /> Вийти
             </button>
           </div>
         }
@@ -205,7 +205,7 @@
     >
       <router-outlet />
     </main>
-    <app-copyright class="px-4 pb-6" />
+    <ui-copyright class="px-4 pb-6" />
   </div>
 </div>
 
@@ -241,13 +241,9 @@
       </h2>
       <div class="flex items-center gap-1">
         @if (inbox.unreadCount()) {
-          <button type="button" class="btn btn-ghost btn-sm" (click)="markAllRead()">
-            Прочитати все
-          </button>
+          <ui-button variant="ghost" size="sm" (click)="markAllRead()"> Прочитати все </ui-button>
         }
-        <button type="button" class="icon-btn" aria-label="Закрити" (click)="closeInbox()">
-          <app-icon name="x" [size]="16" />
-        </button>
+        <ui-icon-button icon="x" type="button" label="Закрити" (click)="closeInbox()" />
       </div>
     </header>
     <div class="overflow-y-auto">
@@ -277,7 +273,7 @@
       @if (inbox.unreadCount()) {
         <header class="border-b border-line px-5 py-4">
           <h3 class="flex items-center gap-2 text-lg font-semibold">
-            <app-icon name="bell" class="text-brand-600" /> Нові сповіщення:
+            <ui-icon name="bell" class="text-brand-600" /> Нові сповіщення:
             {{ inbox.unreadCount() }}
           </h3>
           <p class="mt-1 flex flex-wrap gap-x-4 text-sm text-muted">
@@ -308,16 +304,10 @@
       }
       <footer class="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
         @if (inbox.unreadCount()) {
-          <button type="button" class="btn btn-ghost cursor-pointer" (click)="markAllRead()">
-            Позначити все прочитаним
-          </button>
-          <button type="button" class="btn btn-secondary cursor-pointer" (click)="showAll()">
-            Усі сповіщення
-          </button>
+          <ui-button variant="ghost" (click)="markAllRead()"> Позначити все прочитаним </ui-button>
+          <ui-button (click)="showAll()"> Усі сповіщення </ui-button>
         }
-        <button type="button" class="btn btn-primary cursor-pointer" (click)="closeInbox()">
-          Зрозуміло
-        </button>
+        <ui-button variant="primary" (click)="closeInbox()"> Зрозуміло </ui-button>
       </footer>
     </section>
   </div>

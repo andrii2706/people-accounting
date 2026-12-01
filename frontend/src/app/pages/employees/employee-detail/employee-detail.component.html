@@ -2,7 +2,7 @@
   <a
     routerLink="/employees"
     class="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
-    ><app-icon name="arrowLeft" [size]="16" /> Усі працівники</a
+    ><ui-icon name="arrowLeft" [size]="16" /> Усі працівники</a
   >
 
   <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -47,20 +47,20 @@
     </div>
     <div class="flex flex-wrap gap-2">
       @if (extractUrl(); as url) {
-        <a class="btn btn-secondary" [href]="url" download
-          ><app-icon name="download" /> Витяг зі списків</a
+        <a uiButton="secondary" [href]="url" download
+          ><ui-icon name="download" /> Витяг зі списків</a
         >
       }
       @if (auth.canEdit()) {
         <a
+          uiButton="secondary"
           [routerLink]="['/employees', 'new']"
           [queryParams]="{ copy: e.id }"
-          class="btn btn-secondary cursor-pointer"
           title="Нова картка з тією ж посадою, званням, ВОС і ТЦК"
-          ><app-icon name="copy" /> Копіювати</a
+          ><ui-icon name="copy" /> Копіювати</a
         >
-        <a [routerLink]="['/employees', e.id, 'edit']" class="btn btn-primary"
-          ><app-icon name="edit" /> Редагувати</a
+        <a uiButton="primary" [routerLink]="['/employees', e.id, 'edit']"
+          ><ui-icon name="edit" /> Редагувати</a
         >
       }
     </div>
@@ -97,13 +97,26 @@
               <td class="whitespace-nowrap tabular-nums">{{ r.date | uaDate }}</td>
               <td>
                 @for (n of r.notices; track n.id) {
-                  <p class="whitespace-nowrap">
-                    <a
-                      [routerLink]="['/letters', n.letter.id]"
-                      class="text-brand-600 hover:underline"
-                      >вих. № {{ n.letter.number }} від {{ n.letter.date | uaDate }}</a
-                    >
-                  </p>
+                  <div class="py-0.5">
+                    <p class="flex flex-wrap items-center gap-x-2 whitespace-nowrap">
+                      <a
+                        [routerLink]="['/letters', n.letter.id]"
+                        class="text-brand-600 hover:underline"
+                        >вих. № {{ n.letter.number }} від {{ n.letter.date | uaDate }}</a
+                      >
+                      <app-letter-status [status]="n.letter.status" />
+                      @if (!n.letter.external) {
+                        <a
+                          class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
+                          [href]="lettersService.noticeDocxUrl(n.id)"
+                          download
+                          title="Текст повідомлення (Додаток 4), .docx"
+                          ><ui-icon name="fileText" [size]="14" /> текст .docx</a
+                        >
+                      }
+                    </p>
+                    <app-delivery-line [letter]="n.letter" />
+                  </div>
                 } @empty {
                   <span
                     class="text-sm"
@@ -115,16 +128,15 @@
               </td>
               <td class="text-right">
                 @if (auth.canEdit()) {
-                  <button
-                    type="button"
-                    class="btn btn-sm cursor-pointer whitespace-nowrap"
-                    [class.btn-primary]="!r.notices.length"
-                    [class.btn-ghost]="r.notices.length"
+                  <ui-button
+                    size="sm"
+                    [variant]="r.notices.length ? 'ghost' : 'primary'"
                     (click)="openExternal(r)"
+                    buttonClass="whitespace-nowrap"
+                    icon="edit"
                   >
-                    <app-icon name="edit" [size]="14" />
                     {{ r.notices.length ? 'Ще одне' : 'Внести № і дату' }}
-                  </button>
+                  </ui-button>
                 }
               </td>
             </tr>
@@ -140,18 +152,18 @@
     <section class="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-5">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 class="flex items-center gap-2 font-semibold text-warning">
-          <app-icon name="bell" /> Не повідомлено ТЦК: {{ pendingChanges().length }}
+          <ui-icon name="bell" /> Не повідомлено ТЦК: {{ pendingChanges().length }}
         </h2>
         @if (auth.canEdit()) {
-          <button
-            [uiBusy]="busy()"
-            type="button"
-            class="btn btn-primary cursor-pointer"
+          <ui-button
+            variant="primary"
+            [busy]="busy()"
             [disabled]="busy()"
             (click)="createNotice()"
+            icon="file"
           >
-            <app-icon name="file" /> Сформувати повідомлення (Дод. 4)
-          </button>
+            Сформувати повідомлення (Дод. 4)
+          </ui-button>
         }
       </div>
       <ul class="divide-y divide-warning/15">
@@ -176,14 +188,14 @@
               </p>
             </div>
             @if (auth.canEdit()) {
-              <button
-                type="button"
-                class="btn btn-ghost btn-sm cursor-pointer"
+              <ui-button
+                variant="ghost"
+                size="sm"
                 (click)="skipChange(c.id)"
                 title="Не включати в повідомлення"
               >
                 Не повідомляти
-              </button>
+              </ui-button>
             }
           </li>
         }
@@ -212,7 +224,7 @@
                     class="-mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-[13px] font-semibold text-brand-700 hover:underline"
                     (click)="openDialog(a.dialog)"
                   >
-                    <app-icon name="edit" [size]="13" /> {{ a.label }}
+                    <ui-icon name="edit" [size]="13" /> {{ a.label }}
                   </button>
                 }
               </dt>
@@ -252,7 +264,7 @@
             [attr.aria-expanded]="showContactHistory()"
             (click)="showContactHistory.set(!showContactHistory())"
           >
-            <app-icon name="clock" [size]="14" /> Історія контактів, адрес і паспорта ·
+            <ui-icon name="clock" [size]="14" /> Історія контактів, адрес і паспорта ·
             {{ contactHistory().length }}
           </button>
           @if (showContactHistory()) {
@@ -328,14 +340,15 @@
     <header class="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3">
       <h2 class="font-semibold">Повідомлення до ТЦК</h2>
       @if (!externalOpen() && auth.canEdit()) {
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm cursor-pointer"
+        <ui-button
+          variant="ghost"
+          size="sm"
           title="Повідомлення, надіслане до ТЦК ще до системи: номер і дата — як на папері"
           (click)="openExternal()"
+          icon="plus"
         >
-          <app-icon name="plus" [size]="15" /> Додати старе повідомлення
-        </button>
+          Додати старе повідомлення
+        </ui-button>
       }
     </header>
     <table class="table-base">
@@ -368,19 +381,19 @@
                 >вих. № {{ n.letter.number }} від {{ n.letter.date | uaDate }}</a
               >
               <app-letter-status [status]="n.letter.status" />
+              <app-delivery-line [letter]="n.letter" />
             </td>
             <td class="text-right">
               @if (n.letter.external) {
                 @if (auth.canEdit()) {
-                  <button
+                  <ui-icon-button
+                    icon="trash"
+                    tone="danger"
                     type="button"
-                    class="icon-btn text-danger hover:text-danger"
-                    title="Видалити внесене вручну повідомлення"
-                    aria-label="Видалити"
+                    label="Видалити"
                     (click)="removeExternal(n)"
-                  >
-                    <app-icon name="trash" [size]="16" />
-                  </button>
+                    buttonClass="text-danger"
+                  />
                 }
               } @else {
                 <a
@@ -388,7 +401,7 @@
                   [href]="lettersService.noticeDocxUrl(n.id)"
                   download
                   title="Повідомлення (Додаток 4) .docx"
-                  ><app-icon name="download"
+                  ><ui-icon name="download"
                 /></a>
               }
             </td>
@@ -405,10 +418,9 @@
   </section>
 
   <section class="mt-6">
-    <button type="button" class="btn btn-ghost -ml-3.5" (click)="showAudit.set(!showAudit())">
-      <app-icon name="clock" />
+    <ui-button class="-ml-3.5" variant="ghost" (click)="showAudit.set(!showAudit())" icon="clock">
       {{ showAudit() ? 'Сховати історію змін' : 'Історія змін картки (хто, коли, що змінив)' }}
-    </button>
+    </ui-button>
     @if (showAudit()) {
       <div class="card mt-2 divide-y divide-line">
         @for (a of audit.value(); track a.id) {
@@ -486,48 +498,48 @@
           номер і дату — як на папері. Повідомлення про прийняття, переведення і звільнення
           потрапить у графу 18 списків і витягів, а зміна піде з черги.
         </p>
-        <app-form-field
+        <ui-form-field
           label="Вихідний № повідомлення"
           [required]="true"
           [field]="externalForm.number"
         >
           <input class="input font-mono" autofocus [formField]="externalForm.number" />
-        </app-form-field>
-        <app-form-field label="Дата повідомлення" [required]="true" [field]="externalForm.date">
-          <app-date-input [formField]="externalForm.date" ariaLabel="Дата повідомлення" />
-        </app-form-field>
-        <app-form-field label="Про що повідомляли">
-          <app-select
+        </ui-form-field>
+        <ui-form-field label="Дата повідомлення" [required]="true" [field]="externalForm.date">
+          <ui-date-input [formField]="externalForm.date" ariaLabel="Дата повідомлення" />
+        </ui-form-field>
+        <ui-form-field label="Про що повідомляли">
+          <ui-select
             ariaLabel="Тип повідомлення"
-            [clearable]="false"
             [options]="externalTypes"
             [value]="externalModel().changeType"
             (valueChange)="setExternalType($event)"
           />
-        </app-form-field>
-        <app-form-field
+        </ui-form-field>
+        <ui-form-field
           label="Дата зміни"
           hint="Наказ / подія; без неї — дата листа"
           [field]="externalForm.effectiveDate"
         >
-          <app-date-input [formField]="externalForm.effectiveDate" ariaLabel="Дата зміни" />
-        </app-form-field>
-        <app-form-field class="md:col-span-2" label="ТЦК та СП" [field]="externalForm.tckId">
-          <app-select
+          <ui-date-input [formField]="externalForm.effectiveDate" ariaLabel="Дата зміни" />
+        </ui-form-field>
+        <ui-form-field class="md:col-span-2" label="ТЦК та СП" [field]="externalForm.tckId">
+          <ui-select
+            [clearable]="true"
             ariaLabel="ТЦК"
             placeholder="ТЦК працівника"
             [options]="tckOptions()"
             [formField]="externalForm.tckId"
           />
-        </app-form-field>
-        <app-form-field
+        </ui-form-field>
+        <ui-form-field
           class="md:col-span-3"
           label="Зміст"
           hint="Коротко, напр. «про прийняття на посаду інженера»"
           [field]="externalForm.description"
         >
           <input class="input" [formField]="externalForm.description" />
-        </app-form-field>
+        </ui-form-field>
         @if (pendingChanges().length) {
           <fieldset class="md:col-span-3">
             <legend class="mb-1 text-sm font-medium">Що з черги вже повідомлено цим листом</legend>
@@ -550,21 +562,15 @@
           </fieldset>
         }
         <div class="flex gap-2 md:col-span-3">
-          <button
-            [uiBusy]="externalForm().submitting()"
+          <ui-button
+            variant="primary"
+            [busy]="externalForm().submitting()"
             type="submit"
-            class="btn btn-primary cursor-pointer"
             [disabled]="externalForm().submitting()"
           >
             Внести повідомлення
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost cursor-pointer"
-            (click)="externalOpen.set(false)"
-          >
-            Скасувати
-          </button>
+          </ui-button>
+          <ui-button variant="ghost" (click)="externalOpen.set(false)"> Скасувати </ui-button>
         </div>
       </form>
     </div>

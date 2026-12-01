@@ -53,8 +53,18 @@ describe('LabelSettingsComponent — наклейки на конверти', ()
     expect(s.previewWidth()).toBeGreaterThan(0);
     expect(s.previewHeight()).toBeGreaterThan(0);
     expect(s.previewPages()).toHaveLength(1);
-    s.setLineOrder([...s.lineItems().map((i) => i.value)].reverse());
-    s.setPartyOrder([...s.partyItems().map((i) => i.value)].reverse());
+    s.setLineOrder(
+      s
+        .lineItems()
+        .map((i) => i.value)
+        .reverse(),
+    );
+    s.setPartyOrder(
+      s
+        .partyItems()
+        .map((i) => i.value)
+        .reverse(),
+    );
     s.setEnvelope('');
     s.setEnvelope('C5');
     expect(s.model().envelope).toBe('C5');

@@ -1,12 +1,10 @@
-<app-page-header
+<ui-page-header
   eyebrow="Налаштування"
   title="Загальні параметри"
   subtitle="Однакові для всіх юридичних осіб: строки попереджень і строк мобілізації (з указів Президента)."
 >
-  <a routerLink="/settings" class="btn btn-ghost cursor-pointer"
-    ><app-icon name="arrowLeft" /> Юридичні особи</a
-  >
-</app-page-header>
+  <a uiButton="ghost" routerLink="/settings"><ui-icon name="arrowLeft" /> Юридичні особи</a>
+</ui-page-header>
 
 <div class="grid gap-6 xl:grid-cols-2">
   <form class="card self-start p-5 sm:p-6" (submit)="saveTerms($event)" novalidate>
@@ -15,30 +13,31 @@
       Коли попереджати про кінець бронювання й відстрочки та скільки днів є на повідомлення ТЦК.
     </p>
     <fieldset class="grid gap-4 sm:grid-cols-2" [disabled]="!auth.isAdmin()">
-      <app-form-field
+      <ui-form-field
         label="Попереджати за, днів"
         hint="про кінець бронювання, відстрочки; 1–365"
         [field]="termsForm.alertDays"
       >
         <input class="input" type="number" [formField]="termsForm.alertDays" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         label="Строк повідомлення про прийняття/звільнення"
         hint="днів від дати наказу, 1–60; інші зміни — щомісяця до 5 числа"
         [field]="termsForm.notifyDeadlineDays"
       >
         <input class="input" type="number" [formField]="termsForm.notifyDeadlineDays" />
-      </app-form-field>
+      </ui-form-field>
     </fieldset>
     @if (auth.isAdmin()) {
-      <button
-        [uiBusy]="termsForm().submitting()"
+      <ui-button
+        class="mt-5"
+        variant="primary"
+        [busy]="termsForm().submitting()"
         type="submit"
-        class="btn btn-primary mt-5 cursor-pointer"
         [disabled]="termsForm().submitting()"
       >
         Зберегти строки
-      </button>
+      </ui-button>
     }
   </form>
 
@@ -95,15 +94,14 @@
         </div>
       </dl>
       @if (auth.isAdmin()) {
-        <button
-          type="button"
-          class="btn btn-secondary mb-5 cursor-pointer"
+        <ui-button
+          class="mb-5"
           [disabled]="checkingDecrees()"
           (click)="checkDecrees()"
+          icon="clock"
         >
-          <app-icon name="clock" />
           {{ checkingDecrees() ? 'Перевіряю…' : 'Перевірити укази зараз' }}
-        </button>
+        </ui-button>
         <details class="rounded-lg bg-sunken/60 p-4">
           <summary class="cursor-pointer text-sm font-medium">Вказати вручну</summary>
           <p class="mt-2 text-xs text-muted">
@@ -111,29 +109,24 @@
             новий указ.
           </p>
           <div class="mt-3 grid gap-3 sm:grid-cols-[11rem_1fr]">
-            <app-form-field
+            <ui-form-field
               label="До дати"
               hint="Порожньо — береться з указів"
               [field]="extraForm.mobilizationUntil"
             >
-              <app-date-input [formField]="extraForm.mobilizationUntil" ariaLabel="До дати" />
-            </app-form-field>
-            <app-form-field
+              <ui-date-input [formField]="extraForm.mobilizationUntil" ariaLabel="До дати" />
+            </ui-form-field>
+            <ui-form-field
               label="Указ"
               hint="№ 597/2026 від 13.07.2026"
               [field]="extraForm.mobilizationDecree"
             >
               <input class="input" [formField]="extraForm.mobilizationDecree" />
-            </app-form-field>
+            </ui-form-field>
           </div>
-          <button
-            type="button"
-            class="btn btn-secondary mt-3 cursor-pointer"
-            [disabled]="savingExtra()"
-            (click)="saveMobilization()"
-          >
+          <ui-button class="mt-3" [disabled]="savingExtra()" (click)="saveMobilization()">
             Зберегти
-          </button>
+          </ui-button>
         </details>
       }
     </section>

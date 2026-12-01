@@ -1,4 +1,3 @@
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,13 +7,8 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { PasswordInputComponent } from '../../../shared/components/password-input/password-input.component';
 import { form, FormField, max, min, pattern, required, submit } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import {
   DB_MAX_PORT,
   DB_MESSAGE,
@@ -31,11 +25,20 @@ import type {
   EntityDatabasePageData,
 } from '../../../shared/interfaces/entity-database.interface';
 import { EntityDatabaseService } from '../../../shared/services/entity-database.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiPasswordInputComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * The own database of a legal entity, stage 1: the connection is saved (the password — encrypted)
@@ -45,22 +48,23 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-entity-database',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PasswordInputComponent,
-    PageHeaderComponent,
+    UiPasswordInputComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
-    SelectComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
+    UiSelectComponent,
     RouterLink,
     UaDatePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './entity-database.component.html',
 })
 export class EntityDatabaseComponent {
-  private readonly dialogs = inject(ConfirmService);
+  private readonly dialogs = inject(UiConfirmService);
   private readonly service = inject(EntityDatabaseService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly refresh = injectRouteRefresh();
   private readonly notifyError = (message: string) => this.toast.error(message);
 

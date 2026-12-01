@@ -25,13 +25,24 @@ import { isElectronicDocType } from '../military/employee-rules.js';
 import type { ReconciliationPart } from '../shared/interfaces/document.interface.js';
 import { fullName } from '../military/employee-format.js';
 import { LegalEntitiesService } from '../legal-entities/legal-entities.service.js';
-import { EXTERNAL_NO_DOCUMENT, LABELS_MAX_LETTERS } from './letters.constants.js';
+import {
+  EXTERNAL_NO_DOCUMENT,
+  LABELS_MAX_LETTERS,
+  PROOF_MAX_BYTES,
+  PROOF_MIME,
+  PROOF_ONLY_SENT,
+  PROOFS_PER_LETTER,
+} from './letters.constants.js';
+import { sniff } from '../security/utils/file-safety.utils.js';
+import { UploadGuardService } from '../security/upload-guard.service.js';
+import { randomUUID } from 'node:crypto';
 import { senderParty, tckParty } from '../documents/utils/label-party.utils.js';
 import type { LabelPrintData, LabelPrintGroup } from '../shared/interfaces/label-settings.interface.js';
 import { ReportsService } from '../reports/reports.service.js';
 import { ListSnapshotsService } from '../reports/lists/list-snapshots.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { LetterSignature } from './entities/letter-signature.entity.js';
+import { LetterProof } from './entities/letter-proof.entity.js';
 import { OutgoingLetter } from './entities/outgoing-letter.entity.js';
 import type {
   CreateChangeNoticeDto,
@@ -40,16 +51,18 @@ import type {
   CreateReportLetterDto,
   LetterQueryDto,
   UpdateLetterDto,
+  MarkSentDto,
+  UpdateDeliveryDto,
 } from './letters.dto.js';
 import type { FileResult, IsoDate } from '../shared/interfaces/common.interface.js';
 import type { AuthUser, Scope } from '../shared/interfaces/auth.interface.js';
 import { assertInScope, inScope } from '../common/utils/entity-scope.utils.js';
 import type { InventoryItem, LabelParty, NoticeSnapshot } from '../shared/interfaces/document.interface.js';
-import type { MaxNumberRow } from '../shared/interfaces/letter.interface.js';
+import type { LetterProofSummary, MaxNumberRow, UploadedProof } from '../shared/interfaces/letter.interface.js';
 import { documentMime, P7S_MIME } from '../common/constants/mime.constants.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { LETTER_TYPE_TITLES } from './letters.constants.js';
-import { employeesCount, noticeBatches } from './utils/letters.utils.js';
+import { employeesCount, noticeBatches, proofFileName } from './utils/letters.utils.js';
 import type { LetterParams } from '../shared/interfaces/letter.interface.js';
 import { CreateExternalNoticeDto } from './letters.dto.js';
 import { fieldErrors } from '../common/validators/validators.js';
@@ -61,12 +74,14 @@ export class LettersService {
     @InjectRepository(Tck) private readonly tckRepo: Repository<Tck>,
     @InjectRepository(LetterSignature) private readonly signatureRepo: Repository<LetterSignature>,
     @InjectRepository(ChangeNotice) private readonly noticeRepo: Repository<ChangeNotice>,
+    @InjectRepository(LetterProof) private readonly proofRepo: Repository<LetterProof>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly employees: EmployeesService,
     private readonly reports: ReportsService,
     private readonly legalEntities: LegalEntitiesService,
     private readonly storage: StorageService,
     private readonly listSnapshots: ListSnapshotsService,
+    private readonly uploads: UploadGuardService,
   ) {}
 
   /** Notice letter for one employee (kept for the employee card and older clients). */
@@ -290,9 +305,11 @@ export class LettersService {
       order: { createdAt: 'DESC', sequence: 'ASC' },
     });
     const totals = new Map<string, number>();
-    for (const letterId of new Set(rows.map((r) => r.letterId))) {
+    const letterIds = [...new Set(rows.map((r) => r.letterId))];
+    for (const letterId of letterIds) {
       totals.set(letterId, await this.noticeRepo.countBy({ letterId }));
     }
+    const proofs = await this.proofCounts(letterIds);
     return rows.map(({ content: _c, letter, ...n }) => ({
       ...n,
       typeLabel: CHANGE_TYPE_LABELS[n.changeType],
@@ -303,6 +320,12 @@ export class LettersService {
         date: letter.date,
         status: letter.status,
         external: letter.external,
+        sentAt: letter.sentAt,
+        sentMethod: letter.sentMethod,
+        sentTrack: letter.sentTrack,
+        receivedNumber: letter.receivedNumber,
+        receivedDate: letter.receivedDate,
+        proofCount: proofs.get(n.letterId) ?? 0,
       },
     }));
   }
@@ -413,7 +436,7 @@ export class LettersService {
     assertInScope(scope, l?.legalEntityId, 'Лист не знайдено');
   }
 
-  list(query: LetterQueryDto, scope: Scope = null) {
+  async list(query: LetterQueryDto, scope: Scope = null) {
     const qb = this.repo
       .createQueryBuilder('l')
       .leftJoinAndSelect('l.tck', 'tck')
@@ -431,13 +454,26 @@ export class LettersService {
       );
     }
     if (query.year) qb.andWhere('l.year = :year', { year: Number(query.year) });
-    return qb.getMany().then((letters) =>
-      letters.map(({ documentKey, ...l }) => ({
-        ...l,
-        frozen: !!documentKey,
-        employee: l.employee ? { id: l.employee.id, fullName: fullName(l.employee) } : null,
-      })),
-    );
+    const letters = await qb.getMany();
+    const proofCounts = await this.proofCounts(letters.filter((l) => l.status === 'SENT').map((l) => l.id));
+    return letters.map(({ documentKey, ...l }) => ({
+      ...l,
+      frozen: !!documentKey,
+      proofCount: proofCounts.get(l.id) ?? 0,
+      employee: l.employee ? { id: l.employee.id, fullName: fullName(l.employee) } : null,
+    }));
+  }
+
+  /** How many proof files each letter has (ids only are read). */
+  private async proofCounts(letterIds: string[]) {
+    const counts = new Map<string, number>();
+    if (!letterIds.length) return counts;
+    const rows = await this.proofRepo.find({
+      where: { letterId: In(letterIds) },
+      select: { id: true, letterId: true },
+    });
+    for (const r of rows) counts.set(r.letterId, (counts.get(r.letterId) ?? 0) + 1);
+    return counts;
   }
 
   async get(id: string) {
@@ -445,11 +481,13 @@ export class LettersService {
     if (!letter) throw new NotFoundException('Лист не знайдено');
     const signatureCount = await this.signatureRepo.countBy({ letterId: id });
     const notices = await this.ensureNotices(letter);
+    const proofs = await this.proofs(id);
     const { documentKey: _key, ...rest } = letter;
     return {
       ...rest,
       frozen: !!letter.documentKey,
       signatureCount,
+      proofs,
       notices: notices.map(({ content: _c, ...n }) => ({
         ...n,
         typeLabel: CHANGE_TYPE_LABELS[n.changeType],
@@ -498,14 +536,133 @@ export class LettersService {
     });
   }
 
-  async markSent(id: string, user: AuthUser) {
+  /** Handed over to the TCK: how, when and under which tracking / registration number. */
+  async markSent(id: string, user: AuthUser, dto: MarkSentDto) {
     const letter = await this.repo.findOneBy({ id });
     if (!letter) throw new NotFoundException('Лист не знайдено');
+    if (letter.status === 'SENT') throw new BadRequestException('Лист вже позначено переданим у ТЦК');
+    if (dto.sentDate && dto.sentDate < letter.date) {
+      throw fieldErrors([{ field: 'sentDate', message: 'Дата передачі не може бути раніше дати листа' }]);
+    }
     letter.status = 'SENT';
-    letter.sentAt = new Date();
+    letter.sentAt = !dto.sentDate || dto.sentDate === todayIso() ? new Date() : new Date(`${dto.sentDate}T12:00:00`);
+    letter.sentMethod = dto.method;
+    letter.sentTrack = (dto.track ?? '').trim();
     await this.repo.save(letter);
-    await this.audit(id, 'SEND', { channel: [null, 'manual'] }, user);
+    await this.audit(
+      id,
+      'SEND',
+      { channel: [null, dto.method], ...(letter.sentTrack ? { sentTrack: [null, letter.sentTrack] } : {}) },
+      user,
+    );
     return this.get(id);
+  }
+
+  /**
+   * Delivery details of a letter already handed over: the way, the tracking number,
+   * the incoming number and date the TCK put on the copy (the proof of receipt).
+   */
+  async updateDelivery(id: string, user: AuthUser, dto: UpdateDeliveryDto) {
+    const letter = await this.repo.findOneBy({ id });
+    if (!letter) throw new NotFoundException('Лист не знайдено');
+    if (letter.status !== 'SENT') throw new BadRequestException(PROOF_ONLY_SENT);
+    const next = {
+      sentMethod: dto.method ?? letter.sentMethod,
+      sentTrack: dto.track === undefined ? letter.sentTrack : dto.track.trim(),
+      receivedNumber: dto.receivedNumber === undefined ? letter.receivedNumber : dto.receivedNumber.trim(),
+      receivedDate: dto.receivedDate === undefined ? letter.receivedDate : dto.receivedDate || null,
+    };
+    if (next.receivedDate && next.receivedDate < letter.date) {
+      throw fieldErrors([{ field: 'receivedDate', message: 'ТЦК не міг отримати лист раніше дати листа' }]);
+    }
+    const diff: Record<string, [unknown, unknown]> = {};
+    for (const key of Object.keys(next) as (keyof typeof next)[]) {
+      if (next[key] !== letter[key]) diff[key] = [letter[key], next[key]];
+    }
+    if (!Object.keys(diff).length) return this.get(id);
+    Object.assign(letter, next);
+    await this.repo.save(letter);
+    await this.audit(id, 'UPDATE', diff, user);
+    return this.get(id);
+  }
+
+  /** Proof files of a letter (without the storage keys). */
+  async proofs(letterId: string): Promise<LetterProofSummary[]> {
+    const rows = await this.proofRepo.find({ where: { letterId }, order: { createdAt: 'ASC' } });
+    return rows.map(({ id, fileName, mime, size, uploadedByName, createdAt }) => ({
+      id,
+      fileName,
+      mime,
+      size,
+      uploadedByName,
+      createdAt,
+    }));
+  }
+
+  /**
+   * A proof that the letter reached the TCK: PDF / JPG / PNG up to 5 MB, checked by its content (not the name),
+   * stored write-once; the same file twice is refused.
+   */
+  async addProof(id: string, file: UploadedProof | undefined, user: AuthUser) {
+    if (!file?.buffer?.length) throw new BadRequestException('Оберіть файл: скан PDF або фото JPG / PNG');
+    if (file.buffer.length > PROOF_MAX_BYTES) throw new BadRequestException('Файл більший за 5 МБ');
+    const letter = await this.repo.findOneBy({ id });
+    if (!letter) throw new NotFoundException('Лист не знайдено');
+    if (letter.status !== 'SENT') throw new BadRequestException(PROOF_ONLY_SENT);
+    if ((await this.proofRepo.countBy({ letterId: id })) >= PROOFS_PER_LETTER) {
+      throw new BadRequestException(`До листа можна додати не більше ${PROOFS_PER_LETTER} файлів`);
+    }
+    // multer gives the name in latin1
+    const fileName = proofFileName(Buffer.from(file.originalname, 'latin1').toString('utf8'));
+    await this.uploads.assertSafe(file.buffer, fileName, 'proof', { user });
+    const kind = sniff(file.buffer) as keyof typeof PROOF_MIME;
+    const mime = PROOF_MIME[kind];
+    const hash = sha256(file.buffer);
+    if (await this.proofRepo.existsBy({ letterId: id, sha256: hash })) {
+      throw new ConflictException('Цей файл вже додано до листа');
+    }
+    const key = `letters/${letter.year}/${letter.id}/proof-${randomUUID()}.${kind === 'jpeg' ? 'jpg' : kind}`;
+    await this.storage.put(key, file.buffer, mime);
+    const saved = await this.proofRepo.save(
+      this.proofRepo.create({
+        letterId: id,
+        fileKey: key,
+        fileName,
+        mime,
+        size: file.buffer.length,
+        sha256: hash,
+        uploadedById: user.id,
+        uploadedByName: user.fullName,
+      }),
+    );
+    await this.audit(id, 'CREATE', { proof: [null, `${fileName} (${hash.slice(0, 12)})`] }, user);
+    return {
+      id: saved.id,
+      fileName,
+      mime,
+      size: saved.size,
+      uploadedByName: saved.uploadedByName,
+      createdAt: saved.createdAt,
+    };
+  }
+
+  /** The proof file as uploaded; its hash is checked so a changed file is never handed out. */
+  async proofFile(letterId: string, proofId: string) {
+    const proof = await this.proofRepo.findOneBy({ id: proofId, letterId });
+    if (!proof) throw new NotFoundException('Файл підтвердження не знайдено');
+    const buffer = await this.storage.get(proof.fileKey);
+    if (sha256(buffer) !== proof.sha256) {
+      throw new ConflictException('Цілісність файлу порушено — зверніться до адміністратора');
+    }
+    return { buffer, fileName: proof.fileName, mime: proof.mime };
+  }
+
+  /** A file added by mistake: the record goes, the journal keeps its name and hash (the storage is write-once). */
+  async removeProof(letterId: string, proofId: string, user: AuthUser) {
+    const proof = await this.proofRepo.findOneBy({ id: proofId, letterId });
+    if (!proof) throw new NotFoundException('Файл підтвердження не знайдено');
+    await this.proofRepo.delete(proof.id);
+    await this.audit(letterId, 'DELETE', { proof: [`${proof.fileName} (${proof.sha256.slice(0, 12)})`, null] }, user);
   }
 
   async document(id: string): Promise<FileResult> {

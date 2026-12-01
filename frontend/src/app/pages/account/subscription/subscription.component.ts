@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import {
   BANK_AUTO_TEXT,
   BANK_MANUAL_TEXT,
@@ -11,10 +10,10 @@ import {
 import type { SubscriptionView } from '../../../shared/interfaces/subscription.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { AccountService } from '../../../shared/services/account.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { money } from '../../../shared/utils/money.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
+import { UiButtonComponent, UiButtonLinkDirective, UiIconComponent, UiToastService } from '@mr/ui';
 
 /**
  * «Оплата»: the term of access, the plan, the invoice to pay (the .docx, by mail to the accountant), every invoice
@@ -23,12 +22,12 @@ import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 @Component({
   selector: 'app-subscription',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, RouterLink, UaDatePipe],
+  imports: [UiIconComponent, RouterLink, UaDatePipe, UiButtonComponent, UiButtonLinkDirective],
   templateUrl: './subscription.component.html',
 })
 export class SubscriptionComponent {
   private readonly account = inject(AccountService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
   private readonly refresh = injectRouteRefresh();
 

@@ -6,9 +6,9 @@ import { NOTICES_GROUPED_KEY } from '../../../shared/constants/letter.constants'
 import type { PendingChange } from '../../../shared/interfaces/employee.interface';
 import { AuthService } from '../../../shared/services/auth.service';
 import { LettersService } from '../../../shared/services/letters.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { authStub, internals, toastStub } from '../../../testing/fixtures.testing';
 import { PendingChangesComponent } from './pending-changes.component';
+import { UiToastService } from '@mr/ui';
 
 /** A change waiting for a letter — of a fictional employee. */
 function change(
@@ -70,7 +70,7 @@ function render(pending = PENDING) {
       provideHttpClientTesting(),
       { provide: AuthService, useValue: authStub() },
       { provide: LettersService, useValue: lettersService },
-      { provide: ToastService, useValue: toast },
+      { provide: UiToastService, useValue: toast },
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

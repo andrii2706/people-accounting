@@ -1,4 +1,3 @@
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +8,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import type { LetterStatus } from '../../../shared/interfaces/letter.interface';
 import type {
   SigningConfig,
@@ -19,12 +17,17 @@ import type {
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { IitSignWidgetService } from '../../../shared/services/iit-sign-widget.service';
 import { SignaturesService } from '../../../shared/services/signatures.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { SIGNATURE_VERIFICATION_BADGES } from '../../../shared/constants/badges.constants';
 import { MAX_SIGNATURE_BYTES } from '../../../shared/constants/signature.constants';
 import { toBase64 } from '../../../shared/utils/file.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiIconComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Qualified e-signature panel of a letter.
@@ -33,15 +36,15 @@ import { UiBusyDirective } from '@mr/ui';
 @Component({
   selector: 'app-letter-signing',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBusyDirective, IconComponent, UaDateTimePipe],
+  imports: [UiIconComponent, UaDateTimePipe, UiButtonComponent, UiButtonLinkDirective],
   host: { class: 'block' },
   templateUrl: './letter-signing.component.html',
 })
 export class LetterSigningComponent implements OnDestroy {
-  private readonly dialogs = inject(ConfirmService);
+  private readonly dialogs = inject(UiConfirmService);
   protected readonly signatures = inject(SignaturesService);
   private readonly widget = inject(IitSignWidgetService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   readonly letterId = input.required<string>();
   readonly letterStatus = input.required<LetterStatus>();

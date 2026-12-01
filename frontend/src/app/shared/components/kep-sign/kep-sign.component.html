@@ -37,29 +37,22 @@
   <div class="mt-3 flex flex-wrap gap-2">
     @switch (stage()) {
       @case ('idle') {
-        <button type="button" class="btn btn-primary cursor-pointer" (click)="readKey()">
-          <app-icon name="key" /> Зчитати ключ
-        </button>
+        <ui-button variant="primary" (click)="readKey()" icon="key"> Зчитати ключ </ui-button>
       }
       @case ('reading') {
-        <button type="button" class="btn btn-ghost cursor-pointer" (click)="reset()">
-          Скасувати
-        </button>
+        <ui-button variant="ghost" (click)="reset()"> Скасувати </ui-button>
       }
       @default {
-        <button
-          [uiBusy]="busy()"
-          type="button"
-          class="btn btn-primary cursor-pointer"
+        <ui-button
+          variant="primary"
+          [busy]="busy()"
           [disabled]="busy() || stage() === 'signing'"
           (click)="signHere()"
+          icon="signature"
         >
-          <app-icon name="signature" />
           {{ busy() || stage() === 'signing' ? 'Підписуємо й перевіряємо…' : 'Підписати' }}
-        </button>
-        <button type="button" class="btn btn-ghost cursor-pointer" (click)="reset()">
-          Інший ключ
-        </button>
+        </ui-button>
+        <ui-button variant="ghost" (click)="reset()"> Інший ключ </ui-button>
       }
     }
   </div>
@@ -71,7 +64,7 @@
         class="cursor-pointer font-medium text-brand-600 hover:underline"
         (click)="download()"
       >
-        <app-icon name="download" [size]="14" /> Завантажте файл {{ document().fileName }}
+        <ui-icon name="download" [size]="14" /> Завантажте файл {{ document().fileName }}
       </button>
     </li>
     <li>
@@ -90,7 +83,7 @@
     <li>Додайте отриманий файл .p7s:</li>
   </ol>
   <label class="btn btn-secondary mt-3 cursor-pointer" [class.opacity-60]="busy()">
-    <app-icon name="upload" /> {{ busy() ? 'Перевіряємо…' : 'Додати файл .p7s' }}
+    <ui-icon name="upload" /> {{ busy() ? 'Перевіряємо…' : 'Додати файл .p7s' }}
     <input
       type="file"
       class="sr-only"

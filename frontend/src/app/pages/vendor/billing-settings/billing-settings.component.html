@@ -21,35 +21,35 @@
     </label>
 
     <fieldset class="mt-4 grid gap-4 sm:grid-cols-2" [disabled]="!model().hasDebt">
-      <app-form-field
+      <ui-form-field
         label="Сума боргу, грн"
         hint="Необов’язково, напр. 1500 або 1500,50"
         [field]="f.amount"
       >
         <input class="input tabular-nums" inputmode="decimal" [formField]="f.amount" />
-      </app-form-field>
-      <app-form-field label="Заборгованість з" hint="Необов’язково" [field]="f.debtSince">
-        <app-date-input [formField]="f.debtSince" ariaLabel="Заборгованість з" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field label="Заборгованість з" hint="Необов’язково" [field]="f.debtSince">
+        <ui-date-input [formField]="f.debtSince" ariaLabel="Заборгованість з" />
+      </ui-form-field>
+      <ui-form-field
         class="sm:col-span-2"
         label="Контакт для оплати"
         hint="Телефон, email або реквізити; необов’язково"
         [field]="f.paymentContact"
       >
         <textarea class="input min-h-20" [formField]="f.paymentContact"></textarea>
-      </app-form-field>
+      </ui-form-field>
     </fieldset>
 
     <div class="mt-5 flex flex-wrap items-center gap-3">
-      <button
-        [uiBusy]="f().submitting()"
+      <ui-button
+        variant="primary"
+        [busy]="f().submitting()"
         type="submit"
-        class="btn btn-primary cursor-pointer"
         [disabled]="f().submitting()"
       >
         Зберегти
-      </button>
+      </ui-button>
       @if (current().updatedAt) {
         <span class="text-xs text-muted"
           >Змінено {{ current().updatedAt | uaDateTime }}

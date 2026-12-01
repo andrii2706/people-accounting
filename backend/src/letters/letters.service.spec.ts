@@ -11,6 +11,8 @@ import type { ReportsService } from '../reports/reports.service.js';
 import type { StorageService } from '../storage/storage.service.js';
 import { ChangeNotice } from './entities/change-notice.entity.js';
 import { LetterSignature } from './entities/letter-signature.entity.js';
+import { LetterProof } from './entities/letter-proof.entity.js';
+import type { UploadGuardService } from '../security/upload-guard.service.js';
 import { OutgoingLetter } from './entities/outgoing-letter.entity.js';
 import { LettersService } from './letters.service.js';
 
@@ -24,6 +26,8 @@ const letters = () => w.db.getRepository<OutgoingLetter>(OutgoingLetter);
 const changes = () => w.db.getRepository<EmployeeChange>(EmployeeChange);
 const notices = () => w.db.getRepository<ChangeNotice>(ChangeNotice);
 const signatures = () => w.db.getRepository<LetterSignature>(LetterSignature);
+const proofs = () => w.db.getRepository<LetterProof>(LetterProof);
+let uploads: { assertSafe: ReturnType<typeof vi.fn> };
 
 const ROW = (employeeId: string, section = 'SOLDIERS') => ({ employeeId, section, group: 'MALE' });
 
@@ -39,18 +43,24 @@ beforeEach(() => {
   };
   snapshots = { rowsFor: vi.fn(async () => ({ id: 's1', date: '2026-11-01', rows: [ROW('e1')] })) };
   files = new Map();
-  const storage = { get: async (key: string) => files.get(key) ?? Buffer.alloc(0) } as unknown as StorageService;
+  const storage = {
+    get: async (key: string) => files.get(key) ?? Buffer.alloc(0),
+    put: async (key: string, data: Buffer) => void files.set(key, data),
+  } as unknown as StorageService;
+  uploads = { assertSafe: vi.fn(async () => undefined) };
   service = new LettersService(
     letters() as never,
     w.db.getRepository(Tck) as never,
     signatures() as never,
     notices() as never,
+    proofs() as never,
     w.db.dataSource as never,
     w.employees,
     reports as unknown as ReportsService,
     w.legalEntities,
     storage,
     snapshots as unknown as ListSnapshotsService,
+    uploads as unknown as UploadGuardService,
   );
 });
 
@@ -186,7 +196,7 @@ describe('LettersService: редагування, видалення, надси
     const updated = await service.update(letter.id, { tckId: 't2', subject: 'Нова тема' } as never);
     expect(updated).toMatchObject({ tckId: 't2', subject: 'Нова тема' });
     await expect(service.update(letter.id, { tckId: 'nope' } as never)).rejects.toThrow('ТЦК не знайдено');
-    await service.markSent(letter.id, HR);
+    await service.markSent(letter.id, HR, { method: 'POST' });
     await expect(service.update(letter.id, { subject: 'x' } as never)).rejects.toThrow(
       'Надісланий лист змінювати не можна',
     );
@@ -206,17 +216,106 @@ describe('LettersService: редагування, видалення, надси
     const second = await draft();
     signatures().seed({ letterId: second.id, fileKey: 'f', signerName: 'x', certSerial: '1', size: 1 } as never);
     await expect(service.remove(second.id)).rejects.toThrow('Підписаний');
-    await service.markSent(second.id, HR);
+    await service.markSent(second.id, HR, { method: 'HAND' });
     await expect(service.remove(second.id)).rejects.toThrow('Надісланий');
     await expect(service.remove('nope')).rejects.toThrow('Лист не знайдено');
   });
 
-  it('markSent: статус, дата надсилання, журнал SEND', async () => {
+  it('markSent: статус, спосіб, трек-номер, журнал SEND; повторно — не можна', async () => {
     const letter = await draft();
-    const sent = await service.markSent(letter.id, HR);
-    expect(sent.status).toBe('SENT');
+    const sent = await service.markSent(letter.id, HR, { method: 'POST', track: ' RR123456789UA ' });
+    expect(sent).toMatchObject({ status: 'SENT', sentMethod: 'POST', sentTrack: 'RR123456789UA', proofs: [] });
     expect(sent.sentAt).toBeInstanceOf(Date);
-    expect(w.db.getRepository(AuditLog).rows.some((r) => r.action === 'SEND')).toBe(true);
+    const log = w.db.getRepository(AuditLog).rows.find((r) => r.action === 'SEND');
+    expect(log?.diff).toMatchObject({ channel: [null, 'POST'], sentTrack: [null, 'RR123456789UA'] });
+    await expect(service.markSent(letter.id, HR, { method: 'HAND' })).rejects.toThrow('вже позначено');
+  });
+
+  it('markSent: дата передачі заднім числом, але не раніше дати листа', async () => {
+    const letter = await draft();
+    await expect(service.markSent(letter.id, HR, { method: 'HAND', sentDate: '2000-01-01' })).rejects.toMatchObject({
+      response: { errors: [expect.objectContaining({ field: 'sentDate' })] },
+    });
+    const sent = await service.markSent(letter.id, HR, { method: 'HAND', sentDate: letter.date });
+    expect((sent.sentAt as Date).toISOString().slice(0, 10)).toBe(letter.date);
+  });
+
+  it('updateDelivery: вхідний № і дата ТЦК, журнал змін; до передачі — не можна', async () => {
+    const letter = await draft();
+    await expect(service.updateDelivery(letter.id, HR, { receivedNumber: '1' })).rejects.toThrow('спершу позначте');
+    await service.markSent(letter.id, HR, { method: 'POST' });
+    const updated = await service.updateDelivery(letter.id, HR, {
+      receivedNumber: ' 4512/вх ',
+      receivedDate: letter.date,
+    });
+    expect(updated).toMatchObject({ receivedNumber: '4512/вх', receivedDate: letter.date, sentMethod: 'POST' });
+    const log = w.db.getRepository(AuditLog).rows.find((r) => r.action === 'UPDATE');
+    expect(log?.diff).toMatchObject({ receivedNumber: ['', '4512/вх'] });
+    await expect(service.updateDelivery(letter.id, HR, { receivedDate: '2000-01-01' })).rejects.toMatchObject({
+      response: { errors: [expect.objectContaining({ field: 'receivedDate' })] },
+    });
+    const cleared = await service.updateDelivery(letter.id, HR, { receivedDate: null });
+    expect(cleared.receivedDate).toBeNull();
+  });
+
+  it('addProof: файл у сховищі, хеш, журнал; дубль і чернетка — відмова; видалення пишеться в журнал', async () => {
+    const letter = await draft();
+    const pdf = {
+      buffer: Buffer.from('%PDF-1.7 скан'),
+      originalname: Buffer.from('скан ТЦК.pdf').toString('latin1'),
+      size: 1,
+    };
+    await expect(service.addProof(letter.id, pdf, HR)).rejects.toThrow('спершу позначте');
+    await service.markSent(letter.id, HR, { method: 'HAND' });
+    const proof = await service.addProof(letter.id, pdf, HR);
+    expect(proof).toMatchObject({ fileName: 'скан ТЦК.pdf', mime: 'application/pdf' });
+    expect(uploads.assertSafe).toHaveBeenCalledWith(pdf.buffer, 'скан ТЦК.pdf', 'proof', { user: HR });
+    const stored = proofs().rows[0];
+    expect(stored.sha256).toBe(sha256(pdf.buffer));
+    expect(files.get(stored.fileKey)).toEqual(pdf.buffer);
+    await expect(service.addProof(letter.id, pdf, HR)).rejects.toThrow('вже додано');
+    expect((await service.get(letter.id)).proofs).toHaveLength(1);
+
+    const file = await service.proofFile(letter.id, proof.id);
+    expect(file).toMatchObject({ fileName: 'скан ТЦК.pdf', mime: 'application/pdf' });
+    files.set(stored.fileKey, Buffer.from('змінено'));
+    await expect(service.proofFile(letter.id, proof.id)).rejects.toThrow('Цілісність');
+
+    await service.removeProof(letter.id, proof.id, HR);
+    expect(proofs().rows).toHaveLength(0);
+    const log = w.db.getRepository(AuditLog).rows.find((r) => r.action === 'DELETE');
+    expect(String(log?.diff.proof?.[0])).toContain('скан ТЦК.pdf');
+  });
+
+  it('addProof: без файлу, завеликий, не більше 10 до листа', async () => {
+    const letter = await draft();
+    await service.markSent(letter.id, HR, { method: 'EMAIL' });
+    await expect(service.addProof(letter.id, undefined, HR)).rejects.toThrow('Оберіть файл');
+    const big = { buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 1), originalname: 'a.pdf', size: 1 };
+    await expect(service.addProof(letter.id, big, HR)).rejects.toThrow('5 МБ');
+    for (let i = 0; i < 10; i++) {
+      await service.addProof(letter.id, { buffer: Buffer.from(`%PDF-${i}`), originalname: `${i}.pdf`, size: 1 }, HR);
+    }
+    await expect(
+      service.addProof(letter.id, { buffer: Buffer.from('%PDF-x'), originalname: 'x.pdf', size: 1 }, HR),
+    ).rejects.toThrow('не більше 10');
+  });
+
+  it('notices: у картці працівника видно спосіб передачі, вхідний № ТЦК і кількість підтверджень', async () => {
+    const letter = await draft();
+    await service.markSent(letter.id, HR, { method: 'POST', track: 'RR1UA' });
+    await service.updateDelivery(letter.id, HR, { receivedNumber: '77', receivedDate: letter.date });
+    await service.addProof(letter.id, { buffer: Buffer.from('%PDF-1'), originalname: 'a.pdf', size: 1 }, HR);
+    const [listed] = await service.list({});
+    expect(listed).toMatchObject({ sentMethod: 'POST', receivedNumber: '77', proofCount: 1 });
+    const [row] = await service.notices({ letterId: letter.id });
+    expect(row.letter).toMatchObject({
+      status: 'SENT',
+      sentMethod: 'POST',
+      sentTrack: 'RR1UA',
+      receivedNumber: '77',
+      proofCount: 1,
+    });
   });
 
   it('assertAccess: чужий лист — «не знайдено»', async () => {

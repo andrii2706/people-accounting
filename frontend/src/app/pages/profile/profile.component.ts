@@ -1,38 +1,40 @@
 import { UaDatePipe } from '../../shared/pipes/ua-date.pipe';
-import { PasswordInputComponent } from '../../shared/components/password-input/password-input.component';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { FormFieldComponent } from '../../shared/components/form-field/form-field.component';
-import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { AuthService } from '../../shared/services/auth.service';
-import { ToastService } from '../../shared/services/toast.service';
 import { apiErrorMessage, bindApiErrors } from '../../shared/utils/api-error.utils';
 import { passwordProblems } from '../../shared/validators/password.validators';
 import type { UserPreferences } from '../../shared/interfaces/auth.interface';
 import { TwoFactorCardComponent } from './two-factor-card/two-factor-card.component';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiFormFieldComponent,
+  UiPageHeaderComponent,
+  UiPasswordInputComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /** Profile: change own password (mandatory while the password is temporary). */
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PasswordInputComponent,
-    PageHeaderComponent,
+    UiPasswordInputComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
+    UiFormFieldComponent,
     UaDatePipe,
     TwoFactorCardComponent,
+    UiButtonComponent,
   ],
   templateUrl: './profile.component.html',
 })
 export class ProfileComponent {
   protected readonly auth = inject(AuthService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
 

@@ -1,14 +1,12 @@
-<app-page-header
+<ui-page-header
   [eyebrow]="data().entityName"
   title="Бланк листа"
   subtitle="Шапка супровідних листів до ТЦК: назва і реквізити юрособи над номером листа. Значення беруться з реквізитів автоматично — тут лише що показувати і як."
 >
-  <a
-    [routerLink]="['/settings/legal-entities', data().entityId]"
-    class="btn btn-ghost cursor-pointer"
-    ><app-icon name="arrowLeft" /> До юрособи</a
+  <a uiButton="ghost" [routerLink]="['/settings/legal-entities', data().entityId]"
+    ><ui-icon name="arrowLeft" /> До юрособи</a
   >
-</app-page-header>
+</ui-page-header>
 
 <form
   class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_600px]"
@@ -73,7 +71,7 @@
         </p>
       </div>
       @if (model().title === 'CUSTOM') {
-        <app-form-field label="Своя назва" [required]="true">
+        <ui-form-field label="Своя назва" [required]="true">
           <input
             class="input"
             [class.is-invalid]="touched() && customProblem()"
@@ -85,7 +83,7 @@
           @if (touched() && customProblem()) {
             <p class="mt-1 text-xs text-danger">{{ customProblem() }}</p>
           }
-        </app-form-field>
+        </ui-form-field>
       }
       <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
         <div>
@@ -103,15 +101,14 @@
             }
           </div>
         </div>
-        <app-form-field class="w-40" label="Розмір назви">
-          <app-select
+        <ui-form-field class="w-40" label="Розмір назви">
+          <ui-select
             ariaLabel="Розмір назви"
-            [clearable]="false"
             [options]="titleSizes"
             [value]="'' + model().titleSize"
             (valueChange)="setSize('titleSize', $event)"
           />
-        </app-form-field>
+        </ui-form-field>
         <label class="flex cursor-pointer items-center gap-2 pb-2.5 text-sm">
           <input
             type="checkbox"
@@ -163,7 +160,7 @@
           </label>
         }
       </div>
-      <app-form-field
+      <ui-form-field
         label="Додатковий рядок"
         hint="Необов’язково: сайт, банківські реквізити, слоган. Друкується під контактами."
       >
@@ -174,7 +171,7 @@
           [value]="model().extraLine"
           (input)="set('extraLine', text($event))"
         />
-      </app-form-field>
+      </ui-form-field>
     </fieldset>
 
     <fieldset
@@ -185,24 +182,22 @@
       <legend class="sr-only">Вигляд</legend>
       <h2 class="font-semibold">Вигляд</h2>
       <div class="grid gap-4 sm:grid-cols-2">
-        <app-form-field label="Шрифт">
-          <app-select
+        <ui-form-field label="Шрифт">
+          <ui-select
             ariaLabel="Шрифт"
-            [clearable]="false"
             [options]="fonts"
             [value]="model().font"
             (valueChange)="setFont($event)"
           />
-        </app-form-field>
-        <app-form-field label="Розмір реквізитів">
-          <app-select
+        </ui-form-field>
+        <ui-form-field label="Розмір реквізитів">
+          <ui-select
             ariaLabel="Розмір реквізитів"
-            [clearable]="false"
             [options]="textSizes"
             [value]="'' + model().textSize"
             (valueChange)="setSize('textSize', $event)"
           />
-        </app-form-field>
+        </ui-form-field>
       </div>
       <label class="flex cursor-pointer items-center gap-2 text-sm">
         <input
@@ -297,17 +292,10 @@
         </p>
       }
       <div class="mt-4 flex flex-wrap gap-2">
-        <button
-          [uiBusy]="saving()"
-          type="submit"
-          class="btn btn-primary cursor-pointer"
-          [disabled]="saving()"
-        >
+        <ui-button variant="primary" [busy]="saving()" type="submit" [disabled]="saving()">
           {{ saving() ? 'Зберігаємо…' : 'Зберегти' }}
-        </button>
-        <button type="button" class="btn btn-ghost cursor-pointer" (click)="resetDefaults()">
-          Стандартний
-        </button>
+        </ui-button>
+        <ui-button variant="ghost" (click)="resetDefaults()"> Стандартний </ui-button>
       </div>
     </section>
   </aside>

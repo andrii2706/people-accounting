@@ -18,12 +18,15 @@ import {
   submit,
   validate,
 } from '@angular/forms/signals';
-import { UiBusyDirective } from '@mr/ui';
-import { DateInputComponent } from '../../../../shared/components/date-input/date-input.component';
-import { FormFieldComponent } from '../../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../../shared/components/icon/icon.component';
-import { ModalComponent } from '../../../../shared/components/modal/modal.component';
-import { SelectComponent } from '../../../../shared/components/select/select.component';
+import {
+  UiButtonComponent,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiModalComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 import { TckMatchesComponent } from '../../../../shared/components/tck-matches/tck-matches.component';
 import type {
   NewTckForm,
@@ -33,7 +36,6 @@ import type { EmployeeDetails } from '../../../../shared/interfaces/employee.int
 import { AuthService } from '../../../../shared/services/auth.service';
 import { DictionariesService } from '../../../../shared/services/dictionaries.service';
 import { EmployeesService } from '../../../../shared/services/employees.service';
-import { ToastService } from '../../../../shared/services/toast.service';
 import { formSubmitErrors } from '../../../../shared/utils/api-error.utils';
 import { todayIso } from '../../../../shared/utils/date.utils';
 import { tckOption } from '../../../../shared/utils/tck.utils';
@@ -57,14 +59,14 @@ const EMPTY_TCK: NewTckForm = {
   selector: 'app-tck-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ModalComponent,
+    UiModalComponent,
     FormField,
-    FormFieldComponent,
-    DateInputComponent,
-    SelectComponent,
-    IconComponent,
+    UiFormFieldComponent,
+    UiDateInputComponent,
+    UiSelectComponent,
+    UiIconComponent,
     TckMatchesComponent,
-    UiBusyDirective,
+    UiButtonComponent,
   ],
   templateUrl: './tck-dialog.component.html',
 })
@@ -72,7 +74,7 @@ export class TckDialogComponent {
   private readonly employees = inject(EmployeesService);
   protected readonly dict = inject(DictionariesService);
   protected readonly auth = inject(AuthService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   readonly employee = input.required<EmployeeDetails>();
   readonly open = input(false);

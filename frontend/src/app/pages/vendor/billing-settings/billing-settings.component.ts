@@ -7,17 +7,19 @@ import {
   linkedSignal,
 } from '@angular/core';
 import { form, FormField, maxLength, submit, validate } from '@angular/forms/signals';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { BillingNoticeComponent } from '../../../shared/components/billing-notice/billing-notice.component';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
 import type { BillingForm, BillingRecord } from '../../../shared/interfaces/billing.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { BillingService } from '../../../shared/services/billing.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { billingToForm, formToBilling, parseAmount } from '../../../shared/utils/billing.utils';
 import { validateAmount } from '../../../shared/validators/billing.validators';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Vendor page: debt of the client for using the system. While there is a debt every user may sign in once,
@@ -27,18 +29,18 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-billing-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
     FormField,
-    FormFieldComponent,
-    DateInputComponent,
+    UiFormFieldComponent,
+    UiDateInputComponent,
     BillingNoticeComponent,
     UaDateTimePipe,
+    UiButtonComponent,
   ],
   templateUrl: './billing-settings.component.html',
 })
 export class BillingSettingsComponent {
   private readonly billing = inject(BillingService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   /** From billingRecordResolver. */
   readonly record = input.required<BillingRecord>();

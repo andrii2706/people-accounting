@@ -1,0 +1,324 @@
+# Deploys «Військовий облік» as a module of the platform: Cloud Run «oblik» (nginx + pages under /oblik/ +
+# API + Cloud SQL Auth Proxy in one service) behind the load balancer of the domain.
+#
+#   push to main      → dev
+#   tag vX.Y.Z-rc.N   → uat
+#   tag vX.Y.Z        → prod (waits for an approval in the environment «prod»)
+#   Actions → Deploy (platform) → Run workflow — the same by hand (uat/prod — only from a tag)
+#
+# Until production moves to the platform, deploy-api.yml + App Hosting keep serving it as before (the
+# environment «prod» of this workflow is created only at the move — docs/PLATFORM-DEPLOY.md of the portal).
+# No key is stored in GitHub: Workload Identity Federation; the secrets stay in Secret Manager.
+name: Deploy (platform)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Середовище
+        type: choice
+        options: [dev, uat, prod]
+        default: dev
+
+permissions:
+  contents: read
+
+env:
+  APP: oblik
+  SQL_PROXY_IMAGE: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.1
+  # the jobs (migrations, the daily job, 1C) — the socket of the Cloud SQL connector of Cloud Run
+  JOB_SECRETS: >-
+    DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest,DATA_ENCRYPTION_KEY=DATA_ENCRYPTION_KEY:latest,BLIND_INDEX_KEY=BLIND_INDEX_KEY:latest,PORTAL_TICKET_JWKS=PORTAL_TICKET_JWKS:latest
+
+jobs:
+  plan:
+    name: Куди розгортати
+    runs-on: ubuntu-latest
+    outputs:
+      env: ${{ steps.pick.outputs.env }}
+    steps:
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ inputs.environment }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          # set by infra/github.sh of the portal: the environments that already exist
+          READY: ${{ vars.DEPLOY_ENVS }}
+        run: |
+          target=""
+          if [ "$EVENT" = workflow_dispatch ]; then
+            target="$INPUT"
+            if [ "$target" != dev ] && [ "$REF_TYPE" != tag ]; then
+              echo "::error::${target} розгортається лише з тегу: Run workflow → Use workflow from → Tags"; exit 1
+            fi
+          elif [ "$REF_TYPE" = tag ] && [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]; then
+            target=uat
+          elif [ "$REF_TYPE" = tag ] && [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            target=prod
+          elif [ "$REF_TYPE" = branch ] && [ "$REF_NAME" = main ]; then
+            target=dev
+          fi
+          if [ -z "$target" ]; then
+            echo "::notice::${REF_NAME} — не реліз (теги: vX.Y.Z-rc.N → uat, vX.Y.Z → prod), деплою немає"
+          elif [[ " $READY " != *" $target "* ]]; then
+            echo "::notice::Середовище ${target} ще не налаштоване на платформі (infra/github.sh ${target} у репозиторії порталу) — деплой пропущено"
+            target=""
+          fi
+          echo "env=$target" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Перевірки перед деплоєм
+    needs: plan
+    if: needs.plan.outputs.env != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: API
+        working-directory: backend
+        run: npm ci --legacy-peer-deps && npm run typecheck && npm run lint && npm test && npm run build
+      - name: Сторінки
+        working-directory: frontend
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm ci && npm run test:ci && npm run build -- --base-href /oblik/
+
+  deploy:
+    name: Деплой у ${{ needs.plan.outputs.env }}
+    needs: [plan, checks]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.plan.outputs.env }}
+    concurrency:
+      group: deploy-oblik-${{ needs.plan.outputs.env }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+    env:
+      ENV_NAME: ${{ needs.plan.outputs.env }}
+      REGION: ${{ vars.GCP_REGION }}
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/platform
+      COMMIT: ${{ github.sha }}
+      RUN_SA: ${{ vars.GCP_RUN_SA }}
+      SQL_INSTANCE: ${{ vars.GCP_SQL_INSTANCE }}
+    steps:
+      - name: Змінні середовища
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          GCP_DEPLOY_SA: ${{ vars.GCP_DEPLOY_SA }}
+          GCP_RUN_SA: ${{ vars.GCP_RUN_SA }}
+          GCP_SQL_INSTANCE: ${{ vars.GCP_SQL_INSTANCE }}
+          GCP_BUCKET: ${{ vars.GCP_BUCKET }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+        run: |
+          missing=""
+          for v in GCP_PROJECT_ID GCP_REGION GCP_WIF_PROVIDER GCP_DEPLOY_SA GCP_RUN_SA GCP_SQL_INSTANCE GCP_BUCKET \
+            APP_DOMAIN ADMIN_EMAIL; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Середовище ${ENV_NAME}: бракує змінних:${missing} — ./infra/github.sh ${ENV_NAME} (репозиторій порталу)"; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # The list of qualified providers for KEP_VERIFIER=dstu goes into the image as a fallback copy:
+      # the API fetches a fresh one from czo.gov.ua itself and falls back to this file if the site is down.
+      - name: Перелік кваліфікованих надавачів (ЦЗО) для перевірки КЕП
+        run: |
+          if curl -fsSL --retry 3 -o backend/kep/CACertificates.p7b https://czo.gov.ua/download/certificates/CACertificates.p7b; then
+            ls -l backend/kep/CACertificates.p7b
+          else
+            echo "::warning::czo.gov.ua не відповідає — копії в образі не буде, API завантажить перелік під час роботи"
+          fi
+
+      - name: Образи → Artifact Registry
+        env:
+          # @andrii2706/mr-ui from GitHub Packages — only while building, never in a layer of the image
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "${REGISTRY}/oblik-api:${COMMIT}" backend
+          # the pages live under /oblik/ of the domain
+          docker build --secret id=npm_token,env=NODE_AUTH_TOKEN --build-arg BASE_HREF=/oblik/ \
+            -t "${REGISTRY}/oblik-web:${COMMIT}" frontend
+          docker build -t "${REGISTRY}/oblik-gateway:${COMMIT}" gateway
+          for part in api web gateway; do docker push "${REGISTRY}/oblik-${part}:${COMMIT}"; done
+
+      # Environment variables go through JSON files: values may contain ",", "@", "=" (an email, for instance)
+      - name: Налаштування API
+        env:
+          GCP_BUCKET: ${{ vars.GCP_BUCKET }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+          TRUST_PROXY_HOPS: ${{ vars.TRUST_PROXY_HOPS || '3' }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          ACCESS_MAIL_FROM: ${{ vars.ACCESS_MAIL_FROM }}
+          KEP_MODE: ${{ vars.KEP_MODE }}
+          KEP_OCSP: ${{ vars.KEP_OCSP }}
+          OFFER_REQUIRED_FOR: ${{ vars.OFFER_REQUIRED_FOR }}
+          SIGN_WIDGET_SCRIPT_URL: ${{ vars.SIGN_WIDGET_SCRIPT_URL }}
+          SIGN_WIDGET_FRAME_URL: ${{ vars.SIGN_WIDGET_FRAME_URL }}
+        run: |
+          # the migration job
+          jq -n --arg bucket "$GCP_BUCKET" '{
+            NODE_ENV: "production", COOKIE_SECURE: "true", STORAGE_DRIVER: "gcs", STORAGE_BUCKET: $bucket,
+            SWAGGER: "false", DB_MIGRATIONS_RUN: "false"
+          }' > "$RUNNER_TEMP/env-common.json"
+          # the optional settings: the mail, the e-signature (the same for the service and the jobs)
+          jq -n '{}' > "$RUNNER_TEMP/env-extra.json"
+          if [ "$KEP_MODE" = "off" ]; then
+            echo "::warning::KEP_MODE=off — реєстрація з КЕП вимкнена, оферта не вимагається"
+          else
+            jq '. + { KEP_VERIFIER: "dstu" }' "$RUNNER_TEMP/env-extra.json" > "$RUNNER_TEMP/x" && mv "$RUNNER_TEMP/x" "$RUNNER_TEMP/env-extra.json"
+          fi
+          for v in MAIL_FROM ACCESS_MAIL_FROM KEP_OCSP OFFER_REQUIRED_FOR SIGN_WIDGET_SCRIPT_URL SIGN_WIDGET_FRAME_URL; do
+            if [ -n "${!v}" ]; then
+              jq --arg k "$v" --arg val "${!v}" '. + { ($k): $val }' "$RUNNER_TEMP/env-extra.json" > "$RUNNER_TEMP/x" \
+                && mv "$RUNNER_TEMP/x" "$RUNNER_TEMP/env-extra.json"
+            fi
+          done
+          # the daily job and 1C: as the service (letters with links into the module)
+          jq -s '.[0] + .[1] + $base' --argjson base "$(jq -n --arg o "https://${APP_DOMAIN}" --arg a "$ADMIN_EMAIL" \
+            '{ APP_ORIGIN: $o, APP_URL: ($o + "/oblik"), ADMIN_EMAIL: $a }')" \
+            "$RUNNER_TEMP/env-common.json" "$RUNNER_TEMP/env-extra.json" > "$RUNNER_TEMP/env-job.json"
+          jq 'keys' "$RUNNER_TEMP/env-job.json"
+          # the mail is optional: the secrets are attached only when they exist
+          MAIL_SECRETS=""
+          if gcloud secrets describe SMTP_URL >/dev/null 2>&1; then
+            MAIL_SECRETS=",SMTP_URL=SMTP_URL:latest"
+          else
+            echo "::warning::Секрету SMTP_URL немає — листи-нагадування вимкнені"
+          fi
+          if gcloud secrets describe ACCESS_SMTP_URL >/dev/null 2>&1; then
+            MAIL_SECRETS="${MAIL_SECRETS},ACCESS_SMTP_URL=ACCESS_SMTP_URL:latest"
+          fi
+          echo "MAIL_SECRETS=${MAIL_SECRETS}" >> "$GITHUB_ENV"
+
+      # Before the new revision gets the traffic. A failed migration stops here: the running version stays.
+      - name: Міграції БД (Cloud Run Job)
+        run: |
+          gcloud run jobs deploy oblik-migrate --image "${REGISTRY}/oblik-api:${COMMIT}" --region "$REGION" \
+            --service-account "$RUN_SA" --set-cloudsql-instances "$SQL_INSTANCE" \
+            --set-secrets "$JOB_SECRETS" --env-vars-file "$RUNNER_TEMP/env-common.json" \
+            --command node --args dist/database/migrate.js --max-retries 0 --task-timeout 10m --quiet
+          gcloud run jobs execute oblik-migrate --region "$REGION" --wait
+
+      - name: Cloud Run «oblik»
+        env:
+          IMAGE_GATEWAY: ${{ env.REGISTRY }}/oblik-gateway:${{ github.sha }}
+          IMAGE_WEB: ${{ env.REGISTRY }}/oblik-web:${{ github.sha }}
+          IMAGE_API: ${{ env.REGISTRY }}/oblik-api:${{ github.sha }}
+          GCP_BUCKET: ${{ vars.GCP_BUCKET }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+          BANK_PROVIDER: ${{ vars.BANK_PROVIDER }}
+          TRUST_PROXY_HOPS: ${{ vars.TRUST_PROXY_HOPS || '3' }}
+          MIN_INSTANCES: ${{ vars.MIN_INSTANCES || '0' }}
+          MAX_INSTANCES: ${{ vars.MAX_INSTANCES || '2' }}
+        run: |
+          # only these names are filled in (nothing else in the template looks like a variable)
+          NAMES="ENV_NAME COMMIT IMAGE_GATEWAY IMAGE_WEB IMAGE_API SQL_PROXY_IMAGE RUN_SA SQL_INSTANCE \
+            APP_DOMAIN GCP_BUCKET ADMIN_EMAIL BANK_PROVIDER TRUST_PROXY_HOPS MIN_INSTANCES \
+            MAX_INSTANCES"
+          # shellcheck disable=SC2086 # the names are split on purpose
+          envsubst "$(printf '$%s ' $NAMES)" < deploy/cloudrun.yaml > "$RUNNER_TEMP/service.yaml"
+          if grep -n '^[^#]*[$][{]' "$RUNNER_TEMP/service.yaml"; then echo "::error::Незаповнені значення в deploy/cloudrun.yaml"; exit 1; fi
+          # optional settings → the API container (YAML-aware: yq is on the GitHub runners)
+          api_env() {
+            NAME="$1" VALUE="$2" yq -i '(.spec.template.spec.containers[] | select(.name == "api") | .env) += [{"name": strenv(NAME), "value": strenv(VALUE)}]' "$RUNNER_TEMP/service.yaml"
+          }
+          api_secret() {
+            NAME="$1" SECRET="$2" yq -i '(.spec.template.spec.containers[] | select(.name == "api") | .env) += [{"name": strenv(NAME), "valueFrom": {"secretKeyRef": {"name": strenv(SECRET), "key": "latest"}}}]' "$RUNNER_TEMP/service.yaml"
+          }
+          # env-extra.json (the mail, the e-signature) and the mail secrets
+          while IFS=$'\t' read -r k v; do api_env "$k" "$v"; done \
+            < <(jq -r 'to_entries[] | [.key, .value] | @tsv' "$RUNNER_TEMP/env-extra.json")
+          for s in SMTP_URL ACCESS_SMTP_URL; do
+            if [[ "$MAIL_SECRETS" == *"${s}="* ]]; then api_secret "$s" "$s"; fi
+          done
+          # waits until the new revision is ready; a revision that does not start never gets the traffic
+          gcloud run services replace "$RUNNER_TEMP/service.yaml" --region "$REGION" --quiet
+          echo "Ревізія: $(gcloud run services describe oblik --region "$REGION" --format='value(status.latestReadyRevisionName)')"
+
+      # Production before the move: the schedules of deploy-api.yml would send the same reminders twice
+      - name: Старі розклади (до переходу на платформу) — на паузу
+        run: |
+          for job in military-registry-daily military-registry-hr-sync; do
+            state="$(gcloud scheduler jobs describe "$job" --location "$REGION" --format='value(state)' 2>/dev/null || true)"
+            if [ "$state" = ENABLED ]; then
+              gcloud scheduler jobs pause "$job" --location "$REGION" --quiet
+              echo "::notice::Розклад ${job} (deploy-api.yml) призупинено — тепер працюють oblik-daily і oblik-hr-sync"
+            fi
+          done
+
+      # The daily job: the mobilization term from the decrees + e-mail reminders; at 07:00 (Kyiv)
+      # The 1C reads: every hour at :05 (each legal entity at the hour chosen in its settings)
+      - name: Щоденна задача і читання з 1С (Cloud Run Jobs + Cloud Scheduler)
+        run: |
+          PROJECT="$(gcloud config get-value project 2>/dev/null)"
+          deploy_job() { # deploy_job <job> <script> <timeout> <retries> <schedule>
+            gcloud run jobs deploy "$1" --image "${REGISTRY}/oblik-api:${COMMIT}" --region "$REGION" \
+              --service-account "$RUN_SA" --set-cloudsql-instances "$SQL_INSTANCE" \
+              --set-secrets "${JOB_SECRETS}${MAIL_SECRETS}" --env-vars-file "$RUNNER_TEMP/env-job.json" \
+              --command node --args "$2" --max-retries "$4" --task-timeout "$3" --quiet
+            gcloud run jobs add-iam-policy-binding "$1" --region "$REGION" \
+              --member "serviceAccount:${RUN_SA}" --role roles/run.invoker --quiet >/dev/null
+            URI="https://run.googleapis.com/v2/projects/${PROJECT}/locations/${REGION}/jobs/$1:run"
+            if gcloud scheduler jobs describe "$1" --location "$REGION" >/dev/null 2>&1; then verb=update; else verb=create; fi
+            gcloud scheduler jobs "$verb" http "$1" --location "$REGION" --schedule "$5" --time-zone "Europe/Kyiv" \
+              --uri "$URI" --http-method POST --oauth-service-account-email "$RUN_SA" --quiet >/dev/null
+          }
+          deploy_job oblik-daily dist/jobs/daily.js 10m 1 "0 7 * * *"
+          deploy_job oblik-hr-sync dist/jobs/hr-sync.js 30m 0 "5 * * * *"
+          echo "Щоденна задача: о 07:00; читання з 1С: щогодини о :05 (Київ)"
+
+      # The statement of the bank: on working days every half an hour from 9:00 to 18:30 (Kyiv). Every call does
+      # the reading that is due (9:00 — yesterday and the weekend, 17:00 — today) once; the rest answer at once.
+      # Cloud Scheduler calls *.run.app straight (inside Google); from the internet this path is closed.
+      - name: Розклад перевірки оплат (Cloud Scheduler)
+        run: |
+          URL="$(gcloud run services describe oblik --region "$REGION" --format='value(status.url)')"
+          TOKEN="$(gcloud secrets versions access latest --secret OBLIK_BANK_TICK_TOKEN)"
+          echo "::add-mask::$TOKEN"
+          JOB=oblik-bank-tick
+          if gcloud scheduler jobs describe "$JOB" --location "$REGION" >/dev/null 2>&1; then
+            gcloud scheduler jobs update http "$JOB" --location "$REGION" --schedule "0,30 9-18 * * 1-5" \
+              --time-zone "Europe/Kyiv" --uri "${URL}/oblik/api/internal/bank/tick" --http-method POST \
+              --update-headers "X-Bank-Token=${TOKEN}" --attempt-deadline 300s --quiet >/dev/null
+          else
+            gcloud scheduler jobs create http "$JOB" --location "$REGION" --schedule "0,30 9-18 * * 1-5" \
+              --time-zone "Europe/Kyiv" --uri "${URL}/oblik/api/internal/bank/tick" --http-method POST \
+              --headers "X-Bank-Token=${TOKEN}" --attempt-deadline 300s --quiet >/dev/null
+          fi
+          echo "Перевірка оплат: пн–пт, 9:00–18:30 кожні пів години (Київ)"
+
+      - name: Перевірка через домен
+        env:
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+        run: |
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://${APP_DOMAIN}/oblik/login" || true)"
+          case "$code" in
+            200 | 302) echo "https://${APP_DOMAIN}/oblik/ — працює" ;;
+            # Cloud Armor may let only some countries in; GitHub runs abroad — then check it by hand
+            *) echo "::warning::https://${APP_DOMAIN}/oblik/login → ${code}. Перевірте вручну (сертифікат, DNS, країни в Cloud Armor)." ;;
+          esac

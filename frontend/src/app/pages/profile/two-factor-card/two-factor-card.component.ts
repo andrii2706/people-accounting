@@ -1,18 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CodeInputComponent } from '../../../shared/components/code-input/code-input.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PasswordInputComponent } from '../../../shared/components/password-input/password-input.component';
-import { RecoveryCodesComponent } from '../../../shared/components/recovery-codes/recovery-codes.component';
-import { TwoFactorSetupComponent } from '../../../shared/components/two-factor-setup/two-factor-setup.component';
 import type { MfaStatus } from '../../../shared/interfaces/auth.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { TwoFactorService } from '../../../shared/services/two-factor.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
-import { isCodeLike, normalizeCode } from '../../../shared/utils/two-factor.utils';
 import type { TwoFactorSetup } from '../../../../platform/contracts/session';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiCodeInputComponent,
+  UiIconComponent,
+  uiIsCodeLike,
+  uiNormalizeCode,
+  UiPasswordInputComponent,
+  UiRecoveryCodesComponent,
+  UiToastService,
+  UiTwoFactorSetupComponent,
+} from '@mr/ui';
 
 type Mode = 'idle' | 'password' | 'setup' | 'codes' | 'renew' | 'disable';
 
@@ -21,20 +24,20 @@ type Mode = 'idle' | 'password' | 'setup' | 'codes' | 'renew' | 'disable';
   selector: 'app-two-factor-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    CodeInputComponent,
-    IconComponent,
-    PasswordInputComponent,
-    RecoveryCodesComponent,
-    TwoFactorSetupComponent,
+    UiCodeInputComponent,
+    UiIconComponent,
+    UiPasswordInputComponent,
+    UiRecoveryCodesComponent,
+    UiTwoFactorSetupComponent,
     UaDatePipe,
+    UiButtonComponent,
   ],
   templateUrl: './two-factor-card.component.html',
 })
 export class TwoFactorCardComponent {
   protected readonly auth = inject(AuthService);
   private readonly api = inject(TwoFactorService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   protected readonly status = signal<MfaStatus | null>(null);
   protected readonly mode = signal<Mode>('idle');
@@ -44,7 +47,7 @@ export class TwoFactorCardComponent {
   protected readonly code = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly confirmReady = computed(() => !!this.password() && isCodeLike(this.code()));
+  protected readonly confirmReady = computed(() => !!this.password() && uiIsCodeLike(this.code()));
 
   constructor() {
     void this.load();
@@ -95,7 +98,7 @@ export class TwoFactorCardComponent {
     event.preventDefault();
     if (!this.confirmReady()) return;
     const password = this.password();
-    const code = normalizeCode(this.code());
+    const code = uiNormalizeCode(this.code());
     await this.run(async () => {
       if (this.mode() === 'disable') {
         this.status.set(await this.api.disable(password, code));

@@ -38,7 +38,7 @@
     class="mb-5 flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm"
     role="status"
   >
-    <app-icon name="copy" class="mt-0.5 text-brand-600" />
+    <ui-icon name="copy" class="mt-0.5 text-brand-600" />
     <p>
       Копія картки <b>{{ s.derived.fullName }}</b
       >: перенесено всі дані. Змініть потрібне й створіть картку.
@@ -89,7 +89,7 @@
             <span
               class="grid size-[18px] shrink-0 place-items-center rounded-full bg-ok text-white"
               aria-hidden="true"
-              ><app-icon name="check" [size]="11"
+              ><ui-icon name="check" [size]="11"
             /></span>
           } @else {
             <span
@@ -136,7 +136,7 @@
     @if (changedLabels().length) {
       <section class="card border-warning/40 bg-warning/10 p-4">
         <p class="mb-1 flex items-center gap-2 text-sm font-semibold text-warning">
-          <app-icon name="bell" [size]="16" /> Зміна облікових даних — у чергу для ТЦК
+          <ui-icon name="bell" [size]="16" /> Зміна облікових даних — у чергу для ТЦК
         </p>
         <p class="mb-3 text-xs text-muted">
           Змінено: {{ changedLabels().join(', ') }}. Усі зміни підуть одним повідомленням.
@@ -144,16 +144,16 @@
           «Повідомлення ТЦК».
         </p>
         <div class="grid gap-3 sm:grid-cols-[220px_1fr]">
-          <app-form-field label="Зміни діють з" [required]="true" [field]="f.changeEffectiveDate">
-            <app-date-input [formField]="f.changeEffectiveDate" ariaLabel="Зміни діють з" />
-          </app-form-field>
-          <app-form-field
+          <ui-form-field label="Зміни діють з" [required]="true" [field]="f.changeEffectiveDate">
+            <ui-date-input [formField]="f.changeEffectiveDate" ariaLabel="Зміни діють з" />
+          </ui-form-field>
+          <ui-form-field
             label="Підстава (документ, №, дата)"
             hint="напр. свідоцтво про шлюб серія … № … від …"
             [field]="f.changeBasis"
           >
             <textarea class="input min-h-16" [formField]="f.changeBasis"></textarea>
-          </app-form-field>
+          </ui-form-field>
         </div>
       </section>
     }
@@ -195,154 +195,152 @@
         @switch (tab()) {
           @case ('personal') {
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <app-form-field
+              <ui-form-field
                 label="Прізвище"
                 [required]="true"
                 hint="Як у паспорті; лише літери, апостроф, дефіс"
                 [field]="f.lastName"
               >
                 <input class="input" [formField]="f.lastName" autocomplete="off" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 label="Ім’я"
                 [required]="true"
                 hint="Як у паспорті"
                 [field]="f.firstName"
               >
                 <input class="input" [formField]="f.firstName" autocomplete="off" />
-              </app-form-field>
-              <app-form-field label="По батькові" hint="Якщо є" [field]="f.middleName">
+              </ui-form-field>
+              <ui-form-field label="По батькові" hint="Якщо є" [field]="f.middleName">
                 <input class="input" [formField]="f.middleName" autocomplete="off" />
-              </app-form-field>
-              <app-form-field label="Стать">
-                <app-select
+              </ui-form-field>
+              <ui-form-field label="Стать">
+                <ui-select
                   [formField]="$any(f.gender)"
                   [options]="genderOptions"
-                  [clearable]="false"
                   ariaLabel="Стать"
                 />
-              </app-form-field>
-              <app-form-field label="Дата народження" hint="Як у паспорті" [field]="f.birthDate">
-                <app-date-input [formField]="f.birthDate" ariaLabel="Дата народження" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field label="Дата народження" hint="Як у паспорті" [field]="f.birthDate">
+                <ui-date-input [formField]="f.birthDate" ariaLabel="Дата народження" />
+              </ui-form-field>
+              <ui-form-field
                 label="РНОКПП (ІПН)"
                 [field]="f.rnokpp"
                 hint="10 цифр"
                 [warning]="rnokppHint() ?? ''"
               >
                 <input class="input font-mono" inputmode="numeric" [formField]="f.rnokpp" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 label="Табельний номер"
                 hint="Як у кадровому обліку, до 30 символів"
                 [field]="f.personnelNumber"
               >
                 <input class="input font-mono" [formField]="f.personnelNumber" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 label="Телефон"
                 [field]="f.phone"
                 hint="Країна окремо, далі лише цифри"
               >
-                <app-phone-input [formField]="f.phone" />
-              </app-form-field>
-              <app-form-field label="Email" hint="напр. name@gmail.com" [field]="f.email">
+                <ui-phone-input [formField]="f.phone" />
+              </ui-form-field>
+              <ui-form-field label="Email" hint="напр. name@gmail.com" [field]="f.email">
                 <input class="input" type="email" [formField]="f.email" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 class="sm:col-span-2 lg:col-span-3"
                 label="Адреса задекларованого (зареєстрованого) місця проживання"
                 hint="Область, населений пункт, вулиця, будинок, квартира"
                 [field]="f.registeredAddress"
               >
                 <input class="input" [formField]="f.registeredAddress" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 class="sm:col-span-2 lg:col-span-3"
                 label="Адреса фактичного місця проживання"
                 hint="Якщо збігається з зареєстрованою — залиште порожнім"
                 [field]="f.actualAddress"
               >
                 <input class="input" [formField]="f.actualAddress" />
-              </app-form-field>
+              </ui-form-field>
             </div>
           }
 
           @case ('passport') {
             <h3 class="mb-3 text-sm font-semibold">Паспорт громадянина України</h3>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <app-form-field label="Тип">
-                <app-select
+              <ui-form-field label="Тип">
+                <ui-select
                   [formField]="$any(f.passportType)"
                   [options]="passportTypeOptions"
-                  [clearable]="false"
                   ariaLabel="Тип паспорта"
                 />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 label="Серія"
                 [field]="f.passportSeries"
                 [hint]="isIdCard() ? 'у ID-картки немає' : 'дві літери кирилицею'"
               >
                 <input class="input font-mono uppercase" [formField]="f.passportSeries" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 label="Номер"
                 [field]="f.passportNumber"
                 [hint]="isIdCard() ? '9 цифр' : '6 цифр'"
               >
                 <input class="input font-mono" inputmode="numeric" [formField]="f.passportNumber" />
-              </app-form-field>
-              <app-form-field label="Дата видачі" [field]="f.passportIssuedAt">
-                <app-date-input [formField]="f.passportIssuedAt" ariaLabel="Дата видачі паспорта" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field label="Дата видачі" [field]="f.passportIssuedAt">
+                <ui-date-input [formField]="f.passportIssuedAt" ariaLabel="Дата видачі паспорта" />
+              </ui-form-field>
+              <ui-form-field
                 class="sm:col-span-2 lg:col-span-4"
                 label="Ким виданий"
                 [field]="f.passportIssuedBy"
                 [hint]="isIdCard() ? 'код органу, 4 цифри, напр. 4610' : 'назва органу, що видав'"
               >
                 <input class="input" [formField]="f.passportIssuedBy" />
-              </app-form-field>
+              </ui-form-field>
             </div>
 
             <h3 class="mt-7 mb-3 text-sm font-semibold">Паспорт для виїзду за кордон</h3>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <app-form-field
+              <ui-form-field
                 label="Серія"
                 [field]="f.foreignPassportSeries"
                 hint="дві латинські літери"
               >
                 <input class="input font-mono uppercase" [formField]="f.foreignPassportSeries" />
-              </app-form-field>
-              <app-form-field label="Номер" [field]="f.foreignPassportNumber" hint="6 цифр">
+              </ui-form-field>
+              <ui-form-field label="Номер" [field]="f.foreignPassportNumber" hint="6 цифр">
                 <input
                   class="input font-mono"
                   inputmode="numeric"
                   [formField]="f.foreignPassportNumber"
                 />
-              </app-form-field>
-              <app-form-field label="Дата видачі" [field]="f.foreignPassportIssuedAt">
-                <app-date-input
+              </ui-form-field>
+              <ui-form-field label="Дата видачі" [field]="f.foreignPassportIssuedAt">
+                <ui-date-input
                   [formField]="f.foreignPassportIssuedAt"
                   ariaLabel="Дата видачі закордонного паспорта"
                 />
-              </app-form-field>
-              <app-form-field label="Дійсний до" [field]="f.foreignPassportValidUntil">
-                <app-date-input
+              </ui-form-field>
+              <ui-form-field label="Дійсний до" [field]="f.foreignPassportValidUntil">
+                <ui-date-input
                   [formField]="f.foreignPassportValidUntil"
                   ariaLabel="Закордонний паспорт дійсний до"
                 />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 class="sm:col-span-2 lg:col-span-4"
                 label="Ким виданий"
                 hint="напр. 4610 або назва органу"
                 [field]="f.foreignPassportIssuedBy"
               >
                 <input class="input" [formField]="f.foreignPassportIssuedBy" />
-              </app-form-field>
+              </ui-form-field>
             </div>
           }
 
@@ -352,68 +350,63 @@
                 Можна додати кілька освіт: школа, коледж, бакалавр, магістр, друга вища. У списках
                 виводиться найвищий рівень.
               </p>
-              <button
-                type="button"
-                class="btn btn-secondary py-1.5 cursor-pointer"
-                (click)="addEducation()"
-              >
-                <app-icon name="plus" [size]="14" /> Додати освіту
-              </button>
+              <ui-button (click)="addEducation()" buttonClass="py-1.5" icon="plus">
+                Додати освіту
+              </ui-button>
             </div>
             <div class="space-y-3">
               @for (ed of f.educations; track $index; let i = $index) {
                 <div class="rounded-lg border border-line p-3">
                   <div class="mb-2 flex items-center justify-between">
                     <p class="text-xs font-medium text-muted">Освіта {{ i + 1 }}</p>
-                    <button
+                    <ui-icon-button
+                      icon="x"
                       type="button"
-                      class="icon-btn"
                       (click)="removeEducation(i)"
-                      aria-label="Видалити освіту"
-                    >
-                      <app-icon name="x" [size]="16" />
-                    </button>
+                      label="Видалити освіту"
+                    />
                   </div>
                   <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                    <app-form-field class="lg:col-span-2" label="Рівень освіти" [field]="ed.level">
-                      <app-select
+                    <ui-form-field class="lg:col-span-2" label="Рівень освіти" [field]="ed.level">
+                      <ui-select
+                        [clearable]="true"
                         [formField]="ed.level"
                         [options]="educationOptions()"
                         placeholder="— не вказано —"
                         ariaLabel="Рівень освіти"
                       />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-4"
                       label="Навчальний заклад"
                       [field]="ed.institution"
                     >
                       <input class="input" [formField]="ed.institution" />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-2"
                       label="Спеціальність"
                       [field]="ed.specialty"
                     >
                       <input class="input" [formField]="ed.specialty" />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-2"
                       label="Документ (назва, серія, номер)"
                       [field]="ed.document"
                     >
                       <input class="input" [formField]="ed.document" />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-2"
                       label="Дата видачі"
                       [field]="ed.documentDate"
                     >
-                      <app-date-input
+                      <ui-date-input
                         [formField]="ed.documentDate"
                         ariaLabel="Дата видачі документа про освіту"
                       />
-                    </app-form-field>
+                    </ui-form-field>
                   </div>
                 </div>
               } @empty {
@@ -428,41 +421,33 @@
 
           @case ('family') {
             <div class="mb-5 grid gap-4 sm:grid-cols-2">
-              <app-form-field label="Сімейний стан">
-                <app-select
+              <ui-form-field label="Сімейний стан">
+                <ui-select
+                  [clearable]="true"
                   [formField]="f.maritalStatus"
                   [options]="maritalOptions()"
                   placeholder="— не вказано —"
                   ariaLabel="Сімейний стан"
                 />
-              </app-form-field>
+              </ui-form-field>
             </div>
 
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-semibold">Члени сім’ї</h3>
               <div class="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  class="btn btn-secondary py-1.5 cursor-pointer"
+                <ui-button
                   (click)="addFamilyMember(model().gender === 'F' ? 'HUSBAND' : 'WIFE')"
+                  buttonClass="py-1.5"
+                  icon="plus"
                 >
-                  <app-icon name="plus" [size]="14" />
                   {{ model().gender === 'F' ? 'Чоловік' : 'Дружина' }}
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-secondary py-1.5 cursor-pointer"
-                  (click)="addFamilyMember('SON')"
-                >
-                  <app-icon name="plus" [size]="14" /> Син
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-secondary py-1.5 cursor-pointer"
-                  (click)="addFamilyMember('DAUGHTER')"
-                >
-                  <app-icon name="plus" [size]="14" /> Донька
-                </button>
+                </ui-button>
+                <ui-button (click)="addFamilyMember('SON')" buttonClass="py-1.5" icon="plus">
+                  Син
+                </ui-button>
+                <ui-button (click)="addFamilyMember('DAUGHTER')" buttonClass="py-1.5" icon="plus">
+                  Донька
+                </ui-button>
               </div>
             </div>
 
@@ -479,30 +464,29 @@
                   <p class="pb-2 text-sm font-medium">
                     {{ relationLabel(model().familyMembers[i].relation) }}
                   </p>
-                  <app-form-field label="Прізвище" [field]="member.lastName">
+                  <ui-form-field label="Прізвище" [field]="member.lastName">
                     <input class="input" [formField]="member.lastName" />
-                  </app-form-field>
-                  <app-form-field label="Ім’я" [field]="member.firstName">
+                  </ui-form-field>
+                  <ui-form-field label="Ім’я" [field]="member.firstName">
                     <input class="input" [formField]="member.firstName" />
-                  </app-form-field>
-                  <app-form-field label="По батькові" [field]="member.middleName">
+                  </ui-form-field>
+                  <ui-form-field label="По батькові" [field]="member.middleName">
                     <input class="input" [formField]="member.middleName" />
-                  </app-form-field>
-                  <app-form-field
+                  </ui-form-field>
+                  <ui-form-field
                     label="Дата народження"
                     hint="Для дітей — обов’язково (впливає на відстрочку)"
                     [field]="member.birthDate"
                   >
-                    <app-date-input [formField]="member.birthDate" ariaLabel="Дата народження" />
-                  </app-form-field>
-                  <button
+                    <ui-date-input [formField]="member.birthDate" ariaLabel="Дата народження" />
+                  </ui-form-field>
+                  <ui-icon-button
+                    class="mb-1"
+                    icon="x"
                     type="button"
-                    class="icon-btn mb-1"
                     (click)="removeFamilyMember(i)"
-                    aria-label="Видалити"
-                  >
-                    <app-icon name="x" />
-                  </button>
+                    label="Видалити"
+                  />
                 </div>
               } @empty {
                 <p
@@ -516,42 +500,43 @@
 
           @case ('work') {
             @if (dict.severalLegalEntities() || !model().legalEntityId) {
-              <app-form-field
+              <ui-form-field
                 class="mb-5 block max-w-xl"
                 label="Юридична особа"
                 [required]="dict.severalLegalEntities()"
                 hint="Від її імені формуються списки й повідомлення ТЦК про цього працівника"
                 [field]="f.legalEntityId"
               >
-                <app-select
+                <ui-select
+                  [clearable]="true"
                   ariaLabel="Юридична особа"
                   placeholder="Оберіть юрособу"
                   [options]="dict.legalEntityOptions()"
                   [formField]="f.legalEntityId"
                 />
-              </app-form-field>
+              </ui-form-field>
             }
             <h3 class="mb-3 text-sm font-semibold">Прийняття на роботу</h3>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <app-form-field label="Дата прийняття" [field]="f.hireDate">
-                <app-date-input [formField]="f.hireDate" ariaLabel="Дата прийняття на роботу" />
-              </app-form-field>
-              <app-form-field
+              <ui-form-field label="Дата прийняття" [field]="f.hireDate">
+                <ui-date-input [formField]="f.hireDate" ariaLabel="Дата прийняття на роботу" />
+              </ui-form-field>
+              <ui-form-field
                 label="Назва документа про вступ на посаду"
                 hint="наказ, розпорядження…"
                 [field]="f.hireOrderDocName"
               >
                 <input class="input" list="orderDocNames" [formField]="f.hireOrderDocName" />
-              </app-form-field>
-              <app-form-field label="Номер документа" hint="напр. 15-к" [field]="f.hireOrderNumber">
+              </ui-form-field>
+              <ui-form-field label="Номер документа" hint="напр. 15-к" [field]="f.hireOrderNumber">
                 <input class="input" [formField]="f.hireOrderNumber" />
-              </app-form-field>
-              <app-form-field label="Дата документа" [field]="f.hireOrderDate">
-                <app-date-input
+              </ui-form-field>
+              <ui-form-field label="Дата документа" [field]="f.hireOrderDate">
+                <ui-date-input
                   [formField]="f.hireOrderDate"
                   ariaLabel="Дата документа про прийняття"
                 />
-              </app-form-field>
+              </ui-form-field>
             </div>
             <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               @if (hireNotices().length) {
@@ -568,7 +553,7 @@
                   }
                 </div>
               } @else {
-                <app-form-field label="№ повідомлення до ТЦК" hint="вихідний номер про прийняття">
+                <ui-form-field label="№ повідомлення до ТЦК" hint="вихідний номер про прийняття">
                   <input
                     class="input"
                     maxlength="50"
@@ -577,14 +562,14 @@
                     [value]="hireNotice().number"
                     (input)="setNotice('HIRE', 'number', $any($event.target).value)"
                   />
-                </app-form-field>
-                <app-form-field label="Дата повідомлення до ТЦК">
-                  <app-date-input
+                </ui-form-field>
+                <ui-form-field label="Дата повідомлення до ТЦК">
+                  <ui-date-input
                     [value]="hireNotice().date"
                     (valueChange)="setNotice('HIRE', 'date', $event)"
                     ariaLabel="Дата повідомлення до ТЦК про прийняття"
                   />
-                </app-form-field>
+                </ui-form-field>
                 @if (hireNoticeError()) {
                   <p class="self-end pb-2 text-xs text-danger sm:col-span-2" role="alert">
                     {{ hireNoticeError() }}
@@ -601,13 +586,9 @@
                   потрапляє в графу 17 списків.
                 </p>
               </div>
-              <button
-                type="button"
-                class="btn btn-secondary py-1.5 cursor-pointer"
-                (click)="addPosition()"
-              >
-                <app-icon name="plus" [size]="14" /> Додати переведення
-              </button>
+              <ui-button (click)="addPosition()" buttonClass="py-1.5" icon="plus">
+                Додати переведення
+              </ui-button>
             </div>
             <div class="space-y-3">
               @for (pos of f.positions; track $index; let i = $index; let last = $last) {
@@ -626,57 +607,51 @@
                       }
                     </p>
                     @if (model().positions.length > 1) {
-                      <button
+                      <ui-icon-button
+                        icon="x"
                         type="button"
-                        class="icon-btn"
                         (click)="removePosition(i)"
-                        aria-label="Видалити посаду"
-                      >
-                        <app-icon name="x" [size]="16" />
-                      </button>
+                        label="Видалити посаду"
+                      />
                     }
                   </div>
                   <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                    <app-form-field
+                    <ui-form-field
                       class="lg:col-span-2"
                       label="Посада"
                       [required]="true"
                       [field]="pos.position"
                     >
                       <input class="input" [formField]="pos.position" />
-                    </app-form-field>
-                    <app-form-field
-                      class="lg:col-span-2"
-                      label="Підрозділ"
-                      [field]="pos.department"
-                    >
+                    </ui-form-field>
+                    <ui-form-field class="lg:col-span-2" label="Підрозділ" [field]="pos.department">
                       <input class="input" [formField]="pos.department" />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-2"
                       label="На посаді з"
                       hint="Дата наказу про призначення чи переведення"
                       [field]="pos.since"
                     >
-                      <app-date-input [formField]="pos.since" ariaLabel="На посаді з" />
-                    </app-form-field>
-                    <app-form-field
+                      <ui-date-input [formField]="pos.since" ariaLabel="На посаді з" />
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-2"
                       label="Документ"
                       [field]="pos.orderDocName"
                     >
                       <input class="input" list="orderDocNames" [formField]="pos.orderDocName" />
-                    </app-form-field>
-                    <app-form-field class="lg:col-span-2" label="Номер" [field]="pos.orderNumber">
+                    </ui-form-field>
+                    <ui-form-field class="lg:col-span-2" label="Номер" [field]="pos.orderNumber">
                       <input class="input" [formField]="pos.orderNumber" />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-2"
                       label="Дата документа"
                       [field]="pos.orderDate"
                     >
-                      <app-date-input [formField]="pos.orderDate" ariaLabel="Дата документа" />
-                    </app-form-field>
+                      <ui-date-input [formField]="pos.orderDate" ariaLabel="Дата документа" />
+                    </ui-form-field>
                   </div>
                 </div>
               }
@@ -688,26 +663,26 @@
               звільнення, а у списках — відмітка «Звільнено з роботи».
             </p>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <app-form-field
+              <ui-form-field
                 label="Дата звільнення"
                 hint="Останній робочий день"
                 [field]="f.dismissalDate"
               >
-                <app-date-input [formField]="f.dismissalDate" ariaLabel="Дата звільнення" />
-              </app-form-field>
+                <ui-date-input [formField]="f.dismissalDate" ariaLabel="Дата звільнення" />
+              </ui-form-field>
               @if (model().dismissalDate) {
-                <app-form-field label="Документ" [field]="f.dismissalOrderDocName">
+                <ui-form-field label="Документ" [field]="f.dismissalOrderDocName">
                   <input class="input" list="orderDocNames" [formField]="f.dismissalOrderDocName" />
-                </app-form-field>
-                <app-form-field label="Номер документа" [field]="f.dismissalOrderNumber">
+                </ui-form-field>
+                <ui-form-field label="Номер документа" [field]="f.dismissalOrderNumber">
                   <input class="input" [formField]="f.dismissalOrderNumber" />
-                </app-form-field>
-                <app-form-field label="Дата документа" [field]="f.dismissalOrderDate">
-                  <app-date-input
+                </ui-form-field>
+                <ui-form-field label="Дата документа" [field]="f.dismissalOrderDate">
+                  <ui-date-input
                     [formField]="f.dismissalOrderDate"
                     ariaLabel="Дата документа про звільнення"
                   />
-                </app-form-field>
+                </ui-form-field>
               }
             </div>
             @if (model().dismissalDate) {
@@ -726,10 +701,7 @@
                     }
                   </div>
                 } @else {
-                  <app-form-field
-                    label="№ повідомлення до ТЦК"
-                    hint="вихідний номер про звільнення"
-                  >
+                  <ui-form-field label="№ повідомлення до ТЦК" hint="вихідний номер про звільнення">
                     <input
                       class="input"
                       maxlength="50"
@@ -740,14 +712,14 @@
                       [value]="dismissalNotice().number"
                       (input)="setNotice('DISMISSAL', 'number', $any($event.target).value)"
                     />
-                  </app-form-field>
-                  <app-form-field label="Дата повідомлення до ТЦК">
-                    <app-date-input
+                  </ui-form-field>
+                  <ui-form-field label="Дата повідомлення до ТЦК">
+                    <ui-date-input
                       [value]="dismissalNotice().date"
                       (valueChange)="setNotice('DISMISSAL', 'date', $event)"
                       ariaLabel="Дата повідомлення до ТЦК про звільнення"
                     />
-                  </app-form-field>
+                  </ui-form-field>
                   @if (dismissalNoticeError()) {
                     <p class="self-end pb-2 text-xs text-danger sm:col-span-2" role="alert">
                       {{ dismissalNoticeError() }}
@@ -786,52 +758,54 @@
 
             <h3 class="mb-3 text-sm font-semibold">Військово-облікові дані</h3>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <app-form-field label="Військове звання" [hint]="rank()?.compositionLabel ?? ''">
-                <app-select
+              <ui-form-field label="Військове звання" [hint]="rank()?.compositionLabel ?? ''">
+                <ui-select
+                  [clearable]="true"
                   [formField]="f.rankCode"
                   [options]="rankOptions()"
                   placeholder="— не вказано —"
                   ariaLabel="Військове звання"
                 />
-              </app-form-field>
-              <app-form-field label="ВОС" [hint]="vosHint()" [field]="f.vos">
+              </ui-form-field>
+              <ui-form-field label="ВОС" [hint]="vosHint()" [field]="f.vos">
                 <input class="input font-mono" [formField]="f.vos" />
-              </app-form-field>
+              </ui-form-field>
               @if (rank() && !isConscript()) {
-                <app-form-field
+                <ui-form-field
                   [label]="categoryLabel()"
                   hint="1 або 2"
                   [field]="f.accountingCategory"
                 >
                   <input class="input" inputmode="numeric" [formField]="f.accountingCategory" />
-                </app-form-field>
+                </ui-form-field>
               }
               @if (isOfficer()) {
-                <app-form-field
+                <ui-form-field
                   class="sm:col-span-2"
                   label="Склад (профіль підготовки)"
                   hint="лише для офіцерів, напр. командний, медичний"
                   [field]="f.trainingProfile"
                 >
                   <input class="input" [formField]="f.trainingProfile" />
-                </app-form-field>
+                </ui-form-field>
               }
-              <app-form-field
+              <ui-form-field
                 class="sm:col-span-2"
                 label="Номер облікового запису в реєстрі «Оберіг»"
                 hint="З «Резерв+» або витягу з «Оберегу»: цифри, літери, «-», «/»"
                 [field]="f.registryNumber"
               >
                 <input class="input font-mono" [formField]="f.registryNumber" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 class="sm:col-span-2"
                 label="ТЦК та СП, де перебуває на обліку"
                 hint="Почніть вводити назву або місто"
                 [field]="f.tckId"
                 [required]="model().militaryRegistered && model().rankCode !== ''"
               >
-                <app-select
+                <ui-select
+                  [clearable]="true"
                   [formField]="f.tckId"
                   [options]="tckOptions()"
                   placeholder="— оберіть —"
@@ -840,109 +814,94 @@
                 @if (tckAutoFilled() && model().tckId) {
                   <p class="mt-1 text-xs text-muted">Підставлено з «Ким виданий» документа</p>
                 }
-              </app-form-field>
-              <app-form-field label="На обліку з" [field]="f.tckRegisteredAt">
-                <app-date-input [formField]="f.tckRegisteredAt" ariaLabel="На обліку з" />
-              </app-form-field>
+              </ui-form-field>
+              <ui-form-field label="На обліку з" [field]="f.tckRegisteredAt">
+                <ui-date-input [formField]="f.tckRegisteredAt" ariaLabel="На обліку з" />
+              </ui-form-field>
             </div>
 
             <div class="mt-7 mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-semibold">Військово-облікові документи</h3>
-              <button
-                type="button"
-                class="btn btn-secondary py-1.5 cursor-pointer"
-                (click)="addDocument()"
-              >
-                <app-icon name="plus" [size]="14" /> Додати документ
-              </button>
+              <ui-button (click)="addDocument()" buttonClass="py-1.5" icon="plus">
+                Додати документ
+              </ui-button>
             </div>
             <div class="space-y-3">
               @for (doc of f.militaryDocuments; track $index; let i = $index) {
                 <div class="rounded-lg border border-line p-3">
                   <div class="mb-2 flex items-center justify-between">
                     <p class="text-xs font-medium text-muted">Документ {{ i + 1 }}</p>
-                    <button
+                    <ui-icon-button
+                      icon="x"
                       type="button"
-                      class="icon-btn"
                       (click)="removeDocument(i)"
-                      aria-label="Видалити документ"
-                    >
-                      <app-icon name="x" [size]="16" />
-                    </button>
+                      label="Видалити документ"
+                    />
                   </div>
                   <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                    <app-form-field
+                    <ui-form-field
                       class="sm:col-span-2 lg:col-span-6"
                       label="Тип документа"
                       [field]="doc.type"
                     >
-                      <app-select
+                      <ui-select
+                        [clearable]="true"
                         [formField]="doc.type"
                         [options]="docTypeOptions()"
                         placeholder="— оберіть тип —"
                         ariaLabel="Тип документа"
                       />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-1"
                       label="Серія"
                       hint="1–3 літери, напр. АА; для єВОД — порожньо"
                       [field]="doc.series"
                     >
                       <input class="input font-mono uppercase" [formField]="doc.series" />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field
                       class="lg:col-span-3"
                       label="Номер"
                       hint="Літери, цифри, «-» та «/»"
                       [field]="doc.number"
                     >
                       <input class="input font-mono" [formField]="doc.number" />
-                    </app-form-field>
-                    <app-form-field
-                      class="lg:col-span-2"
-                      label="Дата видачі"
-                      [field]="doc.issuedAt"
-                    >
-                      <app-date-input
-                        [formField]="doc.issuedAt"
-                        ariaLabel="Дата видачі документа"
-                      />
-                    </app-form-field>
-                    <app-form-field
+                    </ui-form-field>
+                    <ui-form-field class="lg:col-span-2" label="Дата видачі" [field]="doc.issuedAt">
+                      <ui-date-input [formField]="doc.issuedAt" ariaLabel="Дата видачі документа" />
+                    </ui-form-field>
+                    <ui-form-field
                       class="sm:col-span-2 lg:col-span-6"
                       label="Ким виданий"
                       [field]="doc.issuedBy"
                     >
-                      <app-suggest-input
+                      <ui-suggest-input
                         ariaLabel="Ким виданий документ"
                         placeholder="Оберіть ТЦК зі списку або введіть текст"
                         [options]="tckSuggestions()"
                         [formField]="doc.issuedBy"
                       />
-                    </app-form-field>
+                    </ui-form-field>
                     @if (isElectronic(model().militaryDocuments[i].type)) {
-                      <app-form-field
+                      <ui-form-field
                         class="lg:col-span-2"
                         label="Дата формування"
                         [field]="doc.generatedDate"
                       >
-                        <app-date-input
+                        <ui-date-input
                           [formField]="doc.generatedDate"
                           ariaLabel="Дата формування"
                         />
-                      </app-form-field>
-                      <app-form-field
+                      </ui-form-field>
+                      <ui-form-field
                         class="lg:col-span-2"
                         label="Час формування"
                         hint="Лише цифри: 1430 → 14:30"
                         [field]="doc.generatedTime"
                       >
-                        <app-time-input
-                          ariaLabel="Час формування"
-                          [formField]="doc.generatedTime"
-                        />
-                      </app-form-field>
+                        <ui-time-input ariaLabel="Час формування" [formField]="doc.generatedTime" />
+                      </ui-form-field>
                     }
                   </div>
                 </div>
@@ -958,25 +917,26 @@
             @if (!isOfficer() && !isConscript()) {
               <h3 class="mt-7 mb-3 text-sm font-semibold">Придатність</h3>
               <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <app-form-field
+                <ui-form-field
                   class="sm:col-span-2"
                   label="Придатність до військової служби"
                   [field]="f.fitness"
                 >
-                  <app-select
+                  <ui-select
+                    [clearable]="true"
                     [formField]="f.fitness"
                     [options]="fitnessOptions()"
                     placeholder="— не вказано —"
                     ariaLabel="Придатність"
                   />
-                </app-form-field>
-                <app-form-field
+                </ui-form-field>
+                <ui-form-field
                   class="sm:col-span-2"
                   label="Графа, пункт наказу"
                   [field]="f.fitnessBasis"
                 >
                   <input class="input" [formField]="f.fitnessBasis" />
-                </app-form-field>
+                </ui-form-field>
               </div>
             }
 
@@ -986,21 +946,21 @@
                 Для працівників з відстрочкою: коли пройшов ВЛК і коли наступна.
               </p>
               <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <app-form-field
+                <ui-form-field
                   label="Дата проходження ВЛК"
                   hint="Дата з довідки ВЛК"
                   [field]="f.fitnessDate"
                 >
-                  <app-date-input [formField]="f.fitnessDate" ariaLabel="Дата проходження ВЛК" />
-                </app-form-field>
+                  <ui-date-input [formField]="f.fitnessDate" ariaLabel="Дата проходження ВЛК" />
+                </ui-form-field>
                 @if (withDeferral()) {
-                  <app-form-field
+                  <ui-form-field
                     label="Дата наступного ВЛК"
                     hint="Якщо ВЛК призначила повторний огляд"
                     [field]="f.nextVlkDate"
                   >
-                    <app-date-input [formField]="f.nextVlkDate" ariaLabel="Дата наступного ВЛК" />
-                  </app-form-field>
+                    <ui-date-input [formField]="f.nextVlkDate" ariaLabel="Дата наступного ВЛК" />
+                  </ui-form-field>
                 }
               </div>
             }
@@ -1058,38 +1018,38 @@
                           Достатньо відмітки. Поля нижче — необов’язкові, заповніть, коли будуть
                           відомості. Працівник не враховується у квоті підприємства.
                         </p>
-                        <app-form-field
+                        <ui-form-field
                           label="Юридична особа"
                           hint="Хто бронював, якщо не ваше підприємство"
                           [field]="f.reservedByName"
                         >
                           <input class="input" [formField]="f.reservedByName" />
-                        </app-form-field>
-                        <app-form-field label="ЄДРПОУ" hint="8 цифр" [field]="f.reservedByEdrpou">
+                        </ui-form-field>
+                        <ui-form-field label="ЄДРПОУ" hint="8 цифр" [field]="f.reservedByEdrpou">
                           <input
                             class="input font-mono"
                             inputmode="numeric"
                             [formField]="f.reservedByEdrpou"
                           />
-                        </app-form-field>
+                        </ui-form-field>
                       }
-                      <app-form-field
+                      <ui-form-field
                         label="Заброньовано до"
                         [required]="model().reservedBy !== 'OTHER'"
                         hint="Строк із рішення про бронювання"
                         [field]="f.reservationUntil"
                       >
-                        <app-date-input
+                        <ui-date-input
                           [formField]="f.reservationUntil"
                           ariaLabel="Заброньовано до"
                         />
-                      </app-form-field>
-                      <app-form-field
+                      </ui-form-field>
+                      <ui-form-field
                         label="№ посвідчення (спецоблік)"
                         [field]="f.specialAccountingCertificate"
                       >
                         <input class="input" [formField]="f.specialAccountingCertificate" />
-                      </app-form-field>
+                      </ui-form-field>
                     </div>
                   }
                 }
@@ -1147,28 +1107,28 @@
                   </fieldset>
 
                   @if (!model().reserved && model().deferralKind === 'CONSCRIPTION') {
-                    <app-form-field
+                    <ui-form-field
                       label="Підстава відстрочки від строкової служби"
                       hint="норма закону"
                       [required]="true"
                       [field]="f.deferralConscriptionBasis"
                     >
                       <input class="input" [formField]="f.deferralConscriptionBasis" />
-                    </app-form-field>
-                    <app-form-field label="Відстрочка до" [field]="f.deferralUntil">
-                      <app-date-input [formField]="f.deferralUntil" ariaLabel="Відстрочка до" />
-                    </app-form-field>
+                    </ui-form-field>
+                    <ui-form-field label="Відстрочка до" [field]="f.deferralUntil">
+                      <ui-date-input [formField]="f.deferralUntil" ariaLabel="Відстрочка до" />
+                    </ui-form-field>
                   }
 
                   @if (!model().reserved && model().deferralKind === 'MOBILIZATION') {
-                    <app-form-field
+                    <ui-form-field
                       label="Підстава відстрочки від мобілізації"
                       hint="пункт, частина, стаття закону"
                       [required]="true"
                       [field]="f.deferralMobilizationBasis"
                     >
                       <input class="input" [formField]="f.deferralMobilizationBasis" />
-                    </app-form-field>
+                    </ui-form-field>
                     <fieldset>
                       <legend class="label">Строк відстрочки</legend>
                       <div class="flex flex-col gap-1.5 text-sm">
@@ -1214,9 +1174,9 @@
                         }
                       </p>
                     } @else {
-                      <app-form-field label="Відстрочка до" [field]="f.deferralUntil">
-                        <app-date-input [formField]="f.deferralUntil" ariaLabel="Відстрочка до" />
-                      </app-form-field>
+                      <ui-form-field label="Відстрочка до" [field]="f.deferralUntil">
+                        <ui-date-input [formField]="f.deferralUntil" ariaLabel="Відстрочка до" />
+                      </ui-form-field>
                     }
                   }
 
@@ -1242,61 +1202,61 @@
               <section class="rounded-xl border border-line p-4" aria-labelledby="sub-reserve">
                 <h3 id="sub-reserve" class="mb-3 text-sm font-semibold">Служба в резерві</h3>
                 <div class="space-y-3">
-                  <app-form-field
+                  <ui-form-field
                     label="№ команди (військової частини)"
                     hint="Заповнено ⇒ резервіст"
                     [field]="f.reserveTeamNumber"
                   >
                     <input class="input font-mono" [formField]="f.reserveTeamNumber" />
-                  </app-form-field>
-                  <app-form-field
+                  </ui-form-field>
+                  <ui-form-field
                     label="Мобілізаційне розпорядження від"
                     [field]="f.mobilizationOrderDate"
                   >
-                    <app-date-input
+                    <ui-date-input
                       [formField]="f.mobilizationOrderDate"
                       ariaLabel="Мобілізаційне розпорядження від"
                     />
-                  </app-form-field>
+                  </ui-form-field>
                 </div>
               </section>
             </div>
 
             <h3 class="mt-7 mb-3 text-sm font-semibold">Мобілізація</h3>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <app-form-field
+              <ui-form-field
                 label="Дата мобілізації"
                 hint="Дата зарахування до військової частини"
                 [field]="f.mobilizedAt"
               >
-                <app-date-input [formField]="f.mobilizedAt" ariaLabel="Дата мобілізації" />
-              </app-form-field>
-              <app-form-field label="Наказ про увільнення №" [field]="f.mobilizationReleaseOrder">
+                <ui-date-input [formField]="f.mobilizedAt" ariaLabel="Дата мобілізації" />
+              </ui-form-field>
+              <ui-form-field label="Наказ про увільнення №" [field]="f.mobilizationReleaseOrder">
                 <input class="input" [formField]="f.mobilizationReleaseOrder" />
-              </app-form-field>
-              <app-form-field label="Дата демобілізації" [field]="f.demobilizedAt">
-                <app-date-input [formField]="f.demobilizedAt" ariaLabel="Дата демобілізації" />
-              </app-form-field>
-              <app-form-field label="Наказ про допуск №" [field]="f.readmissionOrder">
+              </ui-form-field>
+              <ui-form-field label="Дата демобілізації" [field]="f.demobilizedAt">
+                <ui-date-input [formField]="f.demobilizedAt" ariaLabel="Дата демобілізації" />
+              </ui-form-field>
+              <ui-form-field label="Наказ про допуск №" [field]="f.readmissionOrder">
                 <input class="input" [formField]="f.readmissionOrder" />
-              </app-form-field>
-              <app-form-field
+              </ui-form-field>
+              <ui-form-field
                 class="sm:col-span-2 lg:col-span-4"
                 label="Відомості про проходження військової служби"
                 [field]="f.militaryServiceInfo"
               >
                 <textarea class="input min-h-20" [formField]="f.militaryServiceInfo"></textarea>
-              </app-form-field>
+              </ui-form-field>
             </div>
           }
 
           @case ('notes') {
-            <app-form-field
+            <ui-form-field
               label="Примітки (внутрішні, у документи не потрапляють)"
               [field]="f.notes"
             >
               <textarea class="input min-h-40" [formField]="f.notes"></textarea>
-            </app-form-field>
+            </ui-form-field>
           }
         }
       </div>
@@ -1344,15 +1304,16 @@
       }
     </span>
     <span class="flex-1"></span>
-    <button type="button" class="btn btn-secondary" (click)="cancel()">Скасувати</button>
-    <button
-      [uiBusy]="f().submitting()"
+    <ui-button (click)="cancel()">Скасувати</ui-button>
+    <ui-button
+      variant="primary"
+      [busy]="f().submitting()"
       type="submit"
-      class="btn btn-primary px-5"
       [disabled]="f().submitting()"
+      buttonClass="px-5"
+      icon="check"
     >
-      <app-icon name="check" />
       {{ f().submitting() ? 'Збереження…' : isEdit() ? 'Зберегти зміни' : 'Створити картку' }}
-    </button>
+    </ui-button>
   </div>
 </form>

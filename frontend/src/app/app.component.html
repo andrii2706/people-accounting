@@ -2,10 +2,10 @@
 <router-outlet />
 <!-- the snackbars and the questions load on the first use: the first page stays light -->
 @defer (when toasts.toasts().length) {
-  <app-snackbar-host />
+  <ui-toast-host />
 }
 @defer (when confirm.request()) {
-  <app-confirm-host />
+  <ui-confirm-host />
 }
 <ui-long-action-host />
 <!-- the loaders of actions (the bar at the top) and of leaving for the portal / another module -->

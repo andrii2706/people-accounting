@@ -5,7 +5,6 @@ import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { EmployeesService } from '../../../shared/services/employees.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { todayIso } from '../../../shared/utils/date.utils';
 import {
   authStub,
@@ -17,6 +16,7 @@ import {
 import { ContactsDialogComponent } from './contacts-dialog/contacts-dialog.component';
 import { PassportDialogComponent } from './passport-dialog/passport-dialog.component';
 import { TckDialogComponent } from './tck-dialog/tck-dialog.component';
+import { UiToastService } from '@mr/ui';
 
 let update: ReturnType<typeof vi.fn>;
 let toast: ReturnType<typeof toastStub>;
@@ -31,7 +31,7 @@ beforeEach(() => {
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: EmployeesService, useValue: { update } },
-      { provide: ToastService, useValue: toast },
+      { provide: UiToastService, useValue: toast },
       { provide: DictionariesService, useValue: dict },
       { provide: AuthService, useValue: authStub() },
     ],

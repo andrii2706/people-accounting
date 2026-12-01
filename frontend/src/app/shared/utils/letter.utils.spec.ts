@@ -1,6 +1,12 @@
 import type { EmployeeDetails } from '../interfaces/employee.interface';
-import type { EmployeeNotice } from '../interfaces/letter.interface';
+import type { EmployeeNotice, LetterDetails } from '../interfaces/letter.interface';
 import {
+  deliveryForm,
+  deliveryMethodText,
+  deliveryState,
+  deliveryUpdate,
+  markSentRequest,
+  receivedText,
   externalNoticeType,
   staffNoticeError,
   staffNoticeRequest,
@@ -143,6 +149,72 @@ describe('the notice typed in the card form', () => {
       changeType: 'DISMISSAL',
       effectiveDate: '2026-11-20',
       description: 'про звільнення з роботи',
+    });
+  });
+});
+
+describe('передача листа в ТЦК', () => {
+  const SENT = { status: 'SENT' as const, sentAt: '2026-11-21T10:00:00Z' };
+  const LETTER = {
+    ...SENT,
+    sentMethod: 'POST',
+    sentTrack: 'RR1UA',
+    receivedNumber: '',
+    receivedDate: null,
+  } as unknown as LetterDetails;
+
+  it('стан: чернетка → передано → є файл → отримано ТЦК', () => {
+    expect(deliveryState({ status: 'DRAFT' })).toBe('draft');
+    expect(deliveryState(SENT)).toBe('sent');
+    expect(deliveryState({ ...SENT, proofCount: 2 })).toBe('proof');
+    expect(deliveryState({ ...SENT, proofCount: 2, receivedNumber: '45' })).toBe('received');
+    expect(deliveryState({ ...SENT, receivedDate: '2026-11-25' })).toBe('received');
+  });
+
+  it('тексти: спосіб і трек-номер, вхідний № і дата', () => {
+    expect(deliveryMethodText({ ...SENT, sentMethod: 'POST', sentTrack: 'RR1UA' })).toBe(
+      'Укрпошта · RR1UA',
+    );
+    expect(deliveryMethodText({ ...SENT, sentMethod: 'HAND' })).toBe('Нарочно');
+    expect(deliveryMethodText(SENT)).toBe('');
+    expect(receivedText({ ...SENT, receivedNumber: '45', receivedDate: '2026-11-25' })).toBe(
+      'вх. № 45 від 25.11.2026',
+    );
+    expect(receivedText({ ...SENT, receivedDate: '2026-11-25' })).toBe('отримано від 25.11.2026');
+    expect(receivedText(SENT)).toBe('');
+  });
+
+  it('позначити переданим: спосіб обов’язковий; трек лише де він є; дата — коли не сьогодні', () => {
+    const form = {
+      method: '',
+      track: ' x ',
+      sentDate: '2026-11-21',
+      receivedNumber: '',
+      receivedDate: '',
+    } as const;
+    expect(markSentRequest({ ...form }, '2026-11-21')).toBeNull();
+    expect(markSentRequest({ ...form, method: 'POST' }, '2026-11-21')).toEqual({
+      method: 'POST',
+      track: 'x',
+    });
+    expect(markSentRequest({ ...form, method: 'HAND' }, '2026-11-22')).toEqual({
+      method: 'HAND',
+      sentDate: '2026-11-21',
+    });
+  });
+
+  it('зміни передачі: лише те, що змінилося', () => {
+    const form = deliveryForm(LETTER);
+    expect(deliveryUpdate(form, LETTER)).toEqual({});
+    expect(
+      deliveryUpdate({ ...form, receivedNumber: ' 45 ', receivedDate: '2026-11-25' }, LETTER),
+    ).toEqual({
+      receivedNumber: '45',
+      receivedDate: '2026-11-25',
+    });
+    expect(deliveryUpdate({ ...form, method: 'HAND' }, LETTER)).toEqual({
+      method: 'HAND',
+      track: '',
     });
   });
 });

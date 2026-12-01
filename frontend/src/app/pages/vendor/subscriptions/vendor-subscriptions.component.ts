@@ -1,7 +1,4 @@
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
-import { ActionsMenuComponent } from '../../../shared/components/actions-menu/actions-menu.component';
 import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import {
   INVOICE_STATUS_LABELS,
@@ -14,13 +11,18 @@ import type {
   VendorSubscriptionRow,
 } from '../../../shared/interfaces/subscription.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
-import { ToastService } from '../../../shared/services/toast.service';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { money } from '../../../shared/utils/money.utils';
 import { parsePrice } from '../../../shared/utils/pricing.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiConfirmService,
+  UiDateInputComponent,
+  UiMenuComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * The vendor: who signed up, their plan and term; a longer free period, an invoice by hand (Enterprise),
@@ -29,13 +31,13 @@ import { UiBusyDirective } from '@mr/ui';
 @Component({
   selector: 'app-vendor-subscriptions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBusyDirective, UaDatePipe, DateInputComponent, ActionsMenuComponent],
+  imports: [UaDatePipe, UiDateInputComponent, UiMenuComponent, UiButtonComponent],
   templateUrl: './vendor-subscriptions.component.html',
 })
 export class VendorSubscriptionsComponent {
-  private readonly dialogs = inject(ConfirmService);
+  private readonly dialogs = inject(UiConfirmService);
   private readonly service = inject(VendorBillingService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly refresh = injectRouteRefresh();
 
   /** vendorSubscriptionsResolver */

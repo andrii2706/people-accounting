@@ -17,12 +17,7 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { todayIso } from '../../../shared/utils/date.utils';
-import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
 import { PersonAccessComponent } from '../person-access/person-access.component';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
@@ -34,7 +29,6 @@ import type {
 } from '../../../shared/interfaces/legal-entity.interface';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { LegalEntitiesService } from '../../../shared/services/legal-entities.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import {
   applyRegistry,
@@ -45,7 +39,16 @@ import {
   youControlUrl,
 } from '../../../shared/utils/legal-entity.utils';
 import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiPhoneInputComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * A legal entity: requisites (can be pulled from the free ЄДР service), the head and the person
@@ -55,23 +58,24 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-legal-entity-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PageHeaderComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
-    PhoneInputComponent,
-    DateInputComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
+    UiPhoneInputComponent,
+    UiDateInputComponent,
     PersonAccessComponent,
     RouterLink,
     UaDateTimePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './legal-entity-form.component.html',
 })
 export class LegalEntityFormComponent {
   private readonly service = inject(LegalEntitiesService);
   private readonly dict = inject(DictionariesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
   private readonly organizationService = inject(OrganizationService);
   protected readonly auth = inject(AuthService);

@@ -1,4 +1,4 @@
-<app-modal
+<ui-modal
   [open]="open()"
   heading="Змінити ТЦК (місце обліку)"
   [wide]="true"
@@ -8,20 +8,21 @@
     {{ employee().derived.fullName }} · зараз: {{ current() }}
   </p>
   <form id="tck-form" class="grid gap-4 py-2 sm:grid-cols-2" novalidate (submit)="save($event)">
-    <app-form-field
+    <ui-form-field
       class="sm:col-span-2"
       label="Новий ТЦК та СП"
       hint="Почніть вводити назву або місто"
       [required]="true"
       [field]="form.tckId"
     >
-      <app-select
+      <ui-select
+        [clearable]="true"
         [formField]="form.tckId"
         [options]="tckOptions()"
         placeholder="— оберіть —"
         ariaLabel="Новий ТЦК та СП"
       />
-    </app-form-field>
+    </ui-form-field>
     @if (auth.canEdit() && !adding()) {
       <p class="-mt-2 text-sm sm:col-span-2">
         <button
@@ -29,7 +30,7 @@
           class="inline-flex cursor-pointer items-center gap-1 font-semibold text-brand-700 hover:underline"
           (click)="openAdding()"
         >
-          <app-icon name="plus" [size]="14" /> Немає в довіднику — додати ТЦК
+          <ui-icon name="plus" [size]="14" /> Немає в довіднику — додати ТЦК
         </button>
       </p>
     }
@@ -58,20 +59,20 @@
         </div>
       </dl>
     }
-    <app-form-field
+    <ui-form-field
       label="На обліку з"
       hint="Дата постановки на облік у новому ТЦК"
       [required]="true"
       [field]="form.tckRegisteredAt"
     >
-      <app-date-input [formField]="form.tckRegisteredAt" ariaLabel="На обліку з" />
-    </app-form-field>
-    <app-form-field label="Підстава" hint="Напр. військово-обліковий документ" [field]="form.basis">
+      <ui-date-input [formField]="form.tckRegisteredAt" ariaLabel="На обліку з" />
+    </ui-form-field>
+    <ui-form-field label="Підстава" hint="Напр. військово-обліковий документ" [field]="form.basis">
       <input class="input" [formField]="form.basis" />
-    </app-form-field>
+    </ui-form-field>
     @if (employee().tck) {
       <p class="flex gap-2 rounded-xl border border-info/30 bg-info/10 p-3 text-sm sm:col-span-2">
-        <app-icon name="clock" [size]="16" class="mt-0.5 shrink-0 text-info" />
+        <ui-icon name="clock" [size]="16" class="mt-0.5 shrink-0 text-info" />
         <span
           >Попередній ТЦК ({{ current() }}) лишиться в історії картки. Нові листи підуть уже до
           нового.</span
@@ -87,62 +88,55 @@
       (submit)="addTck($event)"
     >
       <p class="text-sm font-semibold sm:col-span-2">Новий ТЦК у довідник</p>
-      <app-form-field class="sm:col-span-2" label="Назва" [required]="true" [field]="tckForm.name">
+      <ui-form-field class="sm:col-span-2" label="Назва" [required]="true" [field]="tckForm.name">
         <input class="input" [formField]="tckForm.name" />
-      </app-form-field>
-      <app-form-field
+      </ui-form-field>
+      <ui-form-field
         class="sm:col-span-2"
         label="Назва в родовому відмінку"
         hint="Для «Керівнику …», напр. Сихівського РТЦК та СП"
         [field]="tckForm.nameGenitive"
       >
         <input class="input" [formField]="tckForm.nameGenitive" />
-      </app-form-field>
-      <app-form-field label="Індекс" [field]="tckForm.postalCode">
+      </ui-form-field>
+      <ui-form-field label="Індекс" [field]="tckForm.postalCode">
         <input class="input font-mono" inputmode="numeric" [formField]="tckForm.postalCode" />
-      </app-form-field>
-      <app-form-field label="Адреса" [field]="tckForm.address">
+      </ui-form-field>
+      <ui-form-field label="Адреса" [field]="tckForm.address">
         <input class="input" [formField]="tckForm.address" />
-      </app-form-field>
-      <app-form-field label="Телефон" [field]="tckForm.phone">
+      </ui-form-field>
+      <ui-form-field label="Телефон" [field]="tckForm.phone">
         <input class="input" [formField]="tckForm.phone" />
-      </app-form-field>
-      <app-form-field label="Email" [field]="tckForm.email">
+      </ui-form-field>
+      <ui-form-field label="Email" [field]="tckForm.email">
         <input class="input" type="email" [formField]="tckForm.email" />
-      </app-form-field>
+      </ui-form-field>
       <div class="flex gap-2 sm:col-span-2">
-        <button
+        <ui-button
+          variant="primary"
+          size="sm"
           type="submit"
-          class="btn btn-primary btn-sm cursor-pointer"
-          [uiBusy]="savingTck()"
+          [busy]="savingTck()"
           [disabled]="savingTck()"
         >
           Додати до довідника
-        </button>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm cursor-pointer"
-          (click)="adding.set(false)"
-        >
-          Скасувати
-        </button>
+        </ui-button>
+        <ui-button variant="ghost" size="sm" (click)="adding.set(false)"> Скасувати </ui-button>
       </div>
     </form>
   }
   <div class="mb-3"><app-tck-matches [tckId]="added()" /></div>
 
   <div modal-footer>
-    <button type="button" class="btn btn-secondary cursor-pointer" (click)="closed.emit()">
-      Скасувати
-    </button>
-    <button
+    <ui-button (click)="closed.emit()"> Скасувати </ui-button>
+    <ui-button
+      variant="primary"
       type="submit"
       form="tck-form"
-      class="btn btn-primary cursor-pointer"
-      [uiBusy]="saving()"
+      [busy]="saving()"
       [disabled]="saving()"
     >
       Зберегти
-    </button>
+    </ui-button>
   </div>
-</app-modal>
+</ui-modal>

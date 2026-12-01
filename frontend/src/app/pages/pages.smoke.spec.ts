@@ -9,7 +9,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../shared/services/auth.service';
 import { DictionariesService } from '../shared/services/dictionaries.service';
-import { ToastService } from '../shared/services/toast.service';
 import { authStub, dictionariesStub, listItem, toastStub } from '../testing/fixtures.testing';
 import { DEFAULT_LABEL_SETTINGS } from '../shared/constants/label-settings.constants';
 import { DEFAULT_LETTERHEAD_SETTINGS } from '../shared/constants/letterhead.constants';
@@ -44,6 +43,7 @@ import { OperationalComponent } from './reports/operational/operational.componen
 import { SecurityComponent } from './settings/security/security.component';
 import { SignupsComponent } from './settings/signups/signups.component';
 import { VendorLayoutComponent } from './vendor/vendor-layout/vendor-layout.component';
+import { UiToastService } from '@mr/ui';
 
 const ROW = {
   code: '1.',
@@ -309,7 +309,7 @@ beforeEach(() => {
       provideHttpClientTesting(),
       { provide: AuthService, useValue: authStub() },
       { provide: DictionariesService, useValue: dictionariesStub() },
-      { provide: ToastService, useValue: toastStub() },
+      { provide: UiToastService, useValue: toastStub() },
     ],
   });
 });

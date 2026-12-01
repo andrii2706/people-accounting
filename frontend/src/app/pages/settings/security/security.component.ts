@@ -1,7 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import type { SelectOption } from '../../../shared/interfaces/ui.interface';
 import {
   SECURITY_KIND_GROUPS,
@@ -20,7 +17,13 @@ import { AuthService } from '../../../shared/services/auth.service';
 import { SecurityService } from '../../../shared/services/security.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { securityDetails, sha256Hex } from '../../../shared/utils/security.utils';
-import { UiSkeletonListComponent } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiSkeletonListComponent,
+} from '@mr/ui';
 
 /**
  * Settings → «Безпека»: what looked like a break-in or a leak (with the letters that went out about it),
@@ -31,10 +34,11 @@ import { UiSkeletonListComponent } from '@mr/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     UiSkeletonListComponent,
-    PageHeaderComponent,
-    IconComponent,
-    SelectComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
+    UiSelectComponent,
     UaDateTimePipe,
+    UiButtonComponent,
   ],
   templateUrl: './security.component.html',
 })

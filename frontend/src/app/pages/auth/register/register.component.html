@@ -17,7 +17,7 @@
       <p class="mt-4 text-xs text-muted">
         Реквізити юрособи вже внесено з ЄДР — перевірте їх у налаштуваннях.
       </p>
-      <a routerLink="/login" class="btn btn-primary mt-6 w-full cursor-pointer">До входу</a>
+      <a uiButton="primary" class="mt-6 w-full" routerLink="/login">До входу</a>
     } @else if (info.isLoading()) {
       <ui-page-loader label="Відкриваємо реєстрацію…" [full]="false" />
     } @else if (!info.value()?.enabled) {
@@ -25,7 +25,7 @@
       <p class="mt-2 text-sm text-muted">
         Самостійна реєстрація зараз недоступна. Щоб отримати доступ, зверніться до постачальника.
       </p>
-      <a routerLink="/login" class="btn btn-primary mt-6 w-full cursor-pointer">До входу</a>
+      <a uiButton="primary" class="mt-6 w-full" routerLink="/login">До входу</a>
     } @else if (statement(); as s) {
       <p class="text-xs font-medium text-muted">Крок 2/2 · підпис КЕП</p>
       <h1 class="mt-1 text-2xl font-semibold tracking-tight">Підпишіть заяву</h1>
@@ -54,14 +54,9 @@
           {{ error() }}
         </p>
       }
-      <button
-        type="button"
-        class="btn btn-ghost mt-4 cursor-pointer"
-        [disabled]="checking()"
-        (click)="restart()"
-      >
+      <ui-button class="mt-4" variant="ghost" [disabled]="checking()" (click)="restart()">
         Змінити код або email
-      </button>
+      </ui-button>
     } @else {
       <p class="text-xs font-medium text-muted">Крок 1/2 · дані</p>
       <h1 class="mt-1 text-2xl font-semibold tracking-tight">Реєстрація компанії</h1>
@@ -70,7 +65,7 @@
         користувачів додасте вже в системі.
       </p>
       <form class="space-y-4" (submit)="onSubmit($event)" novalidate>
-        <app-form-field
+        <ui-form-field
           label="Код ЄДРПОУ юридичної особи"
           [required]="true"
           hint="8 цифр; реквізити й керівника буде взято з ЄДР"
@@ -82,15 +77,15 @@
             autocomplete="off"
             [formField]="registerForm.edrpou"
           />
-        </app-form-field>
-        <app-form-field
+        </ui-form-field>
+        <ui-form-field
           label="Робочий email керівника"
           [required]="true"
           hint="Сюди прийде тимчасовий пароль; це ваш логін"
           [field]="registerForm.email"
         >
           <input class="input" type="email" autocomplete="email" [formField]="registerForm.email" />
-        </app-form-field>
+        </ui-form-field>
         <!-- people do not see this field; bots fill it -->
         <div class="hidden" aria-hidden="true">
           <label
@@ -128,14 +123,16 @@
             {{ error() }}
           </p>
         }
-        <button
-          [uiBusy]="registerForm().submitting()"
+        <ui-button
+          class="w-full"
+          variant="primary"
+          [busy]="registerForm().submitting()"
           type="submit"
-          class="btn btn-primary w-full cursor-pointer py-2.5"
           [disabled]="registerForm().submitting()"
+          buttonClass="py-2.5"
         >
           {{ registerForm().submitting() ? 'Формуємо…' : 'Далі — підписати КЕП' }}
-        </button>
+        </ui-button>
       </form>
       <p class="mt-6 text-center text-sm text-muted">
         Вже є обліковий запис?
@@ -145,5 +142,5 @@
       </p>
     }
   </section>
-  <app-copyright class="py-6" />
+  <ui-copyright class="py-6" />
 </div>

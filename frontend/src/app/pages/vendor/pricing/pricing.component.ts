@@ -9,28 +9,30 @@ import {
   submit,
   validate,
 } from '@angular/forms/signals';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
 import type {
   BillingSettingsView,
   PricingForm,
 } from '../../../shared/interfaces/subscription.interface';
-import { ToastService } from '../../../shared/services/toast.service';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { parsePrice, pricingToForm } from '../../../shared/utils/pricing.utils';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiFormFieldComponent,
+  UiPhoneInputComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /** The vendor: the requisites of ТОВ «ПАВ ІТ» on the invoices and the agreement, the prices, the terms. */
 @Component({
   selector: 'app-pricing',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBusyDirective, FormField, FormFieldComponent, PhoneInputComponent],
+  imports: [FormField, UiFormFieldComponent, UiPhoneInputComponent, UiButtonComponent],
   templateUrl: './pricing.component.html',
 })
 export class PricingComponent {
   private readonly service = inject(VendorBillingService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   /** billingSettingsResolver */
   readonly settings = input.required<BillingSettingsView>();

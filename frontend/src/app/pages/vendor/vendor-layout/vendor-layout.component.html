@@ -2,16 +2,14 @@
   <div class="flex items-center justify-between gap-3 px-4 py-4 sm:px-6">
     <div class="flex items-center gap-3">
       <span class="grid size-9 place-items-center rounded-[10px] bg-brand-600 text-on-brand"
-        ><app-icon name="shield" [size]="18"
+        ><ui-icon name="shield" [size]="18"
       /></span>
       <div class="leading-tight">
         <p class="font-semibold">Військовий облік</p>
         <p class="text-xs text-muted">Постачальник · {{ auth.user()?.fullName }}</p>
       </div>
     </div>
-    <button type="button" class="btn btn-ghost cursor-pointer" (click)="auth.logout()">
-      <app-icon name="logout" /> Вийти
-    </button>
+    <ui-button variant="ghost" (click)="auth.logout()" icon="logout"> Вийти </ui-button>
   </div>
   <nav class="flex gap-1 overflow-x-auto px-4 sm:px-6" aria-label="Розділи постачальника">
     @for (t of tabs; track t.path) {
@@ -32,4 +30,4 @@
 >
   <router-outlet />
 </main>
-<app-copyright class="pb-6" />
+<ui-copyright class="pb-6" />

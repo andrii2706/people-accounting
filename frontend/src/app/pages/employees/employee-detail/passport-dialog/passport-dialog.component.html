@@ -1,4 +1,4 @@
-<app-modal [open]="open()" heading="Новий паспорт" [wide]="true" (closed)="closed.emit()">
+<ui-modal [open]="open()" heading="Новий паспорт" [wide]="true" (closed)="closed.emit()">
   <p modal-lead class="mt-1 text-sm text-muted">
     {{ employee().derived.fullName }} · старий паспорт лишиться в історії картки
   </p>
@@ -42,27 +42,27 @@
       </div>
     </div>
     @if (!isIdCard()) {
-      <app-form-field
+      <ui-form-field
         label="Серія"
         hint="дві літери кирилицею"
         [required]="true"
         [field]="form.passportSeries"
       >
         <input class="input font-mono uppercase" [formField]="form.passportSeries" />
-      </app-form-field>
+      </ui-form-field>
     }
-    <app-form-field
+    <ui-form-field
       label="Номер"
       [hint]="isIdCard() ? '9 цифр' : '6 цифр'"
       [required]="true"
       [field]="form.passportNumber"
     >
       <input class="input font-mono" inputmode="numeric" [formField]="form.passportNumber" />
-    </app-form-field>
-    <app-form-field label="Дата видачі" [required]="true" [field]="form.passportIssuedAt">
-      <app-date-input [formField]="form.passportIssuedAt" ariaLabel="Дата видачі паспорта" />
-    </app-form-field>
-    <app-form-field
+    </ui-form-field>
+    <ui-form-field label="Дата видачі" [required]="true" [field]="form.passportIssuedAt">
+      <ui-date-input [formField]="form.passportIssuedAt" ariaLabel="Дата видачі паспорта" />
+    </ui-form-field>
+    <ui-form-field
       [class.sm:col-span-2]="isIdCard()"
       label="Ким виданий"
       [hint]="isIdCard() ? 'код органу, 4 цифри, напр. 4610' : 'назва органу, що видав'"
@@ -70,18 +70,18 @@
       [field]="form.passportIssuedBy"
     >
       <input class="input" [class.font-mono]="isIdCard()" [formField]="form.passportIssuedBy" />
-    </app-form-field>
-    <app-form-field
+    </ui-form-field>
+    <ui-form-field
       label="Дата зміни"
       hint="Підставляємо дату видачі"
       [required]="true"
       [field]="form.effectiveDate"
     >
-      <app-date-input [formField]="form.effectiveDate" ariaLabel="Дата зміни" />
-    </app-form-field>
-    <app-form-field label="Підстава" hint="Порожньо — «паспорт № …»" [field]="form.basis">
+      <ui-date-input [formField]="form.effectiveDate" ariaLabel="Дата зміни" />
+    </ui-form-field>
+    <ui-form-field label="Підстава" hint="Порожньо — «паспорт № …»" [field]="form.basis">
       <input class="input" [formField]="form.basis" />
-    </app-form-field>
+    </ui-form-field>
     <div class="rounded-xl border border-line p-3 sm:col-span-2">
       <p class="mb-2 text-[13px] font-semibold">Повідомлення до ТЦК</p>
       <label class="flex cursor-pointer items-start gap-2 text-sm">
@@ -114,18 +114,16 @@
     </div>
   </form>
   <div modal-footer>
-    <button type="button" class="btn btn-secondary cursor-pointer" (click)="closed.emit()">
-      Скасувати
-    </button>
-    <button
+    <ui-button (click)="closed.emit()"> Скасувати </ui-button>
+    <ui-button
+      variant="primary"
       type="submit"
       form="passport-form"
-      class="btn btn-primary cursor-pointer"
-      [uiBusy]="saving()"
+      [busy]="saving()"
       [disabled]="saving()"
+      icon="send"
     >
-      <app-icon name="send" [size]="16" />
       {{ model().notify ? 'Зберегти й додати повідомлення' : 'Зберегти' }}
-    </button>
+    </ui-button>
   </div>
-</app-modal>
+</ui-modal>

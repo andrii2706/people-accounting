@@ -24,7 +24,7 @@
       aria-label="Закрити панель"
       (click)="closed.emit()"
     >
-      <app-icon name="x" [size]="16" />
+      <ui-icon name="x" [size]="16" />
     </button>
   </div>
 
@@ -129,6 +129,8 @@
   }
 
   <div class="mt-auto flex gap-2 pt-2">
-    <a [routerLink]="['/employees', item().id]" class="btn btn-primary flex-1">Відкрити картку</a>
+    <a uiButton="primary" class="flex-1" [routerLink]="['/employees', item().id]"
+      >Відкрити картку</a
+    >
   </div>
 </aside>

@@ -1,14 +1,12 @@
-<app-page-header
+<ui-page-header
   [eyebrow]="data().entityName"
   title="Наклейки на конверти"
   subtitle="Як друкуються «Відправник / Отримувач» листів цієї юрособи: на аркуші A4 або прямо на конверті. Діє і для .docx, і для друку з застосунку."
 >
-  <a
-    [routerLink]="['/settings/legal-entities', data().entityId]"
-    class="btn btn-ghost cursor-pointer"
-    ><app-icon name="arrowLeft" /> До юрособи</a
+  <a uiButton="ghost" [routerLink]="['/settings/legal-entities', data().entityId]"
+    ><ui-icon name="arrowLeft" /> До юрособи</a
   >
-</app-page-header>
+</ui-page-header>
 
 <form
   class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_560px]"
@@ -35,10 +33,7 @@
             [attr.aria-pressed]="model().mode === m.value"
             (click)="set('mode', m.value)"
           >
-            <app-icon
-              [name]="m.value === 'SHEET' ? 'file' : 'mail'"
-              class="mt-0.5 text-brand-600"
-            />
+            <ui-icon [name]="m.value === 'SHEET' ? 'file' : 'mail'" class="mt-0.5 text-brand-600" />
             <span>
               <span class="block font-medium">{{ m.label }}</span>
               <span class="block text-xs text-muted">{{ m.hint }}</span>
@@ -167,41 +162,40 @@
               }
             </div>
           </div>
-          <app-form-field label="Наклейок у рядку">
-            <app-select
+          <ui-form-field label="Наклейок у рядку">
+            <ui-select
               ariaLabel="Наклейок у рядку"
-              [clearable]="false"
               [options]="columnOptions"
               [value]="'' + model().columns"
               (valueChange)="set('columns', +$event || 1)"
             />
-          </app-form-field>
-          <app-form-field
+          </ui-form-field>
+          <ui-form-field
             label="Проміжок між наклейками, мм"
             hint="0 — впритул"
             [field]="labelForm.gapMm"
           >
             <input class="input" type="number" step="0.5" [formField]="labelForm.gapMm" />
-          </app-form-field>
-          <app-form-field label="Ширина наклейки, мм" [field]="labelForm.labelWidthMm">
+          </ui-form-field>
+          <ui-form-field label="Ширина наклейки, мм" [field]="labelForm.labelWidthMm">
             <input class="input" type="number" step="0.5" [formField]="labelForm.labelWidthMm" />
-          </app-form-field>
-          <app-form-field label="Висота наклейки, мм" [field]="labelForm.labelHeightMm">
+          </ui-form-field>
+          <ui-form-field label="Висота наклейки, мм" [field]="labelForm.labelHeightMm">
             <input class="input" type="number" step="0.5" [formField]="labelForm.labelHeightMm" />
-          </app-form-field>
-          <app-form-field label="Відступ від верху аркуша, мм" [field]="labelForm.marginTopMm">
+          </ui-form-field>
+          <ui-form-field label="Відступ від верху аркуша, мм" [field]="labelForm.marginTopMm">
             <input class="input" type="number" step="0.5" [formField]="labelForm.marginTopMm" />
-          </app-form-field>
-          <app-form-field label="Відступ від лівого краю, мм" [field]="labelForm.marginLeftMm">
+          </ui-form-field>
+          <ui-form-field label="Відступ від лівого краю, мм" [field]="labelForm.marginLeftMm">
             <input class="input" type="number" step="0.5" [formField]="labelForm.marginLeftMm" />
-          </app-form-field>
-          <app-form-field
+          </ui-form-field>
+          <ui-form-field
             label="Поле всередині наклейки, мм"
             hint="Від краю наклейки до тексту"
             [field]="labelForm.paddingMm"
           >
             <input class="input" type="number" step="0.5" [formField]="labelForm.paddingMm" />
-          </app-form-field>
+          </ui-form-field>
           <label class="flex cursor-pointer items-center gap-2 self-end pb-2 text-sm">
             <input
               type="checkbox"
@@ -226,58 +220,57 @@
           Відступи — від лівого верхнього кута конверта, яким він лежить для читання. Якщо текст
           зміщується на друці, підправте відступи на різницю в міліметрах.
         </p>
-        <app-form-field label="Формат конверта" hint="Зміна формату ставить типові місця блоків">
-          <app-select
+        <ui-form-field label="Формат конверта" hint="Зміна формату ставить типові місця блоків">
+          <ui-select
             ariaLabel="Формат конверта"
-            [clearable]="false"
             [options]="envelopes"
             [value]="model().envelope"
             (valueChange)="setEnvelope($event)"
           />
-        </app-form-field>
+        </ui-form-field>
         <div class="mt-4 grid gap-6 sm:grid-cols-2">
           <fieldset class="grid gap-3">
             <legend class="mb-2 text-sm font-semibold">Відправник</legend>
             <div class="grid grid-cols-2 gap-3">
-              <app-form-field label="Зліва, мм" [field]="labelForm.senderXMm">
+              <ui-form-field label="Зліва, мм" [field]="labelForm.senderXMm">
                 <input class="input" type="number" step="0.5" [formField]="labelForm.senderXMm" />
-              </app-form-field>
-              <app-form-field label="Згори, мм" [field]="labelForm.senderYMm">
+              </ui-form-field>
+              <ui-form-field label="Згори, мм" [field]="labelForm.senderYMm">
                 <input class="input" type="number" step="0.5" [formField]="labelForm.senderYMm" />
-              </app-form-field>
+              </ui-form-field>
             </div>
-            <app-form-field label="Ширина блоку, мм" [field]="labelForm.senderWidthMm">
+            <ui-form-field label="Ширина блоку, мм" [field]="labelForm.senderWidthMm">
               <input class="input" type="number" step="0.5" [formField]="labelForm.senderWidthMm" />
-            </app-form-field>
+            </ui-form-field>
           </fieldset>
           <fieldset class="grid gap-3">
             <legend class="mb-2 text-sm font-semibold">Отримувач</legend>
             <div class="grid grid-cols-2 gap-3">
-              <app-form-field label="Зліва, мм" [field]="labelForm.recipientXMm">
+              <ui-form-field label="Зліва, мм" [field]="labelForm.recipientXMm">
                 <input
                   class="input"
                   type="number"
                   step="0.5"
                   [formField]="labelForm.recipientXMm"
                 />
-              </app-form-field>
-              <app-form-field label="Згори, мм" [field]="labelForm.recipientYMm">
+              </ui-form-field>
+              <ui-form-field label="Згори, мм" [field]="labelForm.recipientYMm">
                 <input
                   class="input"
                   type="number"
                   step="0.5"
                   [formField]="labelForm.recipientYMm"
                 />
-              </app-form-field>
+              </ui-form-field>
             </div>
-            <app-form-field label="Ширина блоку, мм" [field]="labelForm.recipientWidthMm">
+            <ui-form-field label="Ширина блоку, мм" [field]="labelForm.recipientWidthMm">
               <input
                 class="input"
                 type="number"
                 step="0.5"
                 [formField]="labelForm.recipientWidthMm"
               />
-            </app-form-field>
+            </ui-form-field>
           </fieldset>
         </div>
       </section>
@@ -286,14 +279,9 @@
     <section class="card p-5 sm:p-6">
       <h2 class="mb-4 font-semibold">Шрифт і розміри</h2>
       <div class="grid gap-4 sm:grid-cols-2">
-        <app-form-field label="Шрифт">
-          <app-select
-            ariaLabel="Шрифт"
-            [clearable]="false"
-            [options]="fonts"
-            [formField]="$any(labelForm.font)"
-          />
-        </app-form-field>
+        <ui-form-field label="Шрифт">
+          <ui-select ariaLabel="Шрифт" [options]="fonts" [formField]="$any(labelForm.font)" />
+        </ui-form-field>
         <div>
           <span class="label">Вирівнювання</span>
           <div class="segmented" role="group" aria-label="Вирівнювання">
@@ -311,21 +299,21 @@
         </div>
       </div>
       <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-5">
-        <app-form-field label="Назва, пт" [field]="labelForm.nameSize">
+        <ui-form-field label="Назва, пт" [field]="labelForm.nameSize">
           <input class="input" type="number" step="0.5" [formField]="labelForm.nameSize" />
-        </app-form-field>
-        <app-form-field label="Адреса, пт" [field]="labelForm.addressSize">
+        </ui-form-field>
+        <ui-form-field label="Адреса, пт" [field]="labelForm.addressSize">
           <input class="input" type="number" step="0.5" [formField]="labelForm.addressSize" />
-        </app-form-field>
-        <app-form-field label="Індекс, пт" [field]="labelForm.postalSize">
+        </ui-form-field>
+        <ui-form-field label="Індекс, пт" [field]="labelForm.postalSize">
           <input class="input" type="number" step="0.5" [formField]="labelForm.postalSize" />
-        </app-form-field>
-        <app-form-field label="Телефон, пт" [field]="labelForm.phoneSize">
+        </ui-form-field>
+        <ui-form-field label="Телефон, пт" [field]="labelForm.phoneSize">
           <input class="input" type="number" step="0.5" [formField]="labelForm.phoneSize" />
-        </app-form-field>
-        <app-form-field label="Підписи, пт" [field]="labelForm.titleSize">
+        </ui-form-field>
+        <ui-form-field label="Підписи, пт" [field]="labelForm.titleSize">
           <input class="input" type="number" step="0.5" [formField]="labelForm.titleSize" />
-        </app-form-field>
+        </ui-form-field>
       </div>
       <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <label class="flex cursor-pointer items-center gap-2">
@@ -353,14 +341,14 @@
         Оголошена цінність ставиться в кожен рядок опису, а внизу — загальна сума. 0 — графа
         лишається порожньою, щоб заповнити ручкою.
       </p>
-      <app-form-field
+      <ui-form-field
         class="max-w-60"
         label="Оголошена цінність рядка, грн"
         hint="звичайно 20 грн"
         [field]="labelForm.declaredValue"
       >
         <input class="input" type="number" step="1" [formField]="labelForm.declaredValue" />
-      </app-form-field>
+      </ui-form-field>
     </section>
   </div>
 
@@ -398,25 +386,22 @@
         </ul>
       }
       <div class="mt-4 flex flex-wrap gap-2">
-        <button
-          [uiBusy]="labelForm().submitting()"
+        <ui-button
+          variant="primary"
+          [busy]="labelForm().submitting()"
           type="submit"
-          class="btn btn-primary cursor-pointer"
           [disabled]="labelForm().submitting()"
         >
           Зберегти
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary cursor-pointer"
+        </ui-button>
+        <ui-button
           title="Повна сторінка з наклейкою цієї юрособи — з налаштуваннями на екрані, навіть не збереженими"
           (click)="testPrint()"
+          icon="printer"
         >
-          <app-icon name="printer" /> Пробний друк
-        </button>
-        <button type="button" class="btn btn-ghost cursor-pointer" (click)="resetDefaults()">
-          Стандартні
-        </button>
+          Пробний друк
+        </ui-button>
+        <ui-button variant="ghost" (click)="resetDefaults()"> Стандартні </ui-button>
       </div>
     </section>
   </aside>

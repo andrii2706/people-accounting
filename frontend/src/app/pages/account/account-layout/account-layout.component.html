@@ -3,16 +3,14 @@
 >
   <a routerLink="/" class="flex items-center gap-3 cursor-pointer">
     <span class="grid size-9 place-items-center rounded-[10px] bg-brand-600 text-on-brand"
-      ><app-icon name="shield" [size]="18"
+      ><ui-icon name="shield" [size]="18"
     /></span>
     <span class="leading-tight">
       <span class="block font-semibold">Військовий облік</span>
       <span class="block text-xs text-muted">{{ auth.user()?.fullName }}</span>
     </span>
   </a>
-  <button type="button" class="btn btn-ghost cursor-pointer" (click)="auth.logout()">
-    <app-icon name="logout" /> Вийти
-  </button>
+  <ui-button variant="ghost" (click)="auth.logout()" icon="logout"> Вийти </ui-button>
 </header>
 <main
   id="main"
@@ -21,4 +19,4 @@
 >
   <router-outlet />
 </main>
-<app-copyright class="pb-6" />
+<ui-copyright class="pb-6" />

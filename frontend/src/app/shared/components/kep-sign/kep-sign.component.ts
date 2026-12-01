@@ -12,10 +12,8 @@ import { KEP_SIGN_TOOLS, MAX_SIGNATURE_BYTES } from '../../constants/signature.c
 import type { SignDocument, WidgetConfig } from '../../interfaces/auth.interface';
 import type { SigningMode } from '../../interfaces/signature.interface';
 import { IitSignWidgetService } from '../../services/iit-sign-widget.service';
-import { ToastService } from '../../services/toast.service';
 import { fromBase64, saveBytes, toBase64 } from '../../utils/file.utils';
-import { IconComponent } from '../icon/icon.component';
-import { UiBusyDirective } from '@mr/ui';
+import { UiButtonComponent, UiIconComponent, UiToastService } from '@mr/ui';
 
 /**
  * Signing a document the server offered with a qualified e-signature: right here with the IIT widget
@@ -25,13 +23,13 @@ import { UiBusyDirective } from '@mr/ui';
 @Component({
   selector: 'app-kep-sign',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBusyDirective, IconComponent],
+  imports: [UiIconComponent, UiButtonComponent],
   host: { class: 'block' },
   templateUrl: './kep-sign.component.html',
 })
 export class KepSignComponent implements OnDestroy {
   private readonly widget = inject(IitSignWidgetService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   readonly document = input.required<SignDocument>();
   readonly widgetConfig = input.required<WidgetConfig>();

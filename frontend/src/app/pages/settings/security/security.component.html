@@ -1,4 +1,4 @@
-<app-page-header
+<ui-page-header
   eyebrow="Налаштування"
   title="Безпека"
   subtitle="Що схоже на злам або витік: невдалі входи, вхід з нового пристрою, неправильні коди після правильного пароля, масові вивантаження, файли з макросами чи скриптами. Про небезпечне керівникам приходить лист."
@@ -14,7 +14,7 @@
       </p>
     </div>
     <label class="btn btn-secondary shrink-0 cursor-pointer">
-      <app-icon name="search" /> Обрати файл
+      <ui-icon name="search" /> Обрати файл
       <input type="file" class="sr-only" (change)="trace($event)" />
     </label>
   </div>
@@ -54,7 +54,8 @@
         <span class="font-normal text-muted">· {{ d.total }}</span>
       }
     </h2>
-    <app-select
+    <ui-select
+      [clearable]="true"
       class="w-full sm:w-80"
       [options]="kindOptions"
       [value]="kind()"
@@ -108,23 +109,24 @@
       </div>
       @if (pages() > 1) {
         <div class="flex items-center justify-end gap-2 border-t border-line p-3 text-sm">
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm cursor-pointer"
+          <ui-button
+            variant="ghost"
+            size="sm"
             [disabled]="page() <= 1 || loading()"
             (click)="go(page() - 1)"
+            icon="arrowLeft"
           >
-            <app-icon name="arrowLeft" /> Новіші
-          </button>
+            Новіші
+          </ui-button>
           <span class="text-muted">{{ page() }} з {{ pages() }}</span>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm cursor-pointer"
+          <ui-button
+            variant="ghost"
+            size="sm"
             [disabled]="page() >= pages() || loading()"
             (click)="go(page() + 1)"
           >
-            Старіші <app-icon name="arrowRight" />
-          </button>
+            Старіші <ui-icon name="arrowRight" />
+          </ui-button>
         </div>
       }
     } @else {

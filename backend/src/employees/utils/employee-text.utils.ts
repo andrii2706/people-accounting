@@ -68,14 +68,31 @@ export const positionsText = (e: Employee) =>
     )
     .join('; ');
 
-/** «шевченко-ковальська» → «Шевченко-Ковальська» (like UPPER(MID(...,1,1)) in the formulas). */
+/** Ukrainian writes the apostrophe before я, ю, є, ї — that letter is never a capital («В’ячеслав», «Дар’я»). */
+const APOSTROPHE_VOWEL = /^[яюєї]/iu;
+
+/**
+ * «шевченко-ковальська» → «Шевченко-Ковальська» (like UPPER(MID(...,1,1)) in the formulas): a capital after a space
+ * or a hyphen; after an apostrophe — only in a foreign name («О’Браєн», «Д’Артаньян»), never before я, ю, є, ї.
+ */
 export function capitalizeName(value: string) {
   return value
-    .split(/([-\s’'])/)
-    .map((part) =>
-      part.length > 1 || /[a-zа-яіїєґ]/i.test(part) ? part.charAt(0).toUpperCase() + part.slice(1) : part,
-    )
+    .split(/([-\s'’ʼ])/u)
+    .map((part, i, parts) => {
+      if (!part.length || !/\p{L}/u.test(part.charAt(0))) return part;
+      if (/['’ʼ]/u.test(parts[i - 1] ?? '') && APOSTROPHE_VOWEL.test(part))
+        return part.charAt(0).toLowerCase() + part.slice(1);
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
     .join('');
+}
+
+/** A name saved before the fix: «В’Ячеслав» → «В’ячеслав» (Я, Ю, Є, Ї right after an apostrophe). */
+export function fixApostropheCase(value: string) {
+  return value.replace(
+    /(['’ʼ])([ЯЮЄЇ])/gu,
+    (_, apostrophe: string, letter: string) => apostrophe + letter.toLowerCase(),
+  );
 }
 
 /** «Прізвище Ім’я По батькові». */

@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { EmployeesService } from '../../services/employees.service';
-import { ToastService } from '../../services/toast.service';
 import { internals, toastStub } from '../../../testing/fixtures.testing';
 import { TckMatchesComponent } from './tck-matches.component';
+import { UiToastService } from '@mr/ui';
 
 // fictional people whose military document was issued by the new TCK
 const MATCHES = [
@@ -21,7 +21,7 @@ async function render(tckId: string | null = 't-new') {
   TestBed.configureTestingModule({
     providers: [
       { provide: EmployeesService, useValue: { tckMatches, assignTck } },
-      { provide: ToastService, useValue: toast },
+      { provide: UiToastService, useValue: toast },
     ],
   });
   const fixture = TestBed.createComponent(TckMatchesComponent);

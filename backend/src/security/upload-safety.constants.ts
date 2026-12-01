@@ -101,3 +101,11 @@ export const UPLOAD_MAX_ENTRIES = 3000;
 export const UPLOAD_MAX_RATIO = 200;
 /** An Excel table embedded in a Word file (a chart) is checked as well — but not deeper. */
 export const UPLOAD_MAX_NESTING = 1;
+
+/** Proof of sending a letter: the extension and what the first bytes must be. */
+export const PROOF_EXTENSIONS: Record<string, string | undefined> = {
+  pdf: 'pdf',
+  jpg: 'jpeg',
+  jpeg: 'jpeg',
+  png: 'png',
+};

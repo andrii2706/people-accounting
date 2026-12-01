@@ -12,12 +12,10 @@
     </p>
   </div>
   <div class="flex flex-wrap gap-2">
-    <a routerLink="/employees/import" class="btn btn-secondary"
-      ><app-icon name="upload" /> Імпорт з файлу</a
+    <a uiButton="secondary" routerLink="/employees/import"
+      ><ui-icon name="upload" /> Імпорт з файлу</a
     >
-    <a routerLink="/employees/new" class="btn btn-primary"
-      ><app-icon name="plus" /> Додати працівника</a
-    >
+    <a uiButton="primary" routerLink="/employees/new"><ui-icon name="plus" /> Додати працівника</a>
   </div>
 </div>
 
@@ -29,7 +27,7 @@
       routerLink="/settings"
       class="mb-5 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
     >
-      <app-icon name="alert" /> Вкажіть керівника й відповідального за військовий облік у юридичних
+      <ui-icon name="alert" /> Вкажіть керівника й відповідального за військовий облік у юридичних
       особах — вони потрібні для всіх документів.
     </a>
   }
@@ -149,14 +147,15 @@
               <a
                 [routerLink]="task.link"
                 [queryParams]="task.query"
-                class="btn shrink-0 btn-sm whitespace-nowrap"
-                [class]="task.key === 'TCK' ? 'btn-primary' : 'btn-secondary'"
+                [uiButton]="task.key === 'TCK' ? 'primary' : 'secondary'"
+                size="sm"
+                class="shrink-0 whitespace-nowrap"
                 >{{ task.action }}</a
               >
             </li>
           } @empty {
             <li class="px-5 py-10 text-center text-sm text-muted">
-              <app-icon name="check" class="mb-2 text-ok" /><br />
+              <ui-icon name="check" class="mb-2 text-ok" /><br />
               Термінових справ немає
             </li>
           }

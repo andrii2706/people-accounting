@@ -2,6 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
+  DeliveryUpdate,
+  LetterProof,
+  MarkSentRequest,
   EmployeeNotice,
   Letter,
   LetterDetails,
@@ -100,8 +103,28 @@ export class LettersService {
     return firstValueFrom(this.http.delete<void>(`api/letters/${id}`));
   }
 
-  /** The letter was handed over to the TCK outside the system (Ukrposhta, by hand, document management system, e-cabinet). */
-  markSent(id: string) {
-    return firstValueFrom(this.http.post<LetterDetails>(`api/letters/${id}/mark-sent`, {}));
+  /** The letter was handed over to the TCK outside the system: how, when, under which number. */
+  markSent(id: string, body: MarkSentRequest) {
+    return firstValueFrom(this.http.post<LetterDetails>(`api/letters/${id}/mark-sent`, body));
+  }
+
+  /** Delivery details added later: the tracking number, the TCK incoming number and date. */
+  updateDelivery(id: string, body: DeliveryUpdate) {
+    return firstValueFrom(this.http.patch<LetterDetails>(`api/letters/${id}/delivery`, body));
+  }
+
+  /** A proof of the hand-over: a scan / photo (PDF, JPG, PNG). */
+  addProof(id: string, file: File) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return firstValueFrom(this.http.post<LetterProof>(`api/letters/${id}/proofs`, body));
+  }
+
+  proofUrl(id: string, proofId: string) {
+    return `api/letters/${id}/proofs/${proofId}`;
+  }
+
+  removeProof(id: string, proofId: string) {
+    return firstValueFrom(this.http.delete<void>(`api/letters/${id}/proofs/${proofId}`));
   }
 }

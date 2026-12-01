@@ -8,8 +8,6 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type {
   QuotaNotifySettings,
   QuotaPageData,
@@ -19,10 +17,15 @@ import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
 import { LegalEntitiesService } from '../../../shared/services/legal-entities.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { percentText } from '../../../shared/utils/legal-entity.utils';
 import { QUOTA_NOTIFY_OPTIONS } from '../../../shared/constants/legal-entity.constants';
+import {
+  UiButtonLinkDirective,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * The reservation quota of a legal entity: the numbers now, every recalculation (it is recalculated by itself after
@@ -31,13 +34,20 @@ import { QUOTA_NOTIFY_OPTIONS } from '../../../shared/constants/legal-entity.con
 @Component({
   selector: 'app-quota',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, IconComponent, RouterLink, UaDatePipe, UaDateTimePipe],
+  imports: [
+    UiPageHeaderComponent,
+    UiIconComponent,
+    RouterLink,
+    UaDatePipe,
+    UaDateTimePipe,
+    UiButtonLinkDirective,
+  ],
   templateUrl: './quota.component.html',
 })
 export class QuotaComponent {
   protected readonly auth = inject(AuthService);
   private readonly service = inject(LegalEntitiesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   /** quotaResolver */
   readonly data = input.required<QuotaPageData>();

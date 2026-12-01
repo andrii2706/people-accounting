@@ -1,4 +1,3 @@
-import { ConfirmService } from '../../../shared/services/confirm.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,10 +9,6 @@ import {
 } from '@angular/core';
 import { applyEach, form, FormField, maxLength, required, submit } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { SortableListComponent } from '../../../shared/components/sortable-list/sortable-list.component';
 import {
   LIST_COLUMN_OPTIONS,
@@ -37,7 +32,6 @@ import type {
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
 import { ListsService } from '../../../shared/services/lists.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import {
   columnItems,
@@ -47,7 +41,17 @@ import {
   withNumberFirst,
 } from '../../../shared/utils/list-settings.utils';
 import { MESSAGE } from '../../../shared/validators/employee-rules';
-import { UiBusyDirective } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiFormFieldComponent,
+  UiIconButtonComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * How the four lists of a legal entity look in the documents: the columns and their order, the order of the
@@ -57,22 +61,24 @@ import { UiBusyDirective } from '@mr/ui';
   selector: 'app-list-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    UiBusyDirective,
-    PageHeaderComponent,
-    IconComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
     RouterLink,
     FormField,
-    FormFieldComponent,
-    SelectComponent,
+    UiFormFieldComponent,
+    UiSelectComponent,
     SortableListComponent,
     UaDateTimePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
+    UiIconButtonComponent,
   ],
   templateUrl: './list-settings.component.html',
 })
 export class ListSettingsComponent {
-  private readonly dialogs = inject(ConfirmService);
+  private readonly dialogs = inject(UiConfirmService);
   private readonly service = inject(ListsService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   protected readonly auth = inject(AuthService);
   private readonly notifyError = (message: string) => this.toast.error(message);
 

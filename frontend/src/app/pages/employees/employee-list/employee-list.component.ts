@@ -12,8 +12,6 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
-import { ActionsMenuComponent } from '../../../shared/components/actions-menu/actions-menu.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import type {
   EmployeeList,
@@ -42,6 +40,7 @@ import {
   statusBadges,
   warningCount,
 } from '../../../shared/utils/employee-list.utils';
+import { UiButtonComponent, UiButtonLinkDirective, UiIconComponent, UiMenuComponent } from '@mr/ui';
 
 /**
  * Employee list. Data comes from employeeListResolver (everyone, dismissed included); the search, group and
@@ -53,12 +52,14 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
-    IconComponent,
-    ActionsMenuComponent,
+    UiIconComponent,
+    UiMenuComponent,
     UaDatePipe,
     EmployeePreviewComponent,
     InViewDirective,
     LegalEntityFilterComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './employee-list.component.html',
 })

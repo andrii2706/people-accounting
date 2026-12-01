@@ -18,19 +18,21 @@ import {
   submit,
   validate,
 } from '@angular/forms/signals';
-import { UiBusyDirective } from '@mr/ui';
-import { DateInputComponent } from '../../../../shared/components/date-input/date-input.component';
-import { FormFieldComponent } from '../../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../../shared/components/icon/icon.component';
-import { ModalComponent } from '../../../../shared/components/modal/modal.component';
-import { PhoneInputComponent } from '../../../../shared/components/phone-input/phone-input.component';
+import {
+  UiButtonComponent,
+  UiDateInputComponent,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiModalComponent,
+  UiPhoneInputComponent,
+  UiToastService,
+} from '@mr/ui';
 import type { ContactsChangeForm } from '../../../../shared/interfaces/employee-dialogs.interface';
 import type {
   EmployeeDetails,
   EmployeePayload,
 } from '../../../../shared/interfaces/employee.interface';
 import { EmployeesService } from '../../../../shared/services/employees.service';
-import { ToastService } from '../../../../shared/services/toast.service';
 import { formSubmitErrors } from '../../../../shared/utils/api-error.utils';
 import { todayIso } from '../../../../shared/utils/date.utils';
 import { MAX_LENGTH, MESSAGE, PATTERN } from '../../../../shared/validators/employee-rules';
@@ -43,19 +45,19 @@ import { MAX_LENGTH, MESSAGE, PATTERN } from '../../../../shared/validators/empl
   selector: 'app-contacts-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ModalComponent,
+    UiModalComponent,
     FormField,
-    FormFieldComponent,
-    DateInputComponent,
-    PhoneInputComponent,
-    IconComponent,
-    UiBusyDirective,
+    UiFormFieldComponent,
+    UiDateInputComponent,
+    UiPhoneInputComponent,
+    UiIconComponent,
+    UiButtonComponent,
   ],
   templateUrl: './contacts-dialog.component.html',
 })
 export class ContactsDialogComponent {
   private readonly employees = inject(EmployeesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   readonly employee = input.required<EmployeeDetails>();
   readonly open = input(false);

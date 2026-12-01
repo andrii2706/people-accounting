@@ -10,35 +10,35 @@
         }
       </p>
     </div>
-    <app-form-field label="Назва" [required]="true" hint="ТОВ «ПАВ ІТ»" [field]="f.seller.name">
+    <ui-form-field label="Назва" [required]="true" hint="ТОВ «ПАВ ІТ»" [field]="f.seller.name">
       <input class="input" [formField]="f.seller.name" />
-    </app-form-field>
+    </ui-form-field>
     <div class="grid gap-4 sm:grid-cols-2">
-      <app-form-field label="Код за ЄДРПОУ" [required]="true" [field]="f.seller.code">
+      <ui-form-field label="Код за ЄДРПОУ" [required]="true" [field]="f.seller.code">
         <input class="input font-mono" inputmode="numeric" [formField]="f.seller.code" />
-      </app-form-field>
-      <app-form-field label="ІПН" hint="Лише для платника ПДВ" [field]="f.seller.ipn">
+      </ui-form-field>
+      <ui-form-field label="ІПН" hint="Лише для платника ПДВ" [field]="f.seller.ipn">
         <input class="input font-mono" inputmode="numeric" [formField]="f.seller.ipn" />
-      </app-form-field>
+      </ui-form-field>
     </div>
-    <app-form-field label="Адреса" [required]="true" [field]="f.seller.address">
+    <ui-form-field label="Адреса" [required]="true" [field]="f.seller.address">
       <input class="input" [formField]="f.seller.address" />
-    </app-form-field>
+    </ui-form-field>
     <div class="grid gap-4 sm:grid-cols-2">
-      <app-form-field label="IBAN" [required]="true" [field]="f.seller.iban">
+      <ui-form-field label="IBAN" [required]="true" [field]="f.seller.iban">
         <input class="input font-mono" [formField]="f.seller.iban" />
-      </app-form-field>
-      <app-form-field label="Банк" [required]="true" [field]="f.seller.bank">
+      </ui-form-field>
+      <ui-form-field label="Банк" [required]="true" [field]="f.seller.bank">
         <input class="input" [formField]="f.seller.bank" />
-      </app-form-field>
+      </ui-form-field>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
-      <app-form-field label="Телефон" [field]="f.seller.phone">
-        <app-phone-input [formField]="f.seller.phone" ariaLabel="Телефон" />
-      </app-form-field>
-      <app-form-field label="Email" hint="Сюди ж — заявки Enterprise" [field]="f.seller.email">
+      <ui-form-field label="Телефон" [field]="f.seller.phone">
+        <ui-phone-input [formField]="f.seller.phone" ariaLabel="Телефон" />
+      </ui-form-field>
+      <ui-form-field label="Email" hint="Сюди ж — заявки Enterprise" [field]="f.seller.email">
         <input class="input" type="email" [formField]="f.seller.email" />
-      </app-form-field>
+      </ui-form-field>
     </div>
     <label class="flex cursor-pointer items-center gap-2 text-sm">
       <input
@@ -48,20 +48,20 @@
       />
       Платник ПДВ — у рахунках ціна з ПДВ 20 % (у т.ч.)
     </label>
-    <app-form-field
+    <ui-form-field
       label="Податковий статус"
       hint="Напр. «Платник єдиного податку 3 групи» — друкується під реквізитами"
       [field]="f.seller.taxNote"
     >
       <input class="input" [formField]="f.seller.taxNote" />
-    </app-form-field>
+    </ui-form-field>
     <div class="grid gap-4 sm:grid-cols-2">
-      <app-form-field label="Хто виписує: посада" [field]="f.seller.signerPosition">
+      <ui-form-field label="Хто виписує: посада" [field]="f.seller.signerPosition">
         <input class="input" [formField]="f.seller.signerPosition" />
-      </app-form-field>
-      <app-form-field label="Хто виписує: ім’я" [field]="f.seller.signerName">
+      </ui-form-field>
+      <ui-form-field label="Хто виписує: ім’я" [field]="f.seller.signerName">
         <input class="input" [formField]="f.seller.signerName" />
-      </app-form-field>
+      </ui-form-field>
     </div>
   </section>
 
@@ -74,46 +74,46 @@
       </p>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
-      <app-form-field label="Місячний, грн" [field]="f.monthlyPrice">
+      <ui-form-field label="Місячний, грн" [field]="f.monthlyPrice">
         <input class="input tabular-nums" inputmode="decimal" [formField]="f.monthlyPrice" />
-      </app-form-field>
-      <app-form-field label="Річний, грн" [field]="f.yearlyPrice">
+      </ui-form-field>
+      <ui-form-field label="Річний, грн" [field]="f.yearlyPrice">
         <input class="input tabular-nums" inputmode="decimal" [formField]="f.yearlyPrice" />
-      </app-form-field>
+      </ui-form-field>
     </div>
-    <app-form-field
+    <ui-form-field
       label="Опис Enterprise"
       hint="Порожньо — стандартний текст про індивідуальні умови"
       [field]="f.enterpriseText"
     >
       <textarea class="input min-h-20" [formField]="f.enterpriseText"></textarea>
-    </app-form-field>
-    <app-form-field label="Назва послуги в рахунку" [field]="f.serviceName">
+    </ui-form-field>
+    <ui-form-field label="Назва послуги в рахунку" [field]="f.serviceName">
       <input class="input" [formField]="f.serviceName" />
-    </app-form-field>
+    </ui-form-field>
     <div class="grid gap-4 sm:grid-cols-3">
-      <app-form-field label="Префікс номера" hint="ВО → ВО-2026-0001" [field]="f.invoicePrefix">
+      <ui-form-field label="Префікс номера" hint="ВО → ВО-2026-0001" [field]="f.invoicePrefix">
         <input class="input" [formField]="f.invoicePrefix" />
-      </app-form-field>
-      <app-form-field label="Строк оплати, днів" [field]="f.dueDays">
+      </ui-form-field>
+      <ui-form-field label="Строк оплати, днів" [field]="f.dueDays">
         <input class="input" type="number" [formField]="f.dueDays" />
-      </app-form-field>
-      <app-form-field label="Пробний період, днів" [field]="f.trialDays">
+      </ui-form-field>
+      <ui-form-field label="Пробний період, днів" [field]="f.trialDays">
         <input class="input" type="number" [formField]="f.trialDays" />
-      </app-form-field>
+      </ui-form-field>
     </div>
     <p class="rounded-lg bg-sunken/60 px-3 py-2 text-xs text-muted">
       Текст договору (публічної оферти) — чернетка в коді
       (backend/src/subscriptions/terms.constants.ts): перед запуском погодьте його з юристом. Нова
       редакція — нова версія, і всі користувачі погоджуються з нею знову.
     </p>
-    <button
-      [uiBusy]="f().submitting()"
+    <ui-button
+      variant="primary"
+      [busy]="f().submitting()"
       type="submit"
-      class="btn btn-primary cursor-pointer"
       [disabled]="f().submitting()"
     >
       Зберегти
-    </button>
+    </ui-button>
   </section>
 </form>

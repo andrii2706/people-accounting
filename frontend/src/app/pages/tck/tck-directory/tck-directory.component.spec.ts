@@ -5,7 +5,6 @@ import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { EmployeesService } from '../../../shared/services/employees.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import {
   TCK_A,
   TCK_B,
@@ -15,6 +14,7 @@ import {
   toastStub,
 } from '../../../testing/fixtures.testing';
 import { TckDirectoryComponent } from './tck-directory.component';
+import { UiToastService } from '@mr/ui';
 
 const TCKS = [
   { ...TCK_A, region: 'Тестова область', city: 'Тестове', district: 'Шевченківський' },
@@ -44,7 +44,7 @@ function render(auth = authStub()) {
       provideHttpClientTesting(),
       { provide: AuthService, useValue: auth },
       { provide: DictionariesService, useValue: dict },
-      { provide: ToastService, useValue: toast },
+      { provide: UiToastService, useValue: toast },
       {
         provide: EmployeesService,
         useValue: { tckMatches: vi.fn(async () => []), assignTck: vi.fn() },

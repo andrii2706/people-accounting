@@ -1,11 +1,11 @@
-<app-page-header
+<ui-page-header
   eyebrow="Додаток 5 до Порядку · витяги для звірок"
   title="Витяги зі списків персонального обліку для звірок"
   subtitle="Кожному ТЦК — витяг для звірки лише про осіб, які перебувають у ньому на обліку. Оберіть, які списки включити."
 >
   <label class="flex items-center gap-2 text-sm">
     <span class="text-muted">Станом на</span>
-    <app-date-input
+    <ui-date-input
       class="w-40"
       ariaLabel="Станом на дату"
       [value]="reportDate()"
@@ -17,7 +17,7 @@
     [value]="entity()"
     (changed)="setEntity($event)"
   />
-</app-page-header>
+</ui-page-header>
 
 <div class="mb-4">
   <app-report-switch />
@@ -44,7 +44,7 @@
           aria-hidden="true"
         >
           @if (sections().has(o.value)) {
-            <app-icon name="check" [size]="11" />
+            <ui-icon name="check" [size]="11" />
           }
         </span>
         {{ o.label }}
@@ -158,21 +158,22 @@
                 <span class="text-xs text-muted">оберіть юрособу</span>
               } @else {
                 <a
-                  class="btn btn-ghost btn-sm"
+                  uiButton="ghost"
+                  size="sm"
                   [href]="docxUrl(r.item.tckId)"
                   download
                   title="Витяг .docx без реєстрації"
-                  ><app-icon name="download" [size]="16" /> .docx</a
+                  ><ui-icon name="download" [size]="16" /> .docx</a
                 >
                 @if (auth.canEdit()) {
-                  <button
-                    type="button"
-                    class="btn btn-secondary btn-sm cursor-pointer"
+                  <ui-button
+                    size="sm"
                     [disabled]="busyTck() === r.item.tckId"
                     (click)="register(r.item)"
+                    icon="mail"
                   >
-                    <app-icon name="mail" [size]="15" /> Зареєструвати лист
-                  </button>
+                    Зареєструвати лист
+                  </ui-button>
                 }
               }
             }
