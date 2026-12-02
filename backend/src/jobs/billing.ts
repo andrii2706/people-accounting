@@ -35,14 +35,14 @@ try {
       // in Cloud Run the arguments are visible in the execution details — there the password is generated
       const password = command.password ?? generateTemporaryPassword(randomBytes);
       const user = await app.get(UsersService).createVendor(command.email, command.fullName, password);
-      console.log(`Створено обліковий запис постачальника ${user.email}`);
-      if (!command.password) console.log(`Пароль (показується один раз): ${password}`);
+      console.log(`Vendor account created: ${user.email}`);
+      if (!command.password) console.log(`Password (shown once): ${password}`);
       break;
     }
   }
   console.log(JSON.stringify(await billing.record(), null, 2));
 } catch (err) {
-  // validation errors carry readable lines («Пароль: …») — print them instead of a stack trace
+  // validation errors carry readable lines — print them instead of a stack trace
   const body = (err as HttpErrorLike).response;
   Logger.error([body?.message ?? (err as Error).message].flat().join('\n'), 'Billing');
   process.exitCode = 1;

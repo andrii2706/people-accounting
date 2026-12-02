@@ -29,7 +29,7 @@ export class MailService {
    */
   async sendAccess(to: string, letter: MailLetter): Promise<boolean> {
     if (!this.accessConfigured) {
-      this.logger.warn(`Пошту для доступів не налаштовано — лист «${letter.subject}» не надіслано`);
+      this.logger.warn('Access mail is not configured — email not sent');
       return false;
     }
     this.accessTransport ??= nodemailer.createTransport(this.env.accessSmtpUrl, {
@@ -51,7 +51,7 @@ export class MailService {
     const recipients = [...new Set(to.map((x) => x.trim().toLowerCase()).filter(Boolean))];
     if (!recipients.length) return false;
     if (!this.configured) {
-      this.logger.warn(`E-mail не налаштовано (SMTP_URL / MAIL_FROM) — лист «${letter.subject}» не надіслано`);
+      this.logger.warn('Email is not configured (SMTP_URL / MAIL_FROM) — email not sent');
       return false;
     }
     this.transport ??= nodemailer.createTransport(this.env.smtpUrl, {
@@ -80,7 +80,7 @@ export class MailService {
     const recipients = [...new Set(to.map((x) => x.trim().toLowerCase()).filter(Boolean))];
     if (!recipients.length) return false;
     if (!this.configured) {
-      this.logger.warn(`E-mail не налаштовано (SMTP_URL / MAIL_FROM) — лист «${subject}» не надіслано`);
+      this.logger.warn('Email is not configured (SMTP_URL / MAIL_FROM) — email not sent');
       return false;
     }
     this.transport ??= nodemailer.createTransport(this.env.smtpUrl, {

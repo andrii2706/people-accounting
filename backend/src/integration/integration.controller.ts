@@ -32,7 +32,7 @@ export class IntegrationController {
   @SetMetadata(SERVICE_SCOPE, SERVICE_SCOPES.offers)
   async offers(@Query('codes') codes: string | undefined): Promise<ModuleOffersAnswer> {
     const list = parseCodes(codes);
-    this.logger.log(`Портал запитав стан оферти: ${list.length} компаній`);
+    this.logger.log(`Portal requested the offer state: ${list.length} companies`);
     return this.integration.offers(list);
   }
 
@@ -42,7 +42,7 @@ export class IntegrationController {
     if (!OFFER_FILE_KINDS.includes(kind as OfferFileKind)) throw new BadRequestException('Невідомий файл оферти');
     const [one] = parseCodes(code);
     const f = await this.integration.file(one ?? '', kind as OfferFileKind);
-    this.logger.log(`Портал завантажив ${kind === 'document' ? 'текст' : 'підпис'} оферти`);
+    this.logger.log(`Portal downloaded the offer ${kind === 'document' ? 'text' : 'signature'}`);
     return attachmentFile(f.buffer, f.name, f.type);
   }
 }

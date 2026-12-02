@@ -13,23 +13,29 @@ import { csrfGuard, noStore } from './common/middleware/security.middleware.js';
 import { validationExceptionFactory } from './common/validators/validators.js';
 import { loadEnv } from './config/env.js';
 import { UsersService } from './users/users.service.js';
+import { AppLogger, logProcessFailures, loggingOptions, requestLogger } from './platform/logging/index.js';
 
 async function bootstrap() {
+  // the log first: JSON lines for Cloud Logging in production, readable ones locally; no personal data in either
+  const logger = new AppLogger(loggingOptions('military-registry-api'));
+  // the static Logger too (the configuration warnings come before Nest starts)
+  Logger.overrideLogger(logger);
+  logProcessFailures(logger);
   // configuration first — if something is missing, exit with a clear message
   let env;
   try {
     env = loadEnv();
   } catch (err) {
-    console.error((err as Error).message);
+    logger.fatal((err as Error).message, 'Config');
     process.exit(1);
   }
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger: env.isProduction ? ['log', 'warn', 'error'] : undefined,
-  });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger });
   app.disable('x-powered-by');
   if (env.trustProxyHops > 0) app.set('trust proxy', env.trustProxyHops);
   app.setGlobalPrefix('api');
+  // one line per request (method, route template, status, time) — first, so it sees every answer
+  app.use(requestLogger(logger));
 
   app.use(
     helmet({
@@ -74,10 +80,10 @@ async function bootstrap() {
 
   await app.listen(env.port);
   Logger.log(
-    `API: http://localhost:${env.port}/api${env.swagger ? `  ·  Swagger: http://localhost:${env.port}/api/docs` : ''}`,
+    `API (military-registry-api) listening on port ${env.port}${env.swagger ? ` · Swagger: http://localhost:${env.port}/api/docs` : ''}`,
     'Bootstrap',
   );
   // which database the accounts are in — the password reset (npm run password:reset) prints the same line
-  if (!env.isProduction) Logger.log(`база: ${databaseLabel()}`, 'Bootstrap');
+  if (!env.isProduction) Logger.log(`Database: ${databaseLabel()}`, 'Bootstrap');
 }
 await bootstrap();

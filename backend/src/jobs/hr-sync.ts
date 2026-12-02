@@ -5,9 +5,13 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module.js';
+import { AppLogger, logProcessFailures, loggingOptions } from '../platform/logging/index.js';
 import { HrSyncService, kyivHour } from '../hr-sync/hr-sync.service.js';
 
-const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn', 'log'] });
+const logger = new AppLogger(loggingOptions('military-registry-hr-sync'));
+Logger.overrideLogger(logger);
+logProcessFailures(logger);
+const app = await NestFactory.createApplicationContext(AppModule, { logger });
 try {
   const result = await app.get(HrSyncService).runScheduled(kyivHour());
   Logger.log(JSON.stringify(result), 'HrSyncJob');

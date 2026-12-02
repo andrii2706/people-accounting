@@ -718,7 +718,7 @@ export class SubscriptionsService {
     ]);
     const to = [...vendors.map((v) => v.email), settings.seller.email].filter(Boolean);
     if (!to.length || !(await this.notifications.sendTo(to, subject, text))) {
-      this.logger.warn(`Лист постачальнику не надіслано: ${subject}`);
+      this.logger.warn('Email to the vendor not sent');
     }
   }
 }

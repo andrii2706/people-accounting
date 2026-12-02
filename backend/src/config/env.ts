@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { UserRole } from '../shared/interfaces/auth.interface.js';
 /**
  * Configuration validated at startup. If something is missing the app does not start
@@ -35,7 +36,7 @@ function decodeKey(name: string, v: string, problems: string[]): Buffer | null {
     return buf;
   } catch {
     problems.push(
-      `${name} має бути 32 байти в base64 (згенеруйте: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")`,
+      `${name} must be 32 bytes in base64 (generate: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")`,
     );
     return null;
   }
@@ -51,10 +52,10 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
   const isProduction = nodeEnv === 'production';
 
   const databaseUrl = env.DATABASE_URL ?? '';
-  if (!databaseUrl) problems.push('DATABASE_URL — рядок підключення до PostgreSQL');
+  if (!databaseUrl) problems.push('DATABASE_URL — the PostgreSQL connection string');
 
   const jwtSecret = env.JWT_SECRET ?? '';
-  if (jwtSecret.length < 32) problems.push('JWT_SECRET — випадковий рядок щонайменше 32 символи');
+  if (jwtSecret.length < 32) problems.push('JWT_SECRET — a random string of at least 32 characters');
 
   // Encryption keys: in production — only explicitly set; in development — derived from JWT_SECRET (with a warning)
   let dataKey: Buffer | null = null;
@@ -63,14 +64,14 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
   if (env.BLIND_INDEX_KEY) blindIndexKey = decodeKey('BLIND_INDEX_KEY', env.BLIND_INDEX_KEY, problems);
   if (!dataKey || !blindIndexKey) {
     if (isProduction) {
-      if (!env.DATA_ENCRYPTION_KEY) problems.push('DATA_ENCRYPTION_KEY — обов’язковий у продакшні');
-      if (!env.BLIND_INDEX_KEY) problems.push('BLIND_INDEX_KEY — обов’язковий у продакшні');
+      if (!env.DATA_ENCRYPTION_KEY) problems.push('DATA_ENCRYPTION_KEY — required in production');
+      if (!env.BLIND_INDEX_KEY) problems.push('BLIND_INDEX_KEY — required in production');
     } else if (jwtSecret) {
       const seed = createHash('sha256').update(jwtSecret).digest();
       dataKey ??= Buffer.from(hkdfSync('sha256', seed, 'military-registry', 'data-encryption', 32));
       blindIndexKey ??= Buffer.from(hkdfSync('sha256', seed, 'military-registry', 'blind-index', 32));
       warnings.push(
-        'DATA_ENCRYPTION_KEY / BLIND_INDEX_KEY не задані — використано ключі, похідні від JWT_SECRET (лише для розробки!)',
+        'DATA_ENCRYPTION_KEY / BLIND_INDEX_KEY are not set — keys derived from JWT_SECRET are used (development only!)',
       );
     }
   }
@@ -89,7 +90,7 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
       sessionKeyId = createHash('sha256').update(spki).digest('base64url').slice(0, 16);
     } catch {
       problems.push(
-        'SESSION_SIGNING_KEY — приватний ключ EC P-256 у PEM (openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)',
+        'SESSION_SIGNING_KEY — a private EC P-256 key in PEM (openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)',
       );
     }
   }
@@ -99,45 +100,45 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
     pinnedTicketKeys(env.PORTAL_TICKET_JWKS);
   } catch {
     problems.push(
-      'PORTAL_TICKET_JWKS — {"keys":[…]} з відкритим ключем EC P-256 і kid (npm run ticket:jwks у portal/api)',
+      'PORTAL_TICKET_JWKS — {"keys":[…]} with a public EC P-256 key and its kid (npm run ticket:jwks in portal/api)',
     );
   }
   if (isProduction && !env.PORTAL_TICKET_JWKS && env.PORTAL_JWKS_URL) {
     problems.push(
-      'PORTAL_TICKET_JWKS — у продакшні ключ квитків порталу закріплюється тут (PORTAL_JWKS_URL не використовується)',
+      'PORTAL_TICKET_JWKS — in production the ticket key of the portal is pinned here (PORTAL_JWKS_URL is not used)',
     );
   }
 
   const cookieSecure = bool(env.COOKIE_SECURE, isProduction);
   const cookieName = env.COOKIE_NAME ?? (cookieSecure ? '__Host-mr_session' : 'mr_session');
   if (cookieName.startsWith('__Host-') && !cookieSecure)
-    problems.push('COOKIE_NAME з префіксом __Host- потребує COOKIE_SECURE=true');
+    problems.push('COOKIE_NAME with the __Host- prefix needs COOKIE_SECURE=true');
 
   const storageDriver = (env.STORAGE_DRIVER ?? (isProduction ? 'gcs' : 'local')) as AppEnv['storageDriver'];
-  if (!['local', 'gcs'].includes(storageDriver)) problems.push('STORAGE_DRIVER — local або gcs');
+  if (!['local', 'gcs'].includes(storageDriver)) problems.push('STORAGE_DRIVER — local or gcs');
   if (storageDriver === 'gcs' && !env.STORAGE_BUCKET)
-    problems.push('STORAGE_BUCKET — бакет Cloud Storage для підписаних документів');
+    problems.push('STORAGE_BUCKET — the Cloud Storage bucket of the signed documents');
 
   for (const key of ['SIGN_WIDGET_SCRIPT_URL', 'SIGN_WIDGET_FRAME_URL'] as const) {
     const v = env[key];
     if (v && !/^(https:\/\/|\/)/.test(v)) problems.push(`${key} — https://… або шлях від кореня сайту (/…)`);
   }
   if (!!env.SIGN_WIDGET_SCRIPT_URL !== !!env.SIGN_WIDGET_FRAME_URL) {
-    problems.push('SIGN_WIDGET_SCRIPT_URL і SIGN_WIDGET_FRAME_URL задаються разом (або обидва порожні)');
+    problems.push('SIGN_WIDGET_SCRIPT_URL and SIGN_WIDGET_FRAME_URL are set together (or both empty)');
   }
 
   if (isProduction) {
-    if (!cookieSecure) problems.push('COOKIE_SECURE=true — обов’язково в продакшні (лише HTTPS)');
+    if (!cookieSecure) problems.push('COOKIE_SECURE=true — required in production (HTTPS only)');
     if (env.ADMIN_PASSWORD === DEFAULT_DEV_ADMIN_PASSWORD)
-      problems.push('ADMIN_PASSWORD — не можна використовувати пароль за замовчуванням у продакшні');
+      problems.push('ADMIN_PASSWORD — the default password cannot be used in production');
     if (list(env.CORS_ORIGIN).length)
-      warnings.push('CORS_ORIGIN задано в продакшні — зазвичай не потрібен (фронт звертається через проксі)');
+      warnings.push('CORS_ORIGIN is set in production — usually not needed (the frontend goes through the proxy)');
   }
 
   if (problems.length) {
     const text = [
       '',
-      'Конфігурація некоректна. Перевірте backend/.env (шаблон — .env.example):',
+      'Invalid configuration. Check backend/.env (template: .env.example):',
       ...problems.map((p) => `  • ${p}`),
       '',
     ].join('\n');
@@ -147,15 +148,15 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
   const bankProvider = (env.BANK_PROVIDER ?? '').trim().toLowerCase();
   const bankTick = env.BANK_TICK === 'external' ? 'external' : 'interval';
   const bankTickToken = (env.BANK_TICK_TOKEN ?? '').trim();
-  if (bankProvider === 'dir' && isProduction) throw new Error('BANK_PROVIDER=dir — лише для локальної перевірки');
+  if (bankProvider === 'dir' && isProduction) throw new Error('BANK_PROVIDER=dir — for local testing only');
   if (bankTick === 'external' && bankTickToken.length < 32) {
-    throw new Error('BANK_TICK_TOKEN — випадковий рядок щонайменше 32 символи (для BANK_TICK=external)');
+    throw new Error('BANK_TICK_TOKEN — a random string of at least 32 characters (for BANK_TICK=external)');
   }
   // payments: always in production and on Cloud Run (K_SERVICE), whatever is set; locally only when asked
   const enforcePayment = isProduction || !!env.K_SERVICE || bool(env.ENFORCE_PAYMENT, nodeEnv === 'test');
   if (!enforcePayment)
-    warnings.push('Оплата не перевіряється (локальний режим) — ENFORCE_PAYMENT=true, щоб перевірити закриття');
-  for (const w of warnings) console.warn(`⚠️  ${w}`);
+    warnings.push('Payment is not enforced (local mode) — set ENFORCE_PAYMENT=true to test the closing');
+  for (const w of warnings) Logger.warn(w, 'Config');
 
   const result: AppEnv = {
     nodeEnv,
@@ -246,15 +247,15 @@ function mfaRoles(value: string | undefined): UserRole[] {
   const roles = list(v).map((r) => r.toUpperCase());
   const wrong = roles.filter((r) => !ALL_ROLES.includes(r as UserRole));
   if (wrong.length)
-    throw new Error(`MFA_REQUIRED_ROLES: невідомі ролі ${wrong.join(', ')} (${ALL_ROLES.join(', ')} або none)`);
+    throw new Error(`MFA_REQUIRED_ROLES: unknown roles ${wrong.join(', ')} (${ALL_ROLES.join(', ')} or none)`);
   return roles as UserRole[];
 }
 
 function kepVerifier(value: string | undefined, isProduction: boolean): KepVerifierKind {
   const v = (value ?? '').trim().toLowerCase();
-  if (v !== '' && v !== 'dstu' && v !== 'basic') throw new Error('KEP_VERIFIER: dstu, basic або порожньо');
+  if (v !== '' && v !== 'dstu' && v !== 'basic') throw new Error('KEP_VERIFIER: dstu, basic or empty');
   if (v === 'basic' && isProduction) {
-    throw new Error('KEP_VERIFIER=basic не перевіряє ланцюжок сертифіката — у продакшні лише dstu');
+    throw new Error('KEP_VERIFIER=basic does not check the certificate chain — only dstu in production');
   }
   return v as KepVerifierKind;
 }
@@ -268,6 +269,6 @@ export function validateEnv(raw: Record<string, unknown>) {
 function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[], fallback: T): T {
   const v = (value ?? '').trim().toLowerCase();
   if (!v) return fallback;
-  if (!allowed.includes(v as T)) throw new Error(`${name}: ${allowed.join(' або ')}`);
+  if (!allowed.includes(v as T)) throw new Error(`${name}: ${allowed.join(' or ')}`);
   return v as T;
 }

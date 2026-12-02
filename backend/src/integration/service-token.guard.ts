@@ -28,11 +28,11 @@ export class ServiceTokenGuard implements CanActivate {
     const token = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
     // one answer for every refusal: nothing to learn about the keys or the claims from outside
     const refuse = (why: string) => {
-      this.logger.warn(`Запит порталу відхилено: ${why}`);
+      this.logger.warn(`Portal service request refused: ${why}`);
       return new UnauthorizedException('Потрібен службовий токен порталу');
     };
-    if (!scope) throw refuse('маршрут без області доступу');
-    if (!token) throw refuse('без токена');
+    if (!scope) throw refuse('route without a scope');
+    if (!token) throw refuse('no token');
     const claims = await this.keys.verify(token).catch((err: Error) => {
       throw refuse(err.message);
     });

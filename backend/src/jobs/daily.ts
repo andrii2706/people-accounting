@@ -6,11 +6,15 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module.js';
+import { AppLogger, logProcessFailures, loggingOptions } from '../platform/logging/index.js';
 import { HrSyncService } from '../hr-sync/hr-sync.service.js';
 import { DailyJobService } from '../notifications/daily-job.service.js';
 import { SecurityService } from '../security/security.service.js';
 
-const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn', 'log'] });
+const logger = new AppLogger(loggingOptions('military-registry-daily'));
+Logger.overrideLogger(logger);
+logProcessFailures(logger);
+const app = await NestFactory.createApplicationContext(AppModule, { logger });
 try {
   const result = await app.get(DailyJobService).run();
   Logger.log(JSON.stringify(result), 'DailyJob');

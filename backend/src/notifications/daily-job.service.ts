@@ -89,11 +89,11 @@ export class DailyJobService {
       term = parseMobilizationTerm(htmlToText(await this.fetchHtml(source)));
       org.mobilizationCheckedAt = new Date();
       if (!term) {
-        this.logger.warn(`У ${source} не знайдено строку мобілізації`);
+        this.logger.warn(`No mobilization term found in ${source}`);
         failure = 'Строк мобілізації в тексті не знайдено';
       }
     } catch (err) {
-      this.logger.error(`Не вдалося перевірити укази (${source})`, err as Error);
+      this.logger.error(`Decree check failed (${source})`, err as Error);
       failure = `Не вдалося перевірити укази: ${this.reason(err)}. Вкажіть строк вручну або спробуйте пізніше.`;
     }
 
@@ -106,10 +106,10 @@ export class DailyJobService {
           source = found.source;
           failure = null;
           org.mobilizationCheckedAt = new Date();
-          this.logger.log(`Строк мобілізації взято з ${source}`);
+          this.logger.log(`Mobilization term taken from ${source}`);
         }
       } catch (err) {
-        this.logger.error(`Не вдалося перевірити укази (${this.env.decreeFallbackUrl})`, err as Error);
+        this.logger.error(`Decree check failed (${this.env.decreeFallbackUrl})`, err as Error);
       }
     }
 
@@ -172,7 +172,7 @@ export class DailyJobService {
       if (!decree) continue;
       const parsed = parseMobilizationTerm(htmlToText(await this.fetchHtml(decree.url)));
       if (!parsed) {
-        this.logger.warn(`У ${decree.url} не знайдено строку мобілізації`);
+        this.logger.warn(`No mobilization term found in ${decree.url}`);
         return null;
       }
       return { term: { ...parsed, decree: parsed.decree || decreeLabel(decree) }, source: decree.url };

@@ -83,7 +83,7 @@ export class DstuVerifier {
       return await box.unwrap(der, document, ocsp ? { ocsp } : {});
     } catch (err) {
       // an algorithm jkurwa does not know (ECDSA / RSA keys) or a damaged structure
-      this.logger.warn(`Підпис не перевірено: ${String(err)}`);
+      this.logger.warn(`Signature not verified: ${String(err)}`);
       throw new BadRequestException(DSTU_ERRORS.unsupported);
     }
   }
@@ -104,7 +104,7 @@ export class DstuVerifier {
       return await this.loading;
     } catch (err) {
       if (this.box) return this.box;
-      this.logger.error(`Перелік кваліфікованих надавачів недоступний: ${String(err)}`);
+      this.logger.error(`List of qualified trust service providers unavailable: ${String(err)}`);
       throw new ServiceUnavailableException({
         statusCode: 503,
         code: KEP_NOT_CONFIGURED,
@@ -126,11 +126,11 @@ export class DstuVerifier {
       const res = await this.fetchFn(this.opts.caUrl, { signal: AbortSignal.timeout(KEP_FETCH_TIMEOUT_MS) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const list = Buffer.from(await res.arrayBuffer());
-      this.logger.log(`Перелік кваліфікованих надавачів завантажено з ${this.opts.caUrl}`);
+      this.logger.log(`List of qualified trust service providers loaded from ${this.opts.caUrl}`);
       return list;
     } catch (err) {
       const file = resolve(process.cwd(), this.opts.caFile);
-      this.logger.warn(`${this.opts.caUrl} не відповідає (${String(err)}) — беру копію ${file}`);
+      this.logger.warn(`${this.opts.caUrl} did not respond (${String(err)}) — using the bundled copy ${file}`);
       return readFile(file);
     }
   }

@@ -90,9 +90,7 @@ export class StorageService {
       env.storageDriver === 'gcs'
         ? new GcsDriver(env.storageBucket)
         : new LocalDriver(join(process.cwd(), env.storageLocalDir));
-    this.logger.log(
-      `Сховище файлів: ${env.storageDriver === 'gcs' ? `gs://${env.storageBucket}` : env.storageLocalDir}`,
-    );
+    this.logger.log(`File storage: ${env.storageDriver === 'gcs' ? `gs://${env.storageBucket}` : env.storageLocalDir}`);
   }
 
   async put(key: string, data: Buffer, contentType = 'application/octet-stream'): Promise<StoredObject> {

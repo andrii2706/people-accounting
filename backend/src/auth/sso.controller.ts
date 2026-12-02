@@ -72,7 +72,7 @@ export class SsoController {
     let failure: SsoFailure = 'invalid';
     const claims = await this.check(ticket).catch((err: Error) => {
       failure = err instanceof TicketError ? err.reason : 'invalid';
-      this.log.warn(`квиток відхилено: ${err.message}`);
+      this.log.warn(`Portal ticket refused: ${err.message}`);
       return null;
     });
     // the base of this application on the domain: /oblik/ behind the portal, / alone. A refused ticket still
@@ -84,7 +84,7 @@ export class SsoController {
 
     const user = await this.accountOf(claims);
     if (!user?.isActive) {
-      this.log.warn(`вхід з порталу: немає облікового запису ${claims.email} або його вимкнено`);
+      this.log.warn(`Portal sign-in refused: no active account for portal user ${claims.sub}`);
       return refuse('account');
     }
     const next = safeNext(claims.next, base);
@@ -98,7 +98,7 @@ export class SsoController {
           ? await this.dataSource.getRepository(LegalEntity).findOneBy({ edrpou: claims.company.code })
           : null;
       if (!support || !entity) {
-        this.log.warn(`вхід з порталу: головний адміністратор ${user.email} без сервісного доступу`);
+        this.log.warn(`Portal sign-in refused: main administrator ${user.id} without a support grant`);
         return refuse('support');
       }
       await this.sessions.issue(res, { ...user, legalEntityId: entity.id }, undefined, 'portal', support);
@@ -170,7 +170,7 @@ export class SsoController {
       .getOne();
     if (!byEmail) return null;
     await users.update(byEmail.id, { portalUserId: claims.sub });
-    this.log.log(`обліковий запис ${byEmail.email} прив’язано до порталу`);
+    this.log.log(`Account ${byEmail.id} linked to portal user ${claims.sub}`);
     return byEmail;
   }
 }

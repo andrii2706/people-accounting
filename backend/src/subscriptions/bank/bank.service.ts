@@ -137,7 +137,7 @@ export class BankService implements OnApplicationBootstrap, OnModuleDestroy {
       if (renew) run.renewed = await this.billing.renewDue();
     } catch (err) {
       run.error = ((err as Error).message || 'Банк не відповів').slice(0, 500);
-      this.log.error(`виписка ${window.from}…${window.to}: ${run.error}`);
+      this.log.error(`Bank statement ${window.from}…${window.to} failed: ${run.error}`);
     } finally {
       run.finishedAt = new Date();
       await this.runs.save(run);

@@ -58,7 +58,7 @@ export class NotificationsService {
       const to = await this.recipients(legalEntityId);
       return (await this.mail.send(to, subject, text)) ? to.length : 0;
     } catch (err) {
-      this.logger.error(`Не вдалося надіслати «${subject}»`, err as Error);
+      this.logger.error('Email not sent', err as Error);
       return 0;
     }
   }
@@ -69,7 +69,7 @@ export class NotificationsService {
       const to = await this.recipients(legalEntityId);
       return (await this.mail.sendLetter(to, letter)) ? to.length : 0;
     } catch (err) {
-      this.logger.error(`Не вдалося надіслати «${letter.subject}»`, err as Error);
+      this.logger.error('Email not sent', err as Error);
       return 0;
     }
   }
@@ -79,7 +79,7 @@ export class NotificationsService {
     try {
       await this.mail.send([email], subject, text);
     } catch (err) {
-      this.logger.error(`Не вдалося надіслати «${subject}» користувачу`, err as Error);
+      this.logger.error('Email to a user not sent', err as Error);
     }
   }
 
@@ -94,7 +94,7 @@ export class NotificationsService {
     try {
       return await this.mail.send(emails, subject, text, file);
     } catch (err) {
-      this.logger.error(`Не вдалося надіслати лист «${subject}»`, err as Error);
+      this.logger.error('Email not sent', err as Error);
       return false;
     }
   }
@@ -120,7 +120,7 @@ export class NotificationsService {
       });
       return await this.mail.sendAccess(mail.email, letter);
     } catch (err) {
-      this.logger.error('Не вдалося надіслати лист з тимчасовим паролем', err as Error);
+      this.logger.error('Temporary password email not sent', err as Error);
       return false;
     }
   }
@@ -142,7 +142,7 @@ export class NotificationsService {
       });
       return await this.mail.sendAccess(mail.email, letter);
     } catch (err) {
-      this.logger.error('Не вдалося надіслати нагадування про зміну пароля', err as Error);
+      this.logger.error('Password change reminder not sent', err as Error);
       return false;
     }
   }
@@ -165,7 +165,7 @@ export class NotificationsService {
       });
       return await this.mail.sendAccess(mail.email, letter);
     } catch (err) {
-      this.logger.error('Не вдалося надіслати лист на зміну пароля', err as Error);
+      this.logger.error('Password change email not sent', err as Error);
       return false;
     }
   }

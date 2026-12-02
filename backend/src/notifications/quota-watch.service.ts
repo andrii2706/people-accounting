@@ -55,7 +55,7 @@ export class QuotaWatchService {
       try {
         await this.recalcOne(id, reason, date);
       } catch (err) {
-        this.logger.error(`Квоту юрособи ${id} не перераховано`, err as Error);
+        this.logger.error(`Quota of legal entity ${id} not recalculated`, err as Error);
       }
     }
   }
