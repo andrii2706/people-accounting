@@ -120,6 +120,8 @@ export interface ListTemplateData {
   outNumber: string;
   outDate: string;
   extract: boolean;
+  /** The TCK an extract is made for (empty for the lists and an extract of chosen people). */
+  extractTck: string;
   org: ListTemplateOrg;
   count: number;
   rows: ListTemplateRow[];
@@ -154,6 +156,8 @@ export interface TemplateInspector {
 export interface RenderedListDocument {
   buffer: Buffer;
   kind: 'docx' | 'zip';
+  /** The TCK of an extract made for one TCK (its name goes into the document and the file name). */
+  tckName?: string;
 }
 
 /** Formed lists for the page — the shape of the live lists report plus what was formed. */

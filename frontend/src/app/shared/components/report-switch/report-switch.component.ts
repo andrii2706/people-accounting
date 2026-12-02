@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { REPORT_VIEWS } from '../../constants/lists.constants';
 import { UiIconComponent } from '@mr/ui';
@@ -17,7 +17,8 @@ import { UiIconComponent } from '@mr/ui';
         <a
           class="segmented-item"
           [routerLink]="v.path"
-          queryParamsHandling="preserve"
+          [queryParams]="params()"
+          queryParamsHandling="merge"
           routerLinkActive="is-active"
           ariaCurrentWhenActive="page"
           [title]="v.hint"
@@ -28,5 +29,8 @@ import { UiIconComponent } from '@mr/ui';
   `,
 })
 export class ReportSwitchComponent {
+  /** The date of the current view — the other one opens on it (the formed lists are not carried). */
+  readonly date = input('');
   protected readonly views = REPORT_VIEWS;
+  protected readonly params = computed(() => ({ date: this.date() || null, snapshot: null }));
 }

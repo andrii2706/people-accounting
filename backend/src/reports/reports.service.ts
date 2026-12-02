@@ -200,14 +200,19 @@ export class ReportsService {
         'У витягу нікого немає: особи цього ТЦК звільнені або не перебувають на обліку — витяг не потрібен',
       );
     }
-    return this.listDocuments.render({
+    const tckName = options.tckId
+      ? ((await this.tcks.findOne({ where: { id: options.tckId }, select: { id: true, name: true } }))?.name ?? '')
+      : '';
+    const doc = await this.listDocuments.render({
       legalEntityId: entityId,
       date,
       rows,
       extract,
+      tckName,
       letter: options.letter,
       section: options.section,
     });
+    return tckName ? { ...doc, tckName } : doc;
   }
 
   /** The sheets of every list of the document of these rows (null — a list printed by an own Word template). */

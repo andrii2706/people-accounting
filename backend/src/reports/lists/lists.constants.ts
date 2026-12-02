@@ -59,6 +59,9 @@ export const LIST_SNAPSHOTS_SHOWN = 100;
 export const MAX_TEMPLATE_BYTES = 2 * 1024 * 1024;
 export const MAX_TEMPLATE_UNZIPPED = 30 * 1024 * 1024;
 
+/** The file of an extract is named as the page of the extracts. */
+export const EXTRACT_FILE_NAME = 'Витяг зі списків персонального обліку для звірок';
+
 export const GROUP_WITHOUT_TCK = 'ТЦК не вказано';
 export const GROUP_WITHOUT_DEPARTMENT = 'Без підрозділу';
 export const GROUP_CATEGORY_TITLES = {
@@ -78,6 +81,7 @@ export const DOCUMENT_PLACEHOLDERS: TemplatePlaceholder[] = [
   { tag: '{date}', description: 'Станом на (дд.мм.рррр)' },
   { tag: '{outNumber}', description: 'Вихідний номер листа (порожньо, якщо лист не зареєстровано)' },
   { tag: '{outDate}', description: 'Дата вихідного листа' },
+  { tag: '{extractTck}', description: 'ТЦК та СП, для якого витяг (порожньо для списків)' },
   { tag: '{count}', description: 'Кількість осіб у списку' },
   { tag: '{org.fullName}', description: 'Повна назва юрособи' },
   { tag: '{org.shortName}', description: 'Скорочена назва' },

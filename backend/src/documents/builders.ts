@@ -680,7 +680,10 @@ const LIST_FOOTER_SIZE = 9;
  * One list as it is printed: the heading lines, the table (the columns by the settings, numbered as in the form)
  * and the signers — the same model for the document and for counting its sheets.
  */
-function listModel(part: ListDocumentSection | null, input: Pick<ListsInput, 'extract' | 'letter' | 'date' | 'org'>) {
+function listModel(
+  part: ListDocumentSection | null,
+  input: Pick<ListsInput, 'extract' | 'letter' | 'date' | 'org' | 'tckName'>,
+) {
   const columns = part?.layout.columns ?? [];
   const indexes = columns.length ? formColumnNumbers(columns).map((n) => n - 1) : LIST_TITLES.map((_, i) => i);
   const relative = indexes.map((i) => LIST_WIDTHS[i]);
@@ -713,6 +716,10 @@ function listModel(part: ListDocumentSection | null, input: Pick<ListsInput, 'ex
         ]),
     { text: listTitle(settings?.title ?? '', input.extract), opts: { bold: true, align: 'center' } },
     { text: settings?.subtitle.trim() || listSubtitle(part?.section ?? null, input.org), opts: { align: 'center' } },
+    // an extract for one TCK names it — the TCK sees at once the extract is about the people registered there
+    ...(input.extract && input.tckName
+      ? [{ text: `Адресат: ${input.tckName}`, opts: { align: 'center' as const } }]
+      : []),
     { text: `станом на ${formatUa(input.date)} року`, opts: { align: 'center', spacingAfter: 160 } },
   ];
   const signers = part?.signers ?? [{ position: input.org.headPosition, name: input.org.headName }];

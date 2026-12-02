@@ -3,7 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { Router, RouterLink } from '@angular/router';
 import { ReportSwitchComponent } from '../../../shared/components/report-switch/report-switch.component';
 import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
-import { EXTRACT_SECTIONS, LIST_SECTION_ORDER } from '../../../shared/constants/lists.constants';
+import {
+  EXTRACT_SECTION_SHORT,
+  EXTRACT_SECTIONS,
+  LIST_SECTION_ORDER,
+} from '../../../shared/constants/lists.constants';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import type { ListSection } from '../../../shared/interfaces/dictionary.interface';
 import type { TckExtractSummary } from '../../../shared/interfaces/report.interface';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
@@ -14,11 +19,11 @@ import { ReportsService } from '../../../shared/services/reports.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { todayIso } from '../../../shared/utils/date.utils';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
-import { extractCount, groupsOfSections } from '../../../shared/utils/lists-view.utils';
+import { extractCount, groupsOfSections, splitTck } from '../../../shared/utils/lists-view.utils';
 import { injectQueryParamsUpdate, orEmpty } from '../../../shared/utils/router.utils';
 import {
-  UiButtonComponent,
   UiDateInputComponent,
+  UiMenuComponent,
   UiIconComponent,
   UiPageHeaderComponent,
   UiToastService,
@@ -39,7 +44,7 @@ import {
     ReportSwitchComponent,
     RouterLink,
     UaDatePipe,
-    UiButtonComponent,
+    UiMenuComponent,
   ],
   templateUrl: './extracts.component.html',
 })
@@ -63,13 +68,21 @@ export class ExtractsComponent {
   protected readonly reportDate = computed(() => this.date() || this.today);
   protected readonly sectionOptions = EXTRACT_SECTIONS;
   protected readonly sectionOrder = LIST_SECTION_ORDER;
+  protected readonly sectionShort = EXTRACT_SECTION_SHORT;
+  protected readonly sectionTitle = Object.fromEntries(
+    EXTRACT_SECTIONS.map((o) => [o.value, o.label]),
+  ) as Record<ListSection, string>;
   /** Which lists go into the extracts (all four by default). */
   protected readonly sections = signal<ReadonlySet<ListSection>>(new Set(LIST_SECTION_ORDER));
   /** Several legal entities and none chosen: every row is an extract from the legal entity of its people. */
   protected readonly perEntity = computed(() => this.dict.severalLegalEntities() && !this.entity());
 
   protected readonly rows = computed(() =>
-    this.extracts().map((item) => ({ item, count: extractCount(item, this.sections()) })),
+    this.extracts().map((item) => ({
+      item,
+      count: extractCount(item, this.sections()),
+      tck: splitTck(item.tckName),
+    })),
   );
   protected readonly totals = computed(() => {
     const totals = Object.fromEntries(LIST_SECTION_ORDER.map((s) => [s, 0])) as Record<
@@ -80,6 +93,7 @@ export class ExtractsComponent {
       for (const s of LIST_SECTION_ORDER) totals[s] += item.sections[s];
     return totals;
   });
+  protected readonly grandTotal = computed(() => this.rows().reduce((sum, r) => sum + r.count, 0));
   protected readonly busyTck = signal<string | null>(null);
   protected readonly rowKey = rowKey;
 
@@ -123,6 +137,69 @@ export class ExtractsComponent {
   /** A row whose people have no legal entity while there are several: an extract cannot be made yet. */
   protected withoutEntity(item: TckExtractSummary) {
     return this.dict.severalLegalEntities() && !this.entityOf(item);
+  }
+
+  /**
+   * Everything that can be done with a row — in its menu: the extract (all chosen lists or one of them), the
+   * registration, and the documents of the last registered letter.
+   */
+  protected rowActions(item: TckExtractSummary, count: number): MenuAction[] {
+    const actions: MenuAction[] = [];
+    const ready = !!item.tckId && !!count && !this.withoutEntity(item);
+    if (ready) {
+      actions.push({
+        label: 'Витяг .docx',
+        icon: 'download',
+        hint: 'Обрані списки, без реєстрації',
+        disabled: this.files.busy() === this.docxUrl(item),
+        run: () => this.downloadExtract(item),
+      });
+      const filled = LIST_SECTION_ORDER.filter((s) => this.sections().has(s) && item.sections[s]);
+      if (filled.length > 1)
+        for (const s of filled)
+          actions.push({
+            label: `Лише ${this.sectionTitle[s].toLowerCase()} (${item.sections[s]})`,
+            icon: 'file',
+            run: () => this.downloadExtract(item, s),
+          });
+      if (this.auth.canEdit())
+        actions.push({
+          label: 'Зареєструвати лист',
+          icon: 'mail',
+          hint:
+            this.busyTck() === rowKey(item) ? 'Реєструється…' : 'Вихідний номер і дата — у журнал',
+          disabled: !!this.busyTck(),
+          run: () => this.register(item),
+        });
+    }
+    const l = item.lastLetter;
+    if (l)
+      actions.push(
+        { label: `Відкрити лист № ${l.number}`, icon: 'eye', link: ['/letters', l.id] },
+        {
+          label: 'Супровідний лист',
+          icon: 'file',
+          run: () => this.files.download(this.lettersService.reconciliationUrl(l.id, 'cover')),
+        },
+        {
+          label: 'Усе одним архівом .zip',
+          icon: 'download',
+          hint: 'Супровідний, витяг, опис ф. 107, наклейка',
+          run: () => this.files.download(this.lettersService.reconciliationUrl(l.id, 'all')),
+        },
+        {
+          label: 'Опис вкладення ф. 107',
+          icon: 'file',
+          run: () => this.files.download(this.lettersService.reconciliationUrl(l.id, 'inventory')),
+        },
+        {
+          label: 'Конверт / наклейка',
+          icon: 'printer',
+          hint: 'Відкриється сторінка друку',
+          run: () => window.open(this.lettersService.labelsPrintUrl([l.id]), '_blank', 'noopener'),
+        },
+      );
+    return actions;
   }
 
   /** Registers the extract as an outgoing letter to the TCK — it gets a number and a date. */

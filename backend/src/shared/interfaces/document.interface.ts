@@ -174,6 +174,8 @@ export interface ReconciliationInput {
 export interface ListsInput {
   date: IsoDate;
   extract: boolean;
+  /** The TCK an extract is made for — printed under the title. */
+  tckName?: string;
   /** The four lists (officers, soldiers, women, conscripts) laid out by their settings. */
   sections: ListDocumentSection[];
   org: Organization;

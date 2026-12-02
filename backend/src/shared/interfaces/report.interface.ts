@@ -90,6 +90,8 @@ export interface ListsRenderRequest {
   date: IsoDate;
   rows: ListRowView[];
   extract: boolean;
+  /** The TCK an extract is made for — printed under the title. */
+  tckName?: string;
   letter?: LetterNumberDate | null;
   /** One list only; otherwise all four. */
   section?: ListSection | null;

@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HR } from '../../../test/fixtures.js';
 import { wire } from '../../../test/wiring.js';
 import { Tck } from '../../dictionaries/tck.entity.js';
@@ -8,6 +8,7 @@ import { AuditLog } from '../../employees/entities/audit-log.entity.js';
 import { EmployeeChange } from '../../employees/entities/employee-change.entity.js';
 import { Employee } from '../../employees/entities/employee.entity.js';
 import { LegalEntity } from '../../legal-entities/legal-entity.entity.js';
+import { OutgoingLetter } from '../../letters/entities/outgoing-letter.entity.js';
 import type { UploadGuardService } from '../../security/upload-guard.service.js';
 import type { StorageService } from '../../storage/storage.service.js';
 import { ReportsService } from '../reports.service.js';
@@ -78,6 +79,21 @@ describe('Сформовані списки', () => {
     const made = await snapshots.create(DATE, 'le1', HR);
     expect((await snapshots.rowsFor(made.id, 'le1')).total).toBe(3);
     await expect(snapshots.rowsFor(made.id, 'le2')).rejects.toThrow();
+  });
+
+  it('файл сформованих списків — з вихідним номером і датою зареєстрованого листа', async () => {
+    const made = await snapshots.create(DATE, 'le1', HR);
+    const render = vi.spyOn(reports, 'listsDocx');
+    await snapshots.document(made.id, null, null, HR);
+    expect(render).toHaveBeenLastCalledWith(DATE, expect.objectContaining({ letter: null }));
+    w.db.getRepository(OutgoingLetter).qb({ getOne: { id: 'l1', number: '20261201-02', date: '2026-12-01' } });
+    const doc = await snapshots.document(made.id, null, null, HR);
+    expect(render).toHaveBeenLastCalledWith(
+      DATE,
+      expect.objectContaining({ letter: { number: '20261201-02', date: '2026-12-01' } }),
+    );
+    const xml = await (await JSZip.loadAsync(doc.buffer)).file('word/document.xml')!.async('string');
+    expect(xml.replace(/<[^>]+>/g, '')).toContain('20261201-02');
   });
 });
 
@@ -163,5 +179,21 @@ describe('Налаштування списків', () => {
     expect(sheets.get('SOLDIERS')).toBeGreaterThan(0);
     const one = await docs.render({ legalEntityId: 'le1', date: DATE, rows, extract: false, section: 'WOMEN' });
     expect(one.kind).toBe('docx');
+  });
+
+  it('витяг для ТЦК — під заголовком його назва', async () => {
+    const rows = (await reports.lists(DATE, { legalEntityId: 'le1' })).rows;
+    const text = async (doc: { buffer: Buffer }) =>
+      (await (await JSZip.loadAsync(doc.buffer)).file('word/document.xml')!.async('string')).replace(/<[^>]+>/g, '');
+    const extract = await docs.render({
+      legalEntityId: 'le1',
+      date: DATE,
+      rows,
+      extract: true,
+      tckName: 'Вигаданий РТЦК та СП (м. Тестове)',
+    });
+    expect(await text(extract)).toContain('Адресат: Вигаданий РТЦК та СП (м. Тестове)');
+    const lists = await docs.render({ legalEntityId: 'le1', date: DATE, rows, extract: false, tckName: 'X' });
+    expect(await text(lists)).not.toContain('Адресат:');
   });
 });

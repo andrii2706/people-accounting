@@ -20,7 +20,7 @@
 </ui-page-header>
 
 <div class="mb-4">
-  <app-report-switch />
+  <app-report-switch [date]="reportDate()" />
 </div>
 
 <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -68,45 +68,45 @@
     <thead>
       <tr>
         <th>ТЦК та СП</th>
-        @for (o of sectionOptions; track o.value) {
-          <th class="text-right" [class.opacity-40]="!sections().has(o.value)">{{ o.label }}</th>
+        @for (s of sectionOrder; track s) {
+          <th
+            class="text-right whitespace-nowrap"
+            [class.opacity-40]="!sections().has(s)"
+            [title]="sectionTitle[s]"
+          >
+            {{ sectionShort[s] }}
+          </th>
         }
-        <th class="text-right">У витягу</th>
-        <th title="Останній зареєстрований витяг цьому ТЦК">Останнє повідомлення</th>
-        <th class="w-[260px]"><span class="sr-only">Дії</span></th>
+        <th class="text-right" title="Осіб у витягу з обраних списків">Разом</th>
+        <th title="Останній зареєстрований витяг цьому ТЦК">Останній лист</th>
+        <th class="w-12"><span class="sr-only">Дії</span></th>
       </tr>
     </thead>
     <tbody>
       @for (r of rows(); track rowKey(r.item)) {
         <tr>
-          <td>
+          <td class="min-w-56">
             @if (r.item.tckId) {
-              <span class="font-medium">{{ r.item.tckName }}</span>
-              @if (perEntity() && r.item.legalEntityName) {
-                <p class="text-xs text-muted">від {{ r.item.legalEntityName }}</p>
-              }
+              <span class="font-medium" [title]="r.item.tckName">{{ r.tck.name }}</span>
+              <p class="text-xs text-muted">
+                {{ r.tck.place }}
+                @if (perEntity() && r.item.legalEntityName) {
+                  {{ r.tck.place ? '·' : '' }} від {{ r.item.legalEntityName }}
+                }
+              </p>
             } @else {
               <span class="font-medium text-warning">ТЦК не вказано</span>
               <p class="text-xs text-muted">
                 Заповніть ТЦК у картках — інакше витяг нікуди надіслати
               </p>
             }
+            @if (r.item.tckId && r.count && withoutEntity(r.item)) {
+              <p class="text-xs text-warning">У картках не вказано юрособу</p>
+            }
           </td>
           @for (s of sectionOrder; track s) {
             <td class="text-right tabular-nums" [class.opacity-40]="!sections().has(s)">
-              @if (r.item.sections[s] && r.item.tckId && !withoutEntity(r.item)) {
-                <button
-                  type="button"
-                  class="cursor-pointer text-brand-600 hover:underline disabled:cursor-wait disabled:opacity-60"
-                  title="Витяг лише з цього списку .docx"
-                  [disabled]="files.busy() === docxUrl(r.item, s)"
-                  (click)="downloadExtract(r.item, s)"
-                >
-                  {{ r.item.sections[s] }}
-                </button>
-              } @else {
-                {{ r.item.sections[s] || '—' }}
-              }
+              {{ r.item.sections[s] || '—' }}
             </td>
           }
           <td class="text-right font-semibold tabular-nums">{{ r.count }}</td>
@@ -116,73 +116,19 @@
                 class="font-medium text-brand-600 hover:underline"
                 [routerLink]="['/letters', l.id]"
                 title="Відкрити лист"
-                >вих. № {{ l.number }}</a
+                >№ {{ l.number }}</a
               >
               <p class="text-xs text-muted">
-                від {{ l.date | uaDate }} · {{ l.status === 'SENT' ? 'передано' : 'чернетка' }}
-              </p>
-              <p class="mt-1 flex flex-wrap gap-x-2 text-xs">
-                <button
-                  type="button"
-                  class="cursor-pointer text-brand-600 hover:underline"
-                  title="Супровідний лист до вих. № {{ l.number }}"
-                  (click)="files.download(lettersService.reconciliationUrl(l.id, 'cover'))"
-                >
-                  супровідний
-                </button>
-                <button
-                  type="button"
-                  class="cursor-pointer text-brand-600 hover:underline"
-                  title="Архів із 4 документів: супровідний лист, витяг, опис для пошти (ф. 107) і наклейка на конверт"
-                  (click)="files.download(lettersService.reconciliationUrl(l.id, 'all'))"
-                >
-                  усе .zip
-                </button>
-                <button
-                  type="button"
-                  class="cursor-pointer text-brand-600 hover:underline"
-                  title="Опис вкладення на пошту, ф. 107"
-                  (click)="files.download(lettersService.reconciliationUrl(l.id, 'inventory'))"
-                >
-                  опис ф. 107
-                </button>
-                <a
-                  class="text-brand-600 hover:underline"
-                  [href]="lettersService.labelsPrintUrl([l.id])"
-                  target="_blank"
-                  title="Друк конверта або наклейки"
-                  >конверт</a
-                >
+                {{ l.date | uaDate }} · {{ l.status === 'SENT' ? 'передано' : 'чернетка' }}
               </p>
             } @else if (r.item.tckId) {
-              <span class="text-xs text-muted">ще не реєстрували</span>
+              <span class="text-xs text-muted">—</span>
             }
           </td>
-          <td class="text-right whitespace-nowrap">
-            @if (r.item.tckId && r.count) {
-              @if (withoutEntity(r.item)) {
-                <span class="text-xs text-warning">у картках не вказано юрособу</span>
-              } @else {
-                <ui-button
-                  variant="ghost"
-                  size="sm"
-                  icon="download"
-                  title="Витяг .docx без реєстрації"
-                  [busy]="files.busy() === docxUrl(r.item)"
-                  (click)="downloadExtract(r.item)"
-                  >.docx</ui-button
-                >
-                @if (auth.canEdit()) {
-                  <ui-button
-                    size="sm"
-                    [busy]="busyTck() === rowKey(r.item)"
-                    [disabled]="!!busyTck()"
-                    (click)="register(r.item)"
-                    icon="mail"
-                  >
-                    Зареєструвати лист
-                  </ui-button>
-                }
+          <td class="text-right">
+            @if (rowActions(r.item, r.count); as actions) {
+              @if (actions.length) {
+                <ui-menu [actions]="actions" [label]="'Дії: ' + r.item.tckName" />
               }
             }
           </td>
@@ -204,7 +150,7 @@
               {{ totals()[s] }}
             </td>
           }
-          <td></td>
+          <td class="text-right tabular-nums">{{ grandTotal() }}</td>
           <td></td>
           <td></td>
         </tr>

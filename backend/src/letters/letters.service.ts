@@ -74,6 +74,8 @@ import { assertInScope, inScope } from '../common/utils/entity-scope.utils.js';
 import type { InventoryItem, LabelParty, NoticeSnapshot } from '../shared/interfaces/document.interface.js';
 import type { LetterProofSummary, MaxNumberRow, UploadedProof } from '../shared/interfaces/letter.interface.js';
 import { documentMime, P7S_MIME } from '../common/constants/mime.constants.js';
+import { fileNamePart } from '../common/utils/file-response.utils.js';
+import { EXTRACT_FILE_NAME } from '../reports/lists/lists.constants.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { LETTER_TYPE_TITLES } from './letters.constants.js';
 import { employeesCount, escapeLike, noticeBatches, noticeGaps, proofFileName } from './utils/letters.utils.js';
@@ -859,7 +861,11 @@ export class LettersService {
         rows,
       });
       const ext = doc.kind === 'zip' ? 'zip' : 'docx';
-      return { buffer: doc.buffer, filename: `${extract ? 'Витяг' : 'Списки'} ${safeNumber} ${reportDate}.${ext}` };
+      const tck = doc.tckName ? ` ${fileNamePart(doc.tckName)}` : '';
+      return {
+        buffer: doc.buffer,
+        filename: `${extract ? EXTRACT_FILE_NAME : 'Списки'} ${safeNumber}${tck} ${reportDate}.${ext}`,
+      };
     }
     if (letter.type === 'OPERATIONAL_REPORT') {
       const buffer = await this.reports.operationalDocx(reportDate, ref, letter.legalEntityId);

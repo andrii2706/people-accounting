@@ -103,6 +103,7 @@ export class ListDocumentsService {
     return {
       date: req.date,
       extract: req.extract,
+      tckName: req.tckName,
       org,
       letter: req.letter,
       sections: parts.map((p) => ({
@@ -135,6 +136,7 @@ export class ListDocumentsService {
       outNumber: req.letter?.number ?? '',
       outDate: req.letter ? formatUa(req.letter.date) : '',
       extract: req.extract,
+      extractTck: req.extract ? (req.tckName ?? '') : '',
       org: {
         fullName: org.fullName,
         shortName: org.shortName,

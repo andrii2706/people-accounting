@@ -105,8 +105,21 @@ export class ListsComponent {
   protected readonly snapshot = computed(() => this.page().report?.snapshot ?? null);
   protected readonly report = computed(() => this.page().report);
   private readonly rows = computed(() => this.report()?.rows ?? []);
-  /** The date to form the lists on. */
-  protected readonly formDate = signal(todayIso());
+  /** ?date= — the date chosen on the extracts page (the switch between the two views carries it). */
+  readonly date = input<string, string | undefined>('', { transform: orEmpty });
+  /**
+   * The date to form the lists on: the date of the chosen formed lists (picking them in the history puts their
+   * date here), the date brought from the extracts, or today — and whatever the user picks after that.
+   */
+  protected readonly formDate = linkedSignal<string | undefined, string>({
+    source: () => this.snapshot()?.id,
+    computation: (_id, previous) =>
+      (previous
+        ? this.snapshot()?.date
+        : isIso(this.date())
+          ? this.date()
+          : this.snapshot()?.date) || todayIso(),
+  });
   protected readonly historyOptions = computed<SelectOption[]>(() =>
     this.page().snapshots.map((s) => ({
       value: s.id,

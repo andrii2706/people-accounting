@@ -113,8 +113,12 @@ describe('ReportsService: документи списків', () => {
     const kept = await service.extractRows(formed, DATE, { tckId: 't1' });
     expect(kept.map((r) => [r.employeeId, r.cells[0]])).toEqual([[a.id, '1']]);
     expect(await service.extractRows(formed, DATE, { tckId: 't2' })).toEqual([]);
-    await service.listsDocx(DATE, { legalEntityId: 'le1', rows: formed, tckId: 't1' });
-    expect(docs.render).toHaveBeenLastCalledWith(expect.objectContaining({ extract: true, rows: kept }));
+    const doc = await service.listsDocx(DATE, { legalEntityId: 'le1', rows: formed, tckId: 't1' });
+    expect(docs.render).toHaveBeenLastCalledWith(
+      expect.objectContaining({ extract: true, rows: kept, tckName: 'Шевченківський РТЦК та СП' }),
+    );
+    // the TCK goes into the file name too
+    expect(doc.tckName).toBe('Шевченківський РТЦК та СП');
   });
 
   it('listSheets — від сервісу документів для юрософи', async () => {

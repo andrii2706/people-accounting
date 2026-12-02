@@ -52,6 +52,7 @@ function render(several: boolean) {
 type State = {
   downloadExtract: (item: TckExtractSummary, section?: string) => void;
   withoutEntity: (item: TckExtractSummary) => boolean;
+  rowActions: (item: TckExtractSummary, count: number) => { label: string; run?: () => unknown }[];
 };
 
 describe('ExtractsComponent — витяги для звірок', () => {
@@ -59,21 +60,42 @@ describe('ExtractsComponent — витяги для звірок', () => {
     const { fixture, download, el } = render(true);
     const s = internals<State>(fixture.componentInstance);
     expect(el.textContent).toContain('від Друга компанія');
+    expect(el.querySelector('thead')?.textContent).toContain('Ряд./серж.');
     expect(el.textContent).not.toContain('оберіть юрособу');
     s.downloadExtract(EXTRACTS[1]);
     expect(download).toHaveBeenCalledWith(expect.stringContaining('entity=le2'), 'vytiah.docx');
     expect(s.withoutEntity(EXTRACTS[0])).toBe(false);
     expect(s.withoutEntity(EXTRACTS[2])).toBe(true);
-    expect(el.textContent).toContain('у картках не вказано юрособу');
+    expect(el.textContent).toContain('У картках не вказано юрособу');
+    expect(s.rowActions(EXTRACTS[2], 1)).toEqual([]);
   });
 
-  it('одна юрособа — кнопки витягу в кожному рядку', () => {
+  it('одна юрособа — усі дії рядка в його меню', () => {
     const { fixture, el } = render(false);
     const s = internals<State>(fixture.componentInstance);
     expect(s.withoutEntity(EXTRACTS[2])).toBe(false);
-    const buttons = [...el.querySelectorAll('ui-button')].filter((b) =>
-      b.textContent?.includes('.docx'),
-    );
-    expect(buttons).toHaveLength(3);
+    // every action of a row is in its menu
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(3);
+    expect(el.querySelectorAll('tbody ui-button, tbody a[download]')).toHaveLength(0);
+    expect(s.rowActions(EXTRACTS[0], 1).map((a) => a.label)).toEqual([
+      'Витяг .docx',
+      'Зареєструвати лист',
+    ]);
+    const withLetter = {
+      ...EXTRACTS[0],
+      sections: { OFFICERS: 1, SOLDIERS: 2, WOMEN: 0, CONSCRIPTS: 0 },
+      lastLetter: { id: 'l1', number: '7', date: '2026-11-20', status: 'SENT' as const },
+    };
+    expect(s.rowActions(withLetter, 3).map((a) => a.label)).toEqual([
+      'Витяг .docx',
+      'Лише офіцерський склад (1)',
+      'Лише рядовий, сержантський і старшинський склад (2)',
+      'Зареєструвати лист',
+      'Відкрити лист № 7',
+      'Супровідний лист',
+      'Усе одним архівом .zip',
+      'Опис вкладення ф. 107',
+      'Конверт / наклейка',
+    ]);
   });
 });

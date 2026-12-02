@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { todayIso } from '../../../shared/utils/date.utils';
 import type { ListsPageData } from '../../../shared/interfaces/list-settings.interface';
 import type { ListRow } from '../../../shared/interfaces/report.interface';
 import { LettersService } from '../../../shared/services/letters.service';
@@ -158,6 +160,34 @@ describe('ListsComponent — сформовані списки', () => {
     expect(s.entityId()).toBe('le1');
     expect(s.needsEntity()).toBe(false);
     expect(s.docxUrl('WOMEN')).toContain('section=WOMEN');
+  });
+
+  it('дата «Станом на»: дата обраних списків; після вибору інших — їхня дата; без списків — сьогодні', () => {
+    const { fixture, s } = render();
+    expect(s.formDate()).toBe('2026-11-01');
+    s.setFormDate('2026-11-20');
+    expect(s.formDate()).toBe('2026-11-20');
+    const other = { ...SNAPSHOT, id: 's9', date: '2026-10-15' };
+    fixture.componentRef.setInput('page', {
+      snapshots: [other, SNAPSHOT],
+      report: { snapshot: other, date: other.date, counts: {} as never, rows: [] },
+    });
+    fixture.detectChanges();
+    expect(s.formDate()).toBe('2026-10-15');
+
+    TestBed.resetTestingModule();
+    expect(render({ report: false }).s.formDate()).toBe(todayIso());
+  });
+
+  it('дата з витягів (?date=) — у полі, поки не обрано інші списки', () => {
+    const page = renderPage<ListsComponent, State>(ListsComponent, {
+      inputs: { page: PAGE(true), date: '2026-09-30' },
+      providers: [
+        { provide: ListsService, useValue: { snapshotDocxUrl: () => '' } },
+        { provide: LettersService, useValue: {} },
+      ],
+    });
+    expect(page.s.formDate()).toBe('2026-09-30');
   });
 
   it('сформувати, видалити з підтвердженням, зареєструвати лист', async () => {
