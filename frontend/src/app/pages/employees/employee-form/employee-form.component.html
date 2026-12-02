@@ -223,6 +223,7 @@
               </ui-form-field>
               <ui-form-field
                 label="Дата народження"
+                [required]="!identityLocked()"
                 [hint]="identityHint() || 'Як у паспорті'"
                 [field]="f.birthDate"
               >
@@ -230,6 +231,7 @@
               </ui-form-field>
               <ui-form-field
                 label="РНОКПП (ІПН)"
+                [required]="!identityLocked()"
                 [field]="f.rnokpp"
                 [hint]="identityHint() || '10 цифр'"
                 [warning]="rnokppHint() ?? ''"
@@ -238,6 +240,7 @@
               </ui-form-field>
               <ui-form-field
                 label="Табельний номер"
+                [required]="!identityLocked()"
                 [hint]="identityHint() || 'Як у кадровому обліку, до 30 символів'"
                 [field]="f.personnelNumber"
               >
@@ -267,6 +270,7 @@
               <ui-form-field
                 class="sm:col-span-2 lg:col-span-3"
                 label="Адреса задекларованого (зареєстрованого) місця проживання"
+                [required]="true"
                 hint="Область, населений пункт, вулиця, будинок, квартира"
                 [field]="f.registeredAddress"
               >
@@ -308,6 +312,7 @@
               </ui-form-field>
               <ui-form-field
                 label="Серія"
+                [required]="!isIdCard() && !passportLocked()"
                 [field]="f.passportSeries"
                 [hint]="isIdCard() ? 'у ID-картки немає' : 'дві літери кирилицею'"
               >
@@ -315,17 +320,23 @@
               </ui-form-field>
               <ui-form-field
                 label="Номер"
+                [required]="!passportLocked()"
                 [field]="f.passportNumber"
                 [hint]="isIdCard() ? '9 цифр' : '6 цифр'"
               >
                 <input class="input font-mono" inputmode="numeric" [formField]="f.passportNumber" />
               </ui-form-field>
-              <ui-form-field label="Дата видачі" [field]="f.passportIssuedAt">
+              <ui-form-field
+                label="Дата видачі"
+                [required]="!passportLocked()"
+                [field]="f.passportIssuedAt"
+              >
                 <ui-date-input [formField]="f.passportIssuedAt" ariaLabel="Дата видачі паспорта" />
               </ui-form-field>
               <ui-form-field
                 class="sm:col-span-2 lg:col-span-4"
                 label="Ким виданий"
+                [required]="!passportLocked()"
                 [field]="f.passportIssuedBy"
                 [hint]="isIdCard() ? 'код органу, 4 цифри, напр. 4610' : 'назва органу, що видав'"
               >
@@ -395,7 +406,12 @@
                     />
                   </div>
                   <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                    <ui-form-field class="lg:col-span-2" label="Рівень освіти" [field]="ed.level">
+                    <ui-form-field
+                      class="lg:col-span-2"
+                      label="Рівень освіти"
+                      [required]="true"
+                      [field]="ed.level"
+                    >
                       <ui-select
                         [clearable]="true"
                         [formField]="ed.level"
@@ -407,6 +423,7 @@
                     <ui-form-field
                       class="lg:col-span-4"
                       label="Навчальний заклад"
+                      [required]="true"
                       [field]="ed.institution"
                     >
                       <input class="input" [formField]="ed.institution" />
@@ -414,6 +431,7 @@
                     <ui-form-field
                       class="lg:col-span-2"
                       label="Спеціальність"
+                      [required]="!isSchoolEducation(model().educations[i].level)"
                       [field]="ed.specialty"
                     >
                       <input class="input" [formField]="ed.specialty" />
@@ -421,6 +439,7 @@
                     <ui-form-field
                       class="lg:col-span-2"
                       label="Документ (назва, серія, номер)"
+                      [required]="true"
                       [field]="ed.document"
                     >
                       <input class="input" [formField]="ed.document" />
@@ -428,6 +447,7 @@
                     <ui-form-field
                       class="lg:col-span-2"
                       label="Дата видачі"
+                      [required]="true"
                       [field]="ed.documentDate"
                     >
                       <ui-date-input
@@ -805,7 +825,12 @@
 
             <h3 class="mb-3 text-sm font-semibold">Військово-облікові дані</h3>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <ui-form-field label="Військове звання" [hint]="rank()?.compositionLabel ?? ''">
+              <ui-form-field
+                label="Військове звання"
+                [required]="model().militaryRegistered"
+                [hint]="rank()?.compositionLabel ?? ''"
+                [field]="f.rankCode"
+              >
                 <ui-select
                   [clearable]="true"
                   [formField]="f.rankCode"
@@ -839,6 +864,7 @@
               <ui-form-field
                 class="sm:col-span-2"
                 label="Номер облікового запису в реєстрі «Оберіг»"
+                [required]="model().militaryRegistered"
                 hint="З «Резерв+» або витягу з «Оберегу»: цифри, літери, «-», «/»"
                 [field]="f.registryNumber"
               >
@@ -849,7 +875,7 @@
                 label="ТЦК та СП, де перебуває на обліку"
                 hint="Почніть вводити назву або місто"
                 [field]="f.tckId"
-                [required]="model().militaryRegistered && model().rankCode !== ''"
+                [required]="model().militaryRegistered"
               >
                 <ui-select
                   [clearable]="true"
@@ -862,7 +888,11 @@
                   <p class="mt-1 text-xs text-muted">Підставлено з «Ким виданий» документа</p>
                 }
               </ui-form-field>
-              <ui-form-field label="На обліку з" [field]="f.tckRegisteredAt">
+              <ui-form-field
+                label="На обліку з"
+                [required]="model().militaryRegistered"
+                [field]="f.tckRegisteredAt"
+              >
                 <ui-date-input [formField]="f.tckRegisteredAt" ariaLabel="На обліку з" />
               </ui-form-field>
             </div>
@@ -889,6 +919,7 @@
                     <ui-form-field
                       class="sm:col-span-2 lg:col-span-6"
                       label="Тип документа"
+                      [required]="model().militaryRegistered"
                       [field]="doc.type"
                     >
                       <ui-select
@@ -911,16 +942,23 @@
                       class="lg:col-span-3"
                       label="Номер"
                       hint="Літери, цифри, «-» та «/»"
+                      [required]="paperDocRequired(i)"
                       [field]="doc.number"
                     >
                       <input class="input font-mono" [formField]="doc.number" />
                     </ui-form-field>
-                    <ui-form-field class="lg:col-span-2" label="Дата видачі" [field]="doc.issuedAt">
+                    <ui-form-field
+                      class="lg:col-span-2"
+                      label="Дата видачі"
+                      [required]="paperDocRequired(i)"
+                      [field]="doc.issuedAt"
+                    >
                       <ui-date-input [formField]="doc.issuedAt" ariaLabel="Дата видачі документа" />
                     </ui-form-field>
                     <ui-form-field
                       class="sm:col-span-2 lg:col-span-6"
                       label="Ким виданий"
+                      [required]="paperDocRequired(i)"
                       [field]="doc.issuedBy"
                     >
                       <ui-suggest-input
@@ -934,6 +972,7 @@
                       <ui-form-field
                         class="lg:col-span-2"
                         label="Дата формування"
+                        [required]="model().militaryRegistered"
                         [field]="doc.generatedDate"
                       >
                         <ui-date-input
@@ -967,6 +1006,7 @@
                 <ui-form-field
                   class="sm:col-span-2"
                   label="Придатність до військової служби"
+                  [required]="model().militaryRegistered"
                   [field]="f.fitness"
                 >
                   <ui-select
@@ -980,6 +1020,7 @@
                 <ui-form-field
                   class="sm:col-span-2"
                   label="Графа, пункт наказу"
+                  [required]="model().militaryRegistered"
                   [field]="f.fitnessBasis"
                 >
                   <input class="input" [formField]="f.fitnessBasis" />
@@ -1162,7 +1203,11 @@
                     >
                       <input class="input" [formField]="f.deferralConscriptionBasis" />
                     </ui-form-field>
-                    <ui-form-field label="Відстрочка до" [field]="f.deferralUntil">
+                    <ui-form-field
+                      label="Відстрочка до"
+                      [required]="true"
+                      [field]="f.deferralUntil"
+                    >
                       <ui-date-input [formField]="f.deferralUntil" ariaLabel="Відстрочка до" />
                     </ui-form-field>
                   }
@@ -1221,7 +1266,11 @@
                         }
                       </p>
                     } @else {
-                      <ui-form-field label="Відстрочка до" [field]="f.deferralUntil">
+                      <ui-form-field
+                        label="Відстрочка до"
+                        [required]="true"
+                        [field]="f.deferralUntil"
+                      >
                         <ui-date-input [formField]="f.deferralUntil" ariaLabel="Відстрочка до" />
                       </ui-form-field>
                     }
@@ -1252,12 +1301,14 @@
                   <ui-form-field
                     label="№ команди (військової частини)"
                     hint="Заповнено ⇒ резервіст"
+                    [required]="!!model().mobilizationOrderDate"
                     [field]="f.reserveTeamNumber"
                   >
                     <input class="input font-mono" [formField]="f.reserveTeamNumber" />
                   </ui-form-field>
                   <ui-form-field
                     label="Мобілізаційне розпорядження від"
+                    [required]="!!model().reserveTeamNumber.trim()"
                     [field]="f.mobilizationOrderDate"
                   >
                     <ui-date-input

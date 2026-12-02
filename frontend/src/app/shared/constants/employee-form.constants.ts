@@ -117,7 +117,7 @@ export const LIST_ITEM_FIELDS: Record<FormListKey, ListItemFields> = {
   },
   militaryDocuments: {
     item: 'Військово-обліковий документ',
-    fields: ['type', 'series', 'number', 'issuedAt', 'generatedDate', 'generatedTime'],
+    fields: ['type', 'series', 'number', 'issuedAt', 'issuedBy', 'generatedDate', 'generatedTime'],
   },
   positions: { item: 'Посада', fields: ['position', 'since', 'orderNumber', 'orderDate'] },
   educations: {

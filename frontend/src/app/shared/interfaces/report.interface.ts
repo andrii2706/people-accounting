@@ -154,6 +154,9 @@ export interface ListsDocxParams {
 export interface TckExtractSummary {
   tckId: string | null;
   tckName: string;
+  /** The legal entity the extract goes from (with several — one row per TCK and legal entity). */
+  legalEntityId: string | null;
+  legalEntityName: string;
   sections: Record<ListSection, number>;
   total: number;
   /** The latest extract registered as a letter to this TCK. */

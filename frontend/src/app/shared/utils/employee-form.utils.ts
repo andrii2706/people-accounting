@@ -428,3 +428,8 @@ export function normalizeTime(value: string): string {
   const m = /^(\d{1,2})[:.\s]?(\d{2})$/.exec(v);
   return m ? `${m[1].padStart(2, '0')}:${m[2]}` : v;
 }
+
+/** A school level of education («… загальна середня освіта», «Початкова загальна освіта») — it has no specialty. */
+export function isSchoolEducation(level: string): boolean {
+  return /загальн/i.test(level);
+}

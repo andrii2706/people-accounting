@@ -136,6 +136,19 @@ describe('ReportsService.extracts — огляд витягів за ТЦК', ()
     expect(t1.total).toBe(2);
     expect(t1.lastLetter?.number).toBe('ВО-9');
   });
+
+  it('кілька юросіб і жодну не обрано — рядок на ТЦК і юрособу, витяг від імені своєї', async () => {
+    staff();
+    w.seedEmployee({ lastName: 'Другий', tckId: 't1', legalEntityId: 'le2' });
+    w.db.getRepository(OutgoingLetter).qb({
+      getMany: [{ id: 'l8', number: 'ВО-8', date: '2026-10-02', status: 'SENT', tckId: 't1', legalEntityId: 'le2' }],
+    });
+    const list = await service.extracts(DATE);
+    const t1 = list.filter((x) => x.tckId === 't1');
+    expect(t1.map((x) => x.legalEntityId).sort()).toEqual(['le1', 'le2']);
+    expect(t1.every((x) => x.legalEntityName)).toBe(true);
+    expect(t1.find((x) => x.legalEntityId === 'le2')).toMatchObject({ total: 1, lastLetter: { number: 'ВО-8' } });
+  });
 });
 
 describe('ReportsService.operational — відомість оперативного обліку', () => {

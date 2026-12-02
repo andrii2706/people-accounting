@@ -18,7 +18,6 @@ import { extractCount, groupsOfSections } from '../../../shared/utils/lists-view
 import { injectQueryParamsUpdate, orEmpty } from '../../../shared/utils/router.utils';
 import {
   UiButtonComponent,
-  UiButtonLinkDirective,
   UiDateInputComponent,
   UiIconComponent,
   UiPageHeaderComponent,
@@ -41,7 +40,6 @@ import {
     RouterLink,
     UaDatePipe,
     UiButtonComponent,
-    UiButtonLinkDirective,
   ],
   templateUrl: './extracts.component.html',
 })
@@ -67,9 +65,8 @@ export class ExtractsComponent {
   protected readonly sectionOrder = LIST_SECTION_ORDER;
   /** Which lists go into the extracts (all four by default). */
   protected readonly sections = signal<ReadonlySet<ListSection>>(new Set(LIST_SECTION_ORDER));
-  protected readonly needsEntity = computed(
-    () => this.dict.severalLegalEntities() && !this.entity(),
-  );
+  /** Several legal entities and none chosen: every row is an extract from the legal entity of its people. */
+  protected readonly perEntity = computed(() => this.dict.severalLegalEntities() && !this.entity());
 
   protected readonly rows = computed(() =>
     this.extracts().map((item) => ({ item, count: extractCount(item, this.sections()) })),
@@ -84,6 +81,7 @@ export class ExtractsComponent {
     return totals;
   });
   protected readonly busyTck = signal<string | null>(null);
+  protected readonly rowKey = rowKey;
 
   protected setDate(date: string) {
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
@@ -102,20 +100,35 @@ export class ExtractsComponent {
     });
   }
 
+  /** The legal entity an extract of this row goes from (the chosen one, or the row's own). */
+  protected entityOf(item: TckExtractSummary) {
+    return this.entity() || item.legalEntityId || '';
+  }
+
   /** The extract for one TCK: the chosen lists, or only `section`. */
-  protected docxUrl(tckId: string, section?: ListSection) {
+  protected docxUrl(item: TckExtractSummary, section?: ListSection) {
     return this.reportsService.listsDocxUrl({
       date: this.reportDate(),
-      tck: tckId,
+      tck: item.tckId ?? '',
       groups: groupsOfSections(section ? new Set([section]) : this.sections()),
-      entity: this.entity(),
+      entity: this.entityOf(item),
     });
+  }
+
+  /** Downloads the extract; the reason it cannot be made is shown, not saved as a file. */
+  protected downloadExtract(item: TckExtractSummary, section?: ListSection) {
+    void this.files.download(this.docxUrl(item, section), 'vytiah.docx');
+  }
+
+  /** A row whose people have no legal entity while there are several: an extract cannot be made yet. */
+  protected withoutEntity(item: TckExtractSummary) {
+    return this.dict.severalLegalEntities() && !this.entityOf(item);
   }
 
   /** Registers the extract as an outgoing letter to the TCK — it gets a number and a date. */
   protected async register(item: TckExtractSummary) {
     if (!item.tckId) return;
-    this.busyTck.set(item.tckId);
+    this.busyTck.set(rowKey(item));
     try {
       const groups = groupsOfSections(this.sections());
       const letter = await this.lettersService.createReport({
@@ -124,7 +137,7 @@ export class ExtractsComponent {
         tckId: item.tckId,
         byTck: true,
         groups: groups.length ? groups : undefined,
-        legalEntityId: this.entity() || undefined,
+        legalEntityId: this.entityOf(item) || undefined,
       });
       this.toast.success(`Витяг для ${item.tckName}: вих. № ${letter.number}`);
       await this.router.navigate(['/letters', letter.id]);
@@ -135,3 +148,7 @@ export class ExtractsComponent {
     }
   }
 }
+
+/** A row of the overview: a TCK and the legal entity of the extract. */
+export const rowKey = (item: TckExtractSummary) =>
+  `${item.tckId ?? ''}|${item.legalEntityId ?? ''}`;

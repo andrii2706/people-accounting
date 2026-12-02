@@ -101,6 +101,8 @@ describe('витяги для ТЦК', () => {
     const item = {
       tckId: 't1',
       tckName: 'Сихівський РТЦК та СП',
+      legalEntityId: 'le1',
+      legalEntityName: 'Вигадана компанія',
       sections: { OFFICERS: 2, SOLDIERS: 5, WOMEN: 1, CONSCRIPTS: 3 },
       total: 11,
       lastLetter: null,

@@ -39,6 +39,7 @@ import {
   formToPayload,
   copyEmployeeToForm,
   hasDeferral,
+  isSchoolEducation,
   normalizeTime,
   reportableChanges,
 } from '../../../shared/utils/employee-form.utils';
@@ -419,6 +420,17 @@ export class EmployeeFormComponent {
 
     required(p.lastName, { message: 'Вкажіть прізвище' });
     required(p.firstName, { message: 'Вкажіть ім’я' });
+    // a locked field (an existing card) is not asked for — it is corrected by «Виправити»
+    required(p.birthDate, {
+      message: 'Вкажіть дату народження',
+      when: () => !this.identityLocked(),
+    });
+    required(p.rnokpp, { message: 'Вкажіть РНОКПП', when: () => !this.identityLocked() });
+    required(p.personnelNumber, {
+      message: 'Вкажіть табельний номер',
+      when: () => !this.identityLocked(),
+    });
+    required(p.registeredAddress, { message: 'Вкажіть адресу місця проживання' });
     pattern(p.lastName, PATTERN.name, { message: MESSAGE.name });
     pattern(p.firstName, PATTERN.name, { message: MESSAGE.name });
     pattern(p.middleName, PATTERN.name, { message: MESSAGE.name });
@@ -449,9 +461,22 @@ export class EmployeeFormComponent {
       message: MESSAGE.passportBookSeries,
       when: ({ valueOf }) => valueOf(p.passportType) === 'BOOK',
     });
+    // the series is asked for a passport book only (an ID card has none)
     required(p.passportSeries, {
-      message: MESSAGE.passportBookSeries,
-      when: ({ valueOf }) => valueOf(p.passportType) === 'BOOK' && !!valueOf(p.passportNumber),
+      message: 'Вкажіть серію паспорта-книжечки',
+      when: ({ valueOf }) => !this.passportLocked() && valueOf(p.passportType) === 'BOOK',
+    });
+    required(p.passportNumber, {
+      message: 'Вкажіть номер паспорта',
+      when: () => !this.passportLocked(),
+    });
+    required(p.passportIssuedAt, {
+      message: 'Вкажіть дату видачі',
+      when: () => !this.passportLocked(),
+    });
+    required(p.passportIssuedBy, {
+      message: 'Вкажіть, ким виданий',
+      when: () => !this.passportLocked(),
     });
     pattern(p.passportNumber, PATTERN.idCardNumber, {
       message: MESSAGE.idCardNumber,
@@ -570,7 +595,19 @@ export class EmployeeFormComponent {
       );
       required(doc.type, {
         message: 'Оберіть тип документа',
-        when: ({ valueOf }) => !!valueOf(doc.number) || !!valueOf(doc.series),
+        when: ({ valueOf }) =>
+          valueOf(p.militaryRegistered) || !!valueOf(doc.number) || !!valueOf(doc.series),
+      });
+      // on the military register: a paper document — number, date, issuer; an electronic one — its date
+      const paperDoc = ({ valueOf }: { valueOf: <T>(path: SchemaPath<T>) => T }) =>
+        valueOf(p.militaryRegistered) && !isElectronicDocType(valueOf(doc.type));
+      required(doc.number, { message: 'Вкажіть номер документа', when: paperDoc });
+      required(doc.issuedAt, { message: 'Вкажіть дату видачі', when: paperDoc });
+      required(doc.issuedBy, { message: 'Вкажіть, ким виданий', when: paperDoc });
+      required(doc.generatedDate, {
+        message: 'Вкажіть дату формування',
+        when: ({ valueOf }) =>
+          valueOf(p.militaryRegistered) && isElectronicDocType(valueOf(doc.type)),
       });
       for (const d of [doc.issuedAt, doc.generatedDate]) {
         validate(d, ({ value }) => {
@@ -581,9 +618,31 @@ export class EmployeeFormComponent {
         });
       }
     });
+    // on the military register: the data the notice to the TCK is made of
+    const registered = ({ valueOf }: { valueOf: <T>(path: SchemaPath<T>) => T }) =>
+      valueOf(p.militaryRegistered);
+    required(p.rankCode, { message: 'Оберіть військове звання', when: registered });
+    required(p.registryNumber, { message: 'Вкажіть номер у реєстрі «Оберіг»', when: registered });
     required(p.tckId, {
       message: 'Оберіть ТЦК — без нього не сформується повідомлення',
-      when: ({ valueOf }) => valueOf(p.militaryRegistered) && valueOf(p.rankCode) !== '',
+      when: registered,
+    });
+    required(p.tckRegisteredAt, { message: 'Вкажіть дату взяття на облік', when: registered });
+    // fitness is asked where the form shows it (not for officers and conscripts)
+    const withFitness = ({ valueOf }: { valueOf: <T>(path: SchemaPath<T>) => T }) =>
+      valueOf(p.militaryRegistered) &&
+      !isOfficer(valueOf(p.rankCode)) &&
+      !isConscriptRank(valueOf(p.rankCode));
+    required(p.fitness, { message: 'Оберіть придатність', when: withFitness });
+    required(p.fitnessBasis, { message: 'Вкажіть графу, пункт наказу', when: withFitness });
+    // service in the reserve: the number of the team and the mobilization order go together
+    required(p.reserveTeamNumber, {
+      message: 'Вкажіть № команди',
+      when: ({ valueOf }) => !!valueOf(p.mobilizationOrderDate),
+    });
+    required(p.mobilizationOrderDate, {
+      message: 'Вкажіть дату мобілізаційного розпорядження',
+      when: ({ valueOf }) => !!valueOf(p.reserveTeamNumber).trim(),
     });
     // same rules as applyReservation() on the backend: for another legal entity everything is optional
     pattern(p.reservedByEdrpou, PATTERN.edrpou, { message: MESSAGE.edrpou });
@@ -616,6 +675,13 @@ export class EmployeeFormComponent {
     required(p.deferralMobilizationBasis, {
       message: 'Вкажіть підставу відстрочки',
       when: ({ valueOf }) => !valueOf(p.reserved) && valueOf(p.deferralKind) === 'MOBILIZATION',
+    });
+    required(p.deferralUntil, {
+      message: 'Вкажіть, до якої дати відстрочка',
+      when: ({ valueOf }) =>
+        !valueOf(p.reserved) &&
+        (valueOf(p.deferralKind) === 'CONSCRIPTION' ||
+          (valueOf(p.deferralKind) === 'MOBILIZATION' && !valueOf(p.deferralUntilMobilizationEnd))),
     });
     validate(p.demobilizedAt, ({ value, valueOf }) => {
       const mob = valueOf(p.mobilizedAt);
@@ -675,11 +741,15 @@ export class EmployeeFormComponent {
       maxLength(ed.document, MAX_LENGTH.educationDocument, {
         message: MESSAGE.tooLong(MAX_LENGTH.educationDocument),
       });
-      required(ed.level, {
-        message: 'Оберіть рівень освіти',
-        when: ({ valueOf }) =>
-          !!(valueOf(ed.institution) || valueOf(ed.specialty) || valueOf(ed.document)),
+      required(ed.level, { message: 'Оберіть рівень освіти' });
+      required(ed.institution, { message: 'Вкажіть навчальний заклад' });
+      // a school gives no specialty
+      required(ed.specialty, {
+        message: 'Вкажіть спеціальність',
+        when: ({ valueOf }) => !isSchoolEducation(valueOf(ed.level)),
       });
+      required(ed.document, { message: 'Вкажіть документ про освіту' });
+      required(ed.documentDate, { message: 'Вкажіть дату видачі' });
       validate(ed.documentDate, ({ value, valueOf }) => {
         if (!sensibleDate(value())) return { kind: 'date', message: MESSAGE.invalidDate };
         if (value() && value() > this.today) return { kind: 'future', message: MESSAGE.futureDate };
@@ -912,6 +982,16 @@ export class EmployeeFormComponent {
 
   protected isElectronic(type: string) {
     return isElectronicDocType(type);
+  }
+
+  /** A paper military document of an employee on the register: its number, date and issuer are asked. */
+  protected paperDocRequired(index: number) {
+    const m = this.model();
+    return m.militaryRegistered && !isElectronicDocType(m.militaryDocuments[index]?.type ?? '');
+  }
+
+  protected isSchoolEducation(level: string) {
+    return isSchoolEducation(level);
   }
 
   protected relationLabel(relation: FamilyRelation) {

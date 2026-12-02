@@ -56,9 +56,10 @@
   }
 </div>
 
-@if (needsEntity()) {
-  <p class="mb-4 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm" role="status">
-    Юридичних осіб кілька — оберіть, від імені якої формуються витяги. Нижче — підсумок по всіх.
+@if (perEntity()) {
+  <p class="mb-4 rounded-xl border border-line bg-sunken/60 px-4 py-3 text-sm" role="status">
+    Юридичних осіб кілька — кожен рядок є витягом від імені юрособи, де працюють ці люди. Щоб бачити
+    лише одну, оберіть її вгорі.
   </p>
 }
 
@@ -76,11 +77,14 @@
       </tr>
     </thead>
     <tbody>
-      @for (r of rows(); track r.item.tckId) {
+      @for (r of rows(); track rowKey(r.item)) {
         <tr>
           <td>
             @if (r.item.tckId) {
               <span class="font-medium">{{ r.item.tckName }}</span>
+              @if (perEntity() && r.item.legalEntityName) {
+                <p class="text-xs text-muted">від {{ r.item.legalEntityName }}</p>
+              }
             } @else {
               <span class="font-medium text-warning">ТЦК не вказано</span>
               <p class="text-xs text-muted">
@@ -90,14 +94,16 @@
           </td>
           @for (s of sectionOrder; track s) {
             <td class="text-right tabular-nums" [class.opacity-40]="!sections().has(s)">
-              @if (r.item.sections[s] && r.item.tckId && !needsEntity()) {
-                <a
-                  class="text-brand-600 hover:underline"
-                  [href]="docxUrl(r.item.tckId, s)"
-                  download
+              @if (r.item.sections[s] && r.item.tckId && !withoutEntity(r.item)) {
+                <button
+                  type="button"
+                  class="cursor-pointer text-brand-600 hover:underline disabled:cursor-wait disabled:opacity-60"
                   title="Витяг лише з цього списку .docx"
-                  >{{ r.item.sections[s] }}</a
+                  [disabled]="files.busy() === docxUrl(r.item, s)"
+                  (click)="downloadExtract(r.item, s)"
                 >
+                  {{ r.item.sections[s] }}
+                </button>
               } @else {
                 {{ r.item.sections[s] || '—' }}
               }
@@ -154,21 +160,23 @@
           </td>
           <td class="text-right whitespace-nowrap">
             @if (r.item.tckId && r.count) {
-              @if (needsEntity()) {
-                <span class="text-xs text-muted">оберіть юрособу</span>
+              @if (withoutEntity(r.item)) {
+                <span class="text-xs text-warning">у картках не вказано юрособу</span>
               } @else {
-                <a
-                  uiButton="ghost"
+                <ui-button
+                  variant="ghost"
                   size="sm"
-                  [href]="docxUrl(r.item.tckId)"
-                  download
+                  icon="download"
                   title="Витяг .docx без реєстрації"
-                  ><ui-icon name="download" [size]="16" /> .docx</a
+                  [busy]="files.busy() === docxUrl(r.item)"
+                  (click)="downloadExtract(r.item)"
+                  >.docx</ui-button
                 >
                 @if (auth.canEdit()) {
                   <ui-button
                     size="sm"
-                    [disabled]="busyTck() === r.item.tckId"
+                    [busy]="busyTck() === rowKey(r.item)"
+                    [disabled]="!!busyTck()"
                     (click)="register(r.item)"
                     icon="mail"
                   >

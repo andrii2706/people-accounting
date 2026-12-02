@@ -156,6 +156,7 @@ export class ReportsService {
       rows.push({
         employeeId: e.id,
         tckId: e.tckId,
+        legalEntityId: e.legalEntityId ?? null,
         group,
         section: listSection(group),
         category,
@@ -256,51 +257,73 @@ export class ReportsService {
     return kept;
   }
 
-  /** Extracts overview: every TCK with the number of people in each of the four lists. */
+  /**
+   * Extracts overview: every TCK with the number of people in each of the four lists. An extract goes from one
+   * legal entity — with several of them and none chosen, a TCK gets a row per legal entity of its people.
+   */
   async extracts(date: IsoDate = todayIso(), legalEntityId: string | null = null): Promise<TckExtractSummary[]> {
-    const [data, tcks, letters] = await Promise.all([
+    const [data, tcks, entities, letters] = await Promise.all([
       // a TCK where only dismissed people are registered gets no extract — it is not in the overview
       this.lists(date, { legalEntityId, extract: true }),
       this.tcks.find({ select: { id: true, name: true } }),
+      this.legalEntities.all(),
       this.lastExtractLetters(legalEntityId),
     ]);
     const names = new Map(tcks.map((t) => [t.id, t.name]));
-    const byTck = new Map<string | null, TckExtractSummary>();
+    const entityNames = new Map(entities.map((e) => [e.id, e.shortName || e.fullName]));
+    const single = entities.length <= 1 ? (entities[0]?.id ?? null) : null;
+    const byKey = new Map<string, TckExtractSummary>();
     for (const row of data.rows) {
-      let item = byTck.get(row.tckId);
+      const entityId = legalEntityId ?? row.legalEntityId ?? single;
+      const key = `${row.tckId ?? ''}|${entityId ?? ''}`;
+      let item = byKey.get(key);
       if (!item) {
         item = {
           tckId: row.tckId,
           tckName: row.tckId ? (names.get(row.tckId) ?? '') : '',
+          legalEntityId: entityId,
+          legalEntityName: entityId ? (entityNames.get(entityId) ?? '') : '',
           sections: Object.fromEntries(LIST_SECTIONS.map((s) => [s, 0])) as Record<ListSection, number>,
           total: 0,
-          lastLetter: row.tckId ? (letters.get(row.tckId) ?? null) : null,
+          lastLetter: row.tckId
+            ? (letters.get(extractKey(row.tckId, entityId)) ?? letters.get(row.tckId) ?? null)
+            : null,
         };
-        byTck.set(row.tckId, item);
+        byKey.set(key, item);
       }
       item.sections[row.section]++;
       item.total++;
     }
     // people without a TCK go last: an extract cannot be sent anywhere until the TCK is filled in
-    return [...byTck.values()].sort((a, b) =>
-      !a.tckId ? 1 : !b.tckId ? -1 : a.tckName.localeCompare(b.tckName, 'uk'),
+    return [...byKey.values()].sort((a, b) =>
+      !a.tckId
+        ? 1
+        : !b.tckId
+          ? -1
+          : a.tckName.localeCompare(b.tckName, 'uk') || a.legalEntityName.localeCompare(b.legalEntityName, 'uk'),
     );
   }
 
-  /** The latest registered extract to each TCK (of one legal entity, or of all of them). */
+  /**
+   * The latest registered extract to each TCK — by the TCK and by the TCK and its legal entity (of one legal
+   * entity, or of all of them).
+   */
   private async lastExtractLetters(legalEntityId: string | null): Promise<Map<string, TckLetterRef>> {
     const qb = this.employees.manager
       .getRepository(OutgoingLetter)
       .createQueryBuilder('l')
-      .select(['l.id', 'l.number', 'l.date', 'l.status', 'l.tckId'])
+      .select(['l.id', 'l.number', 'l.date', 'l.status', 'l.tckId', 'l.legalEntityId'])
       .where(`l.type = 'LISTS' AND l."tckId" IS NOT NULL AND (l.params->>'byTck') = 'true'`)
       .orderBy('l.date', 'DESC')
       .addOrderBy('l.sequence', 'DESC');
     if (legalEntityId) qb.andWhere('l."legalEntityId" = :legalEntityId', { legalEntityId });
     const out = new Map<string, TckLetterRef>();
     for (const l of await qb.getMany()) {
-      if (l.tckId && !out.has(l.tckId))
-        out.set(l.tckId, { id: l.id, number: l.number, date: l.date, status: l.status });
+      if (!l.tckId) continue;
+      const ref = { id: l.id, number: l.number, date: l.date, status: l.status };
+      if (!out.has(l.tckId)) out.set(l.tckId, ref);
+      const key = extractKey(l.tckId, l.legalEntityId);
+      if (!out.has(key)) out.set(key, ref);
     }
     return out;
   }
@@ -451,3 +474,6 @@ export class ReportsService {
     };
   }
 }
+
+/** The key of the extracts of a TCK from one legal entity. */
+const extractKey = (tckId: string, legalEntityId: string | null | undefined) => `${tckId}|${legalEntityId ?? ''}`;

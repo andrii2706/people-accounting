@@ -6,6 +6,8 @@ export interface ListRowView {
   employeeId: string;
   /** TCK where the person is registered — extracts are sent to each TCK separately. */
   tckId: string | null;
+  /** The legal entity of the person — with several, every extract goes from its own one. */
+  legalEntityId?: string | null;
   group: ListGroup;
   section: ListSection;
   category: DutyCategory | null;
@@ -67,6 +69,9 @@ export interface ListsDocxOptions extends ListsFilter {
 export interface TckExtractSummary {
   tckId: string | null;
   tckName: string;
+  /** The legal entity the extract goes from (with several legal entities — one row per TCK and entity). */
+  legalEntityId: string | null;
+  legalEntityName: string;
   sections: Record<ListSection, number>;
   total: number;
   /** The latest extract registered as a letter to this TCK: its outgoing number and date. */

@@ -69,6 +69,15 @@ function render(inputs: Record<string, unknown> = {}, extra: Provider[] = []) {
 }
 
 /** A new card filled in with a fictional person — the fields the form requires. */
+/** A filled education entry (every field of it is required). */
+const EDUCATION = {
+  level: 'Повна вища освіта',
+  institution: 'Вигаданий університет',
+  specialty: 'Інженерія',
+  document: 'диплом ВГ 000001',
+  documentDate: '2012-06-30',
+};
+
 function fill(s: State) {
   s.model.update((m) => ({
     ...m,
@@ -80,6 +89,14 @@ function fill(s: State) {
     position: 'Інженер',
     hireDate: '2020-01-01',
     legalEntityId: 'le1',
+    rnokpp: '1111111118',
+    personnelNumber: '007',
+    registeredAddress: 'м. Львів, вул. Тестова, 5',
+    passportType: 'ID_CARD',
+    passportNumber: '000000001',
+    passportIssuedAt: '2016-01-01',
+    passportIssuedBy: '4610',
+    educations: [EDUCATION],
     militaryRegistered: false,
     positions: m.positions.length
       ? m.positions.map((p) => ({ ...p, position: 'Інженер', since: '2020-01-01' }))
@@ -105,6 +122,39 @@ describe('EmployeeFormComponent — нова картка', () => {
     expect(s.saveError()).toContain('виправте позначені поля');
     expect(s.errorList().length).toBeGreaterThan(0);
     expect(Object.values(s.tabErrors()).some(Boolean)).toBe(true);
+  });
+
+  it('обов’язкові поля: особисті, паспорт (серія — лише в книжечки), освіта, військовий облік', async () => {
+    const { s, update } = render();
+    const keys = () => s.errorList().map((x) => x.key);
+    fill(s);
+    s.model.update((m) => ({
+      ...m,
+      rnokpp: '',
+      registeredAddress: '',
+      passportNumber: '',
+      educations: [{ ...EDUCATION, level: 'Повна загальна середня освіта (ПЗСО)', specialty: '' }],
+    }));
+    update();
+    await s.save(submitEvent());
+    expect(keys()).toEqual(
+      expect.arrayContaining(['rnokpp', 'registeredAddress', 'passportNumber']),
+    );
+    expect(keys()).not.toContain('passportSeries');
+    expect(keys()).not.toContain('specialty');
+    expect(keys()).not.toContain('registryNumber');
+
+    s.model.update((m) => ({ ...m, passportType: 'BOOK', militaryRegistered: true }));
+    update();
+    expect(keys()).toEqual(
+      expect.arrayContaining([
+        'passportSeries',
+        'rankCode',
+        'registryNumber',
+        'tckId',
+        'tckRegisteredAt',
+      ]),
+    );
   });
 
   it('заповнена — створює і переходить до картки', async () => {
@@ -244,7 +294,7 @@ describe('EmployeeFormComponent — редагування', () => {
     const e = employeeDetails({ gender: 'F', rankCode: null, militaryRegistered: false } as never);
     const { s, employees, toast, update } = render({ id: 'e1', employee: e });
     expect(s.isEdit()).toBe(true);
-    s.model.update((m) => ({ ...m, lastName: 'Змінений' }));
+    s.model.update((m) => ({ ...m, lastName: 'Змінений', educations: [EDUCATION] }));
     update();
     expect(s.changedLabels().length).toBeGreaterThan(0);
     await s.save(submitEvent());
