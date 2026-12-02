@@ -168,6 +168,55 @@ export class LettersService {
     return Promise.all(ids.map((id) => this.get(id)));
   }
 
+  /**
+   * «Створити таке саме»: a new draft letter with the same notice for the same employee — a draft or one sent long
+   * ago. Its changes (type, old and new value, date, grounds) are copied as new pending changes and noticed at once;
+   * the text is taken from the employee card as it is now (it is a draft: it follows the card until it is sent).
+   */
+  async copyNotice(id: string, user: AuthUser, scope: Scope = null) {
+    const notice = await this.noticeRepo.findOne({ where: { id }, relations: { letter: true } });
+    if (!notice || !inScope(scope, notice.letter.legalEntityId)) {
+      throw new NotFoundException('Повідомлення не знайдено');
+    }
+    if (!notice.employeeId) throw new BadRequestException('Працівника цього повідомлення вже немає в обліку');
+    const copies = await this.dataSource.transaction(async (m) => {
+      const employee = await this.employees.findEntity(notice.employeeId!, m);
+      const changes = m.getRepository(EmployeeChange);
+      const ofLetter = await changes.find({
+        where: { letterId: notice.letterId, employeeId: employee.id },
+        order: { effectiveDate: 'ASC', createdAt: 'ASC' },
+      });
+      // the changes of exactly this notice (a letter may hold a hire, the data changes and a dismissal of one person)
+      const batch = noticeBatches(ofLetter).find((b) => b.some((c) => c.id === notice.changeId)) ?? [];
+      const source: Pick<EmployeeChange, 'type' | 'oldValue' | 'newValue' | 'effectiveDate' | 'basis'>[] = batch.length
+        ? batch
+        : // a notice entered by hand without changes: one change of its type and date
+          [{ type: notice.changeType, oldValue: '', newValue: '', effectiveDate: notice.effectiveDate, basis: '' }];
+      const saved = await changes.save(
+        source.map((c) =>
+          changes.create({
+            employeeId: employee.id,
+            type: c.type,
+            oldValue: c.oldValue,
+            newValue: c.newValue,
+            effectiveDate: c.effectiveDate,
+            basis: c.basis,
+            letterId: null,
+            skipped: false,
+            createdById: user.id,
+          }),
+        ),
+      );
+      return { employeeId: employee.id, changeIds: saved.map((c) => c.id) };
+    });
+    const [letter] = await this.createChangeNotices(
+      { employeeIds: [copies.employeeId], changeIds: copies.changeIds },
+      user,
+    );
+    await this.audit(letter.id, 'CREATE', { copiedFrom: [null, notice.letterId] }, user);
+    return letter;
+  }
+
   /** A notice sent before the system: stored as a sent letter with its real number, without a document. */
   async createExternalNotice(dto: CreateExternalNoticeDto, user: AuthUser) {
     const id = await this.dataSource.transaction(async (m) => {
@@ -585,8 +634,8 @@ export class LettersService {
           ...n,
           typeLabel: CHANGE_TYPE_LABELS[n.changeType],
           gaps: noticeGaps(snapshot),
-          // the text of the notice as it goes to the TCK (the letter page shows it)
-          items: letter.external ? [] : noticeItems(snapshot),
+          // the text of the notice as it goes to the TCK (the letter page shows it; an external one — as entered)
+          items: noticeItems(snapshot),
         };
       }),
       employee: letter.employee ? { id: letter.employee.id, fullName: fullName(letter.employee) } : null,

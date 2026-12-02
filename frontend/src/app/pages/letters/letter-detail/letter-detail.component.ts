@@ -112,6 +112,24 @@ export class LetterDetailComponent {
     }
   }
 
+  /** The notice a copy is being made of (its button is busy). */
+  protected readonly copying = signal<string | null>(null);
+
+  /** «Створити таке саме»: a new draft with this notice for the same employee — it opens at once. */
+  protected async copyNotice(noticeId: string) {
+    if (this.copying()) return;
+    this.copying.set(noticeId);
+    try {
+      const letter = await this.lettersService.copyNotice(noticeId);
+      this.toast.success('Створено чернетку з таким самим повідомленням');
+      await this.router.navigate(['/letters', letter.id]);
+    } catch (err) {
+      this.toast.error(apiErrorMessage(err));
+    } finally {
+      this.copying.set(null);
+    }
+  }
+
   private readonly saving = signal(false);
   private async mutate(action: () => Promise<unknown>, success: string) {
     if (this.saving()) return;

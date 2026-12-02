@@ -154,6 +154,45 @@ describe('LettersService.createChangeNotices — об’єднаний лист 
   });
 });
 
+describe('LettersService.copyNotice — «Створити таке саме»', () => {
+  it('нова чернетка з тим самим повідомленням по тому ж працівнику: ті самі зміни, оригінал не чіпається', async () => {
+    const { a, b } = queue();
+    const [original] = await service.createChangeNotices({ employeeIds: [a.id, b.id], date: '2026-11-05' }, HR);
+    const data = original.notices.find((n) => n.changeType === 'DATA')!;
+    const before = changes().rows.length;
+
+    const copy = await service.copyNotice(data.id, HR);
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.status).toBe('DRAFT');
+    expect(copy.employee?.id).toBe(a.id);
+    expect(copy.notices).toHaveLength(1);
+    expect(copy.notices[0]).toMatchObject({ employeeId: a.id, changeType: 'DATA' });
+    // only the data changes of Бойко are copied — not the hire of Андрієнко from the same letter
+    const copied = changes().rows.filter((c) => c.letterId === copy.id);
+    expect(copied.map((c) => [c.type, c.newValue, c.effectiveDate])).toEqual([
+      ['LAST_NAME', 'Бойко', '2026-11-02'],
+      ['ACTUAL_ADDRESS', 'м. Тестове, вул. Нова, 1', '2026-11-03'],
+    ]);
+    expect(changes().rows.length).toBe(before + 2);
+    expect(changes().rows.filter((c) => c.letterId === original.id)).toHaveLength(3);
+  });
+
+  it('повідомлення про прийняття — так само одне, своє', async () => {
+    const { b } = queue();
+    const [original] = await service.createChangeNotices({ employeeIds: [b.id] }, HR);
+    const copy = await service.copyNotice(original.notices[0].id, HR);
+    expect(copy.notices.map((n) => n.changeType)).toEqual(['HIRE']);
+  });
+
+  it('чужа юрособа — не знайдено; працівника вже немає — зрозуміла помилка', async () => {
+    const { a } = queue();
+    const [original] = await service.createChangeNotices({ employeeIds: [a.id] }, HR);
+    await expect(service.copyNotice(original.notices[0].id, HR, 'other-entity')).rejects.toThrow('не знайдено');
+    notices().rows[0].employeeId = null;
+    await expect(service.copyNotice(original.notices[0].id, HR)).rejects.toThrow('немає в обліку');
+  });
+});
+
 describe('LettersService.createExternalNotice — внесене вручну', () => {
   it('надісланий лист зі справжнім номером, зміни прив’язано, у журналі CREATE', async () => {
     const { a } = queue();
@@ -174,6 +213,10 @@ describe('LettersService.createExternalNotice — внесене вручну', 
     expect(letter).toMatchObject({ number: '7/10', status: 'SENT', external: true });
     expect(JSON.parse(notices().rows[0].content).change).toBe('нова адреса');
     expect(w.db.getRepository(AuditLog).rows.at(-1)).toMatchObject({ entity: 'letter', action: 'CREATE' });
+    // the letter page shows the same text as for a notice made in the system
+    const items = letter.notices[0].items;
+    expect(items.length).toBeGreaterThan(5);
+    expect(items).toContainEqual(expect.objectContaining({ value: 'нова адреса' }));
   });
 
   it('чужі чи вже повідомлені зміни — помилка біля поля', async () => {

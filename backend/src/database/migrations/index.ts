@@ -34,6 +34,7 @@ import { InboxReads1793240000000 } from './1793240000000-InboxReads.js';
 import { PortalAccess1793460000000 } from './1793460000000-PortalAccess.js';
 import { BankSync1793470000000 } from './1793470000000-BankSync.js';
 import { NameApostrophe1793480000000 } from './1793480000000-NameApostrophe.js';
+import { ApostropheEverywhere1793500000000 } from './1793500000000-ApostropheEverywhere.js';
 import { LetterDelivery1793490000000 } from './1793490000000-LetterDelivery.js';
 
 /** Migration registry. Add a new migration here after generating it. */
@@ -75,4 +76,5 @@ export const MIGRATIONS: Function[] = [
   BankSync1793470000000,
   NameApostrophe1793480000000,
   LetterDelivery1793490000000,
+  ApostropheEverywhere1793500000000,
 ];

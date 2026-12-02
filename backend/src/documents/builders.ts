@@ -276,9 +276,12 @@ export async function buildChangeNotice(input: ChangeNoticeInput): Promise<Buffe
   // distinct employees, in the order they appear in the letter
   const people = [...new Map(notices.map((n) => [`${snapshotName(n)}|${n.birthDate}`, n])).values()];
   const single = people.length === 1;
-  // the attachment line names the document only — no date, number, change type or employee
-  const attachments = notices.map(
-    (n) => `${total > 1 ? `${n.sequence}. ` : ''}Повідомлення про зміну облікових даних на 1 арк.`,
+  // the attachment line: the document and whose it is (the full name in the genitive) — no date, number or type
+  const attachments = await Promise.all(
+    notices.map(
+      async (n) =>
+        `${total > 1 ? `${n.sequence}. ` : ''}Повідомлення про зміну облікових даних ${await inGenitive(n)} на 1 арк.`,
+    ),
   );
 
   let body: Paragraph[];

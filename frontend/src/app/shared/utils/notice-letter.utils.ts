@@ -3,6 +3,7 @@ import type { NoticeDraftInfo } from '../interfaces/employee-dialogs.interface';
 import type {
   CombinedLetterGroup,
   CombinedNotice,
+  LetterDetails,
   PendingChangesGroup,
 } from '../interfaces/letter.interface';
 
@@ -123,4 +124,23 @@ export function noticeDraftInfo(
     notices: same.length,
     employees: new Set(same.map((c) => c.employee.id)).size,
   };
+}
+
+/**
+ * The toast after «Сформувати лист ТЦК» for the selected employees: the number(s) of the letter(s) made and how many
+ * of the selected were left out (they have no changes to notify about).
+ */
+export function lettersCreatedMessage(
+  letters: readonly Pick<LetterDetails, 'number' | 'notices'>[],
+  selected: number,
+): string {
+  const made =
+    letters.length === 1
+      ? `Лист вих. № ${letters[0].number} сформовано`
+      : `Сформовано листів: ${letters.length} (по одному на юрособу й ТЦК): № ${letters.map((l) => l.number).join(', ')}`;
+  const noticed = new Set(
+    letters.flatMap((l) => l.notices.map((n) => n.employeeId)).filter(Boolean),
+  ).size;
+  const skipped = selected - noticed;
+  return skipped > 0 ? `${made}. Без змін для повідомлення — пропущено: ${skipped}` : made;
 }

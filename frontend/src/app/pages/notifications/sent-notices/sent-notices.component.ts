@@ -7,8 +7,16 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { UiButtonComponent, UiIconComponent, UiSegmentedComponent, UiTableComponent } from '@mr/ui';
+import { Router, RouterLink } from '@angular/router';
+import {
+  UiButtonComponent,
+  UiIconComponent,
+  UiSegmentedComponent,
+  UiTableComponent,
+  UiToastService,
+} from '@mr/ui';
+import { AuthService } from '../../../shared/services/auth.service';
+import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { DeliveryLineComponent } from '../../../shared/components/delivery-line/delivery-line.component';
 import { LetterStatusBadgeComponent } from '../../../shared/components/letter-status-badge/letter-status-badge.component';
 import {
@@ -40,6 +48,11 @@ import { LettersService } from '../../../shared/services/letters.service';
 })
 export class SentNoticesComponent {
   protected readonly lettersService = inject(LettersService);
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(UiToastService);
+  /** The notice a copy is being made of (its button is busy). */
+  protected readonly copying = signal<string | null>(null);
 
   protected readonly states = NOTICE_STATE_OPTIONS;
   /** What is typed in the search box (applied after a short pause). */
@@ -89,5 +102,20 @@ export class SentNoticesComponent {
 
   protected go(delta: number) {
     this.page.update((p) => Math.max(1, p + delta));
+  }
+
+  /** «Створити таке саме»: a new draft with this notice for the same employee — it opens at once. */
+  protected async copy(noticeId: string) {
+    if (this.copying()) return;
+    this.copying.set(noticeId);
+    try {
+      const letter = await this.lettersService.copyNotice(noticeId);
+      this.toast.success('Створено чернетку з таким самим повідомленням');
+      await this.router.navigate(['/letters', letter.id]);
+    } catch (err) {
+      this.toast.error(apiErrorMessage(err));
+    } finally {
+      this.copying.set(null);
+    }
   }
 }

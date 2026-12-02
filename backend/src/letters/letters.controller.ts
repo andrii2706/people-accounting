@@ -278,6 +278,12 @@ export class ChangeNoticesController {
     return this.letters.noticeRegistry(query, scope);
   }
 
+  /** «Створити таке саме»: a new draft letter with the same notice for the same employee (data from the card now). */
+  @Post(':id/copy')
+  copy(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @EntityScope() scope: Scope) {
+    return this.letters.copyNotice(id, user, scope);
+  }
+
   @Get(':id/docx')
   async docx(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @EntityScope() scope: Scope) {
     const { buffer, filename, letterId } = await this.letters.noticeDocument(id, scope);

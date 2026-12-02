@@ -38,7 +38,7 @@
         <th>Працівник</th>
         <th>Зміна</th>
         <th>Лист до ТЦК</th>
-        <th class="w-px"><span class="sr-only">Текст</span></th>
+        <th class="w-px"><span class="sr-only">Дії</span></th>
       </tr>
     </thead>
     <tbody>
@@ -68,7 +68,19 @@
             </p>
             <app-delivery-line [letter]="n.letter" />
           </td>
-          <td class="text-right">
+          <td class="text-right whitespace-nowrap">
+            @if (n.employeeId && auth.canEdit()) {
+              <ui-button
+                size="sm"
+                variant="ghost"
+                icon="copy"
+                [busy]="copying() === n.id"
+                [disabled]="!!copying() && copying() !== n.id"
+                [title]="'Нова чернетка з таким самим повідомленням — ' + n.employeeName"
+                (click)="copy(n.id)"
+                >Створити таке саме</ui-button
+              >
+            }
             @if (!n.letter.external) {
               <a
                 class="icon-btn"

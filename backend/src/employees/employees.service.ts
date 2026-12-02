@@ -27,7 +27,7 @@ import { historyEntries } from './utils/history.utils.js';
 import { CHANGE_RULES, NULLABLE_DATES, RECENT_NOTICE_DAYS } from './employees.constants.js';
 import { summarizeWarnings } from './utils/employee-list.utils.js';
 import { applyDeferral, applyEducations, applyPositions, applyReservation } from './utils/employee-normalize.utils.js';
-import { capitalizeName, educationsText, positionsText } from './utils/employee-text.utils.js';
+import { capitalizeName, capitalizeNames, educationsText, positionsText } from './utils/employee-text.utils.js';
 import { assertIdentityKept } from './utils/employee-identity.utils.js';
 import type {
   CreateEmployeeDto,
@@ -271,7 +271,11 @@ export class EmployeesService {
     applyReservation(employee);
     applyDeferral(employee);
     employee.familyMembers = (familyMembers ?? []).map((f) =>
-      m.getRepository(FamilyMember).create({ ...f, middleName: f.middleName ?? '', birthDate: f.birthDate || null }),
+      m.getRepository(FamilyMember).create({
+        ...capitalizeNames(f),
+        middleName: capitalizeName(f.middleName ?? ''),
+        birthDate: f.birthDate || null,
+      }),
     );
     employee.militaryDocuments = this.documents(m, militaryDocuments ?? []);
     // without a positions list (e.g. import) the position from the card becomes the first entry
@@ -363,9 +367,12 @@ export class EmployeesService {
       if (familyMembers) {
         await m.getRepository(FamilyMember).delete({ employeeId: id });
         employee.familyMembers = familyMembers.map((f) =>
-          m
-            .getRepository(FamilyMember)
-            .create({ ...f, employeeId: id, middleName: f.middleName ?? '', birthDate: f.birthDate || null }),
+          m.getRepository(FamilyMember).create({
+            ...capitalizeNames(f),
+            employeeId: id,
+            middleName: capitalizeName(f.middleName ?? ''),
+            birthDate: f.birthDate || null,
+          }),
         );
       }
       // otherwise TypeORM takes the FK from the previously loaded relation instead of tckId

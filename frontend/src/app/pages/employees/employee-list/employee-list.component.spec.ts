@@ -6,6 +6,8 @@ import type { EmployeeList } from '../../../shared/interfaces/employee.interface
 import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { authStub, dictionariesStub, internals, listItem } from '../../../testing/fixtures.testing';
+import { UiToastService } from '@mr/ui';
+import { LettersService } from '../../../shared/services/letters.service';
 import { EmployeeListComponent } from './employee-list.component';
 
 const LIST = {
@@ -30,9 +32,12 @@ const LIST = {
   ],
 } as unknown as EmployeeList;
 
-function render(inputs: Record<string, string> = {}) {
+function render(inputs: Record<string, string> = {}, createChangeNotices = vi.fn()) {
+  const toast = { success: vi.fn(), error: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
+      { provide: UiToastService, useValue: toast },
+      { provide: LettersService, useValue: { createChangeNotices } },
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -45,7 +50,7 @@ function render(inputs: Record<string, string> = {}) {
   fixture.componentRef.setInput('list', LIST);
   for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
   fixture.detectChanges();
-  return { fixture, navigate, el: fixture.nativeElement as HTMLElement };
+  return { fixture, navigate, toast, el: fixture.nativeElement as HTMLElement };
 }
 
 type State = {
@@ -64,6 +69,8 @@ type State = {
   previewItem: () => { id: string } | null;
   employeeActions: (i: object, previewed: boolean) => { label: string; run: () => void }[];
   setView: (v: string) => void;
+  createLetter: () => Promise<void>;
+  selected: () => Set<string>;
 };
 
 describe('EmployeeListComponent — дві таблиці: працюють і звільнені', () => {
@@ -111,6 +118,47 @@ describe('EmployeeListComponent — дві таблиці: працюють і �
     s.clearSelection();
     s.toggleAll();
     expect(s.allSelected()).toBe(true);
+  });
+
+  it('«Сформувати лист ТЦК»: лист по вибраних — одразу відкривається він, а не список', async () => {
+    const create = vi
+      .fn()
+      .mockResolvedValue([{ id: 'L1', number: '15', notices: [{ employeeId: 'e2' }] }]);
+    const { fixture, navigate, toast, el } = render({}, create);
+    const s = internals<State>(fixture.componentInstance);
+    s.toggle('e1');
+    s.toggle('e2');
+    fixture.detectChanges();
+    const bar = [...el.querySelectorAll('ui-button')].find((b) =>
+      b.textContent?.includes('Сформувати лист ТЦК'),
+    );
+    expect(bar).toBeTruthy();
+    await s.createLetter();
+    expect(create).toHaveBeenCalledWith(['e1', 'e2']);
+    expect(navigate).toHaveBeenCalledWith(['/letters', 'L1']);
+    expect(toast.success).toHaveBeenCalledWith(
+      'Лист вих. № 15 сформовано. Без змін для повідомлення — пропущено: 1',
+    );
+    expect(s.selected().size).toBe(0);
+  });
+
+  it('«Сформувати лист ТЦК»: кілька листів — список листів-повідомлень; немає змін — помилка, вибір лишається', async () => {
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { id: 'L1', number: '15', notices: [{ employeeId: 'e1' }] },
+        { id: 'L2', number: '16', notices: [{ employeeId: 'e2' }] },
+      ])
+      .mockRejectedValueOnce({ error: { message: 'Немає змін, про які потрібно повідомити' } });
+    const { fixture, navigate, toast } = render({}, create);
+    const s = internals<State>(fixture.componentInstance);
+    s.toggleAll();
+    await s.createLetter();
+    expect(navigate).toHaveBeenCalledWith(['/letters'], { queryParams: { type: 'CHANGE_NOTICE' } });
+    s.toggle('e1');
+    await s.createLetter();
+    expect(toast.error).toHaveBeenCalled();
+    expect(s.selected().has('e1')).toBe(true);
   });
 
   it('перегляд збоку і дії рядка: редагувати, копіювати', () => {

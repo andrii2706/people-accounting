@@ -133,16 +133,30 @@
                     </p>
                   }
                 </div>
-                @if (!l.external) {
-                  <a
-                    uiButton="ghost"
-                    size="sm"
-                    [href]="lettersService.noticeDocxUrl(n.id)"
-                    download
-                    title="Лише це повідомлення (Додаток 4)"
-                    ><ui-icon name="download" [size]="14" /> .docx</a
-                  >
-                }
+                <div class="flex flex-wrap items-center gap-1">
+                  @if (n.employeeId && auth.canEdit()) {
+                    <ui-button
+                      size="sm"
+                      variant="ghost"
+                      icon="copy"
+                      [busy]="copying() === n.id"
+                      [disabled]="!!copying() && copying() !== n.id"
+                      title="Нова чернетка з таким самим повідомленням по цьому працівнику"
+                      (click)="copyNotice(n.id)"
+                      >Створити таке саме</ui-button
+                    >
+                  }
+                  @if (!l.external) {
+                    <a
+                      uiButton="ghost"
+                      size="sm"
+                      [href]="lettersService.noticeDocxUrl(n.id)"
+                      download
+                      title="Лише це повідомлення (Додаток 4)"
+                      ><ui-icon name="download" [size]="14" /> .docx</a
+                    >
+                  }
+                </div>
               </li>
             }
           </ul>

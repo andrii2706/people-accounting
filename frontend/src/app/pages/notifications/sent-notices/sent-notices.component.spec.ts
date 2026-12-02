@@ -76,4 +76,37 @@ describe('SentNoticesComponent — сформовані повідомлення
     expect(s.page()).toBe(2);
     http.match(() => true).forEach((r) => r.flush(PAGE));
   });
+
+  it('«Створити таке саме» — нова чернетка по тому ж працівнику й одразу відкривається', async () => {
+    const { el, http, update, fixture, navigate, toast } = renderPage<SentNoticesComponent, State>(
+      SentNoticesComponent,
+      {},
+    );
+    http.expectOne('api/change-notices/registry').flush(PAGE);
+    await fixture.whenStable();
+    update();
+    const button = [...el.querySelectorAll('ui-button')].find((b) =>
+      b.textContent?.includes('Створити таке саме'),
+    ) as HTMLElement;
+    button.click();
+    const req = http.expectOne('api/change-notices/n1/copy');
+    expect(req.request.method).toBe('POST');
+    req.flush({ id: 'l2', notices: [] });
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/letters', 'l2']);
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('лише перегляд — кнопки немає', async () => {
+    const { el, http, update, fixture } = renderPage<SentNoticesComponent, State>(
+      SentNoticesComponent,
+      {
+        auth: { canEdit: () => false },
+      },
+    );
+    http.expectOne('api/change-notices/registry').flush(PAGE);
+    await fixture.whenStable();
+    update();
+    expect(el.textContent).not.toContain('Створити таке саме');
+  });
 });

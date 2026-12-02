@@ -57,26 +57,27 @@ const attachmentLines = (all: string[]) => {
 };
 
 describe('buildChangeNotice — the «Додаток» line of the cover letter', () => {
-  it('one notice: only the document and the sheets — no number, date, change type or name', async () => {
-    const all = await paragraphs(await buildChangeNotice(input([notice({})])));
+  it('one notice: the document, whose it is (the full name in the genitive) and the sheets — no number, date or type', async () => {
+    const person = { lastName: 'Петренко', firstName: 'Олег', middleName: 'Іванович' };
+    const all = await paragraphs(await buildChangeNotice(input([notice(person)])));
     expect(all).toContain('Додаток:');
-    expect(attachmentLines(all)).toEqual(['Повідомлення про зміну облікових даних на 1 арк.']);
+    expect(attachmentLines(all)).toEqual(['Повідомлення про зміну облікових даних Петренка Олега Івановича на 1 арк.']);
     const cover = all.slice(0, all.indexOf('Додаток:') + 2).join('\n');
     expect(cover).not.toContain('(Прийняття на роботу)');
     expect(cover).not.toMatch(/облікових даних від/);
   });
 
-  it('two notices of two people: numbered lines, without the change type or the employee', async () => {
+  it('two notices of two people: numbered lines, each with its person, without the change type', async () => {
     const all = await paragraphs(
       await buildChangeNotice(
         input([
-          notice({ sequence: 1 }),
+          notice({ sequence: 1, lastName: 'Петренко', firstName: 'Олег', middleName: 'Іванович' }),
           notice({
             sequence: 2,
             changeType: 'DISMISSAL',
-            lastName: 'Зразкова',
-            firstName: 'Пробна',
-            middleName: 'Тестівна',
+            lastName: 'Коваль',
+            firstName: 'Ірина',
+            middleName: 'Петрівна',
             gender: 'F',
             birthDate: '1992-03-20',
           }),
@@ -85,13 +86,11 @@ describe('buildChangeNotice — the «Додаток» line of the cover letter'
     );
     expect(all).toContain('Додатки:');
     expect(attachmentLines(all)).toEqual([
-      '1. Повідомлення про зміну облікових даних на 1 арк.',
-      '2. Повідомлення про зміну облікових даних на 1 арк.',
+      '1. Повідомлення про зміну облікових даних Петренка Олега Івановича на 1 арк.',
+      '2. Повідомлення про зміну облікових даних Коваль Ірини Петрівни на 1 арк.',
     ]);
     const start = all.indexOf('Додатки:');
     const block = all.slice(start, start + 3).join('\n');
     expect(block).not.toContain('Звільнення');
-    expect(block).not.toContain('Зразкова');
-    expect(block).not.toContain('Вигаданий');
   });
 });

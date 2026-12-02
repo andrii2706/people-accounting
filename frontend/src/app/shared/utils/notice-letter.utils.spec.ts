@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PendingChange } from '../interfaces/employee.interface';
 import {
   combinedLetters,
+  lettersCreatedMessage,
   noticeDraftInfo,
   personNotices,
   shortFullName,
@@ -101,5 +102,24 @@ describe('notice letters', () => {
       }),
     ).toEqual({ tckName: 'Шевченківського РТЦК та СП', notices: 2, employees: 2 });
     expect(noticeDraftInfo(pending, { tckId: null, legalEntityId: 'le1', tck: null })).toBeNull();
+  });
+});
+
+describe('lettersCreatedMessage', () => {
+  const letter = (number: string, ...employees: (string | null)[]) => ({
+    number,
+    notices: employees.map((employeeId) => ({ employeeId })) as never,
+  });
+
+  it('один лист, усі вибрані в ньому', () => {
+    expect(lettersCreatedMessage([letter('15', 'a', 'a', 'b')], 2)).toBe(
+      'Лист вих. № 15 сформовано',
+    );
+  });
+
+  it('кілька листів і пропущені без змін', () => {
+    expect(lettersCreatedMessage([letter('15', 'a'), letter('16', 'b')], 3)).toBe(
+      'Сформовано листів: 2 (по одному на юрособу й ТЦК): № 15, 16. Без змін для повідомлення — пропущено: 1',
+    );
   });
 });

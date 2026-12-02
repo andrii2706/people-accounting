@@ -73,6 +73,11 @@ export class LettersService {
     return `api/change-notices/${noticeId}/docx`;
   }
 
+  /** «Створити таке саме»: a new draft letter with the same notice for the same employee (data from the card now). */
+  copyNotice(noticeId: string) {
+    return firstValueFrom(this.http.post<LetterDetails>(`api/change-notices/${noticeId}/copy`, {}));
+  }
+
   /** Envelope labels (sender / recipient) for one or many letters, .docx. */
   labelsUrl(letterIds: string[]) {
     return `api/letters/labels?ids=${letterIds.join(',')}`;

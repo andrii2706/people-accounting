@@ -68,31 +68,46 @@ export const positionsText = (e: Employee) =>
     )
     .join('; ');
 
-/** Ukrainian writes the apostrophe before я, ю, є, ї — that letter is never a capital («В’ячеслав», «Дар’я»). */
-const APOSTROPHE_VOWEL = /^[яюєї]/iu;
+/**
+ * The marks typed as an apostrophe: ' ’ ʼ and the look-alikes that come from other keyboards and from 1С
+ * (‘ ` ´ ʹ ′).
+ */
+const APOSTROPHES = "'’ʼ‘`´ʹ′";
+const SPLIT = new RegExp(`([-\\s${APOSTROPHES}])`, 'u');
+const IS_APOSTROPHE = new RegExp(`^[${APOSTROPHES}]$`, 'u');
+/** A capital right after an apostrophe inside a word («Мар’Янович»); a quote before a word is not touched. */
+const CAPITAL_AFTER_APOSTROPHE = new RegExp(`(\\p{L})([${APOSTROPHES}])(\\p{Lu})`, 'gu');
 
 /**
  * «шевченко-ковальська» → «Шевченко-Ковальська» (like UPPER(MID(...,1,1)) in the formulas): a capital after a space
- * or a hyphen; after an apostrophe — only in a foreign name («О’Браєн», «Д’Артаньян»), never before я, ю, є, ї.
+ * or a hyphen; after an apostrophe the letter is always small («В’ячеслав», «Мар’янович», «Сем’ян-М’ясоїд»).
  */
 export function capitalizeName(value: string) {
   return value
-    .split(/([-\s'’ʼ])/u)
+    .split(SPLIT)
     .map((part, i, parts) => {
       if (!part.length || !/\p{L}/u.test(part.charAt(0))) return part;
-      if (/['’ʼ]/u.test(parts[i - 1] ?? '') && APOSTROPHE_VOWEL.test(part))
-        return part.charAt(0).toLowerCase() + part.slice(1);
-      return part.charAt(0).toUpperCase() + part.slice(1);
+      const afterApostrophe = i > 1 && IS_APOSTROPHE.test(parts[i - 1] ?? '') && /\p{L}$/u.test(parts[i - 2] ?? '');
+      return (afterApostrophe ? part.charAt(0).toLowerCase() : part.charAt(0).toUpperCase()) + part.slice(1);
     })
     .join('');
 }
 
-/** A name saved before the fix: «В’Ячеслав» → «В’ячеслав» (Я, Ю, Є, Ї right after an apostrophe). */
+/** A name or a text saved before the fix: «Мар’Янович» → «Мар’янович» (a capital right after an apostrophe). */
 export function fixApostropheCase(value: string) {
   return value.replace(
-    /(['’ʼ])([ЯЮЄЇ])/gu,
-    (_, apostrophe: string, letter: string) => apostrophe + letter.toLowerCase(),
+    CAPITAL_AFTER_APOSTROPHE,
+    (_, before: string, apostrophe: string, letter: string) => before + apostrophe + letter.toLowerCase(),
   );
+}
+
+/** The surname, the name and the patronymic of a person (an employee, a family member) — see capitalizeName. */
+export function capitalizeNames<T extends { lastName?: unknown; firstName?: unknown; middleName?: unknown }>(p: T): T {
+  const out = { ...p };
+  for (const key of ['lastName', 'firstName', 'middleName'] as const) {
+    if (typeof out[key] === 'string') (out as Record<string, unknown>)[key] = capitalizeName(out[key] as string);
+  }
+  return out;
 }
 
 /** «Прізвище Ім’я По батькові». */
