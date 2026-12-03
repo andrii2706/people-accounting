@@ -73,6 +73,14 @@ type State = {
   selected: () => Set<string>;
 };
 
+/** Buttons and download links of the rows outside their menus. */
+const rowButtons = (el: HTMLElement) =>
+  [
+    ...el.querySelectorAll(
+      'tbody button, tbody ui-button, tbody ui-icon-button, tbody a[download]',
+    ),
+  ].filter((b) => !b.closest('ui-menu'));
+
 describe('EmployeeListComponent — дві таблиці: працюють і звільнені', () => {
   it('«Працюють» — без звільнених; табельний номер у таблиці', () => {
     const { fixture, el } = render();
@@ -94,6 +102,23 @@ describe('EmployeeListComponent — дві таблиці: працюють і �
     );
     expect(el.textContent).toContain('12-к');
     expect(el.querySelector('a[href*="dismissed.xlsx"]')).not.toBeNull();
+  });
+
+  it('дії рядків — лише в меню; короткі заголовки з повною назвою в підказці', () => {
+    const { el } = render();
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(2);
+    expect(rowButtons(el)).toHaveLength(0);
+    expect(el.querySelector('th[title="Табельний номер"]')?.textContent?.trim()).toBe('Таб. №');
+    TestBed.resetTestingModule();
+    const dismissed = render({ view: 'dismissed' }).el;
+    expect(dismissed.querySelectorAll('tbody ui-menu')).toHaveLength(1);
+    expect(rowButtons(dismissed)).toHaveLength(0);
+    const headers = [...dismissed.querySelectorAll('thead th')].map((th) => [
+      th.textContent?.trim(),
+      th.getAttribute('title'),
+    ]);
+    expect(headers).toContainEqual(['Звільн.', 'Дата звільнення']);
+    expect(headers).toContainEqual(['Пов. ТЦК', 'Повідомлення ТЦК про звільнення']);
   });
 
   it('старі посилання: ?status=dismissed і ?warnings=1', () => {

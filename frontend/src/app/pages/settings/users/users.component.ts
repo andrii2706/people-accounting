@@ -40,6 +40,7 @@ import {
   temporaryPasswordExpired,
 } from '../../../shared/utils/user-policy.utils';
 import { legalEntityName } from '../../../shared/utils/legal-entity.utils';
+import { USERS_TABLE_HEADERS } from '../../../shared/constants/settings-table.constants';
 import {
   UiButtonComponent,
   UiButtonLinkDirective,
@@ -82,6 +83,8 @@ export class UsersComponent {
   private readonly dict = inject(DictionariesService);
 
   readonly users = input.required<ManagedUser[]>();
+
+  protected readonly cols = USERS_TABLE_HEADERS;
 
   /** Temporary password after a reset — shown once. */
   protected readonly issuedPassword = signal<IssuedPassword | null>(null);

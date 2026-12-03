@@ -124,21 +124,21 @@
             <th class="w-10">
               <input
                 type="checkbox"
-                class="size-4 accent-brand-600"
+                class="size-4 cursor-pointer accent-brand-600"
                 aria-label="Вибрати всі готові"
                 [checked]="selectedCount() > 0 && selectedCount() === counts().ready"
                 (change)="toggleAll($any($event.target).checked)"
               />
             </th>
-            <th class="w-16">Рядок</th>
+            <th class="w-12" title="Рядок у файлі">Ряд.</th>
             <th>Статус</th>
-            <th>ПІБ</th>
-            <th class="hidden xl:table-cell">Дата народж.</th>
+            <th title="Прізвище, ім’я, по батькові">ПІБ</th>
+            <th class="hidden xl:table-cell" title="Дата народження">Нар.</th>
             <th class="hidden lg:table-cell">РНОКПП</th>
             <th>Посада</th>
-            <th class="hidden lg:table-cell">Звання</th>
-            <th class="hidden xl:table-cell">ТЦК</th>
-            <th class="w-10"><span class="sr-only">Редагувати</span></th>
+            <th class="hidden lg:table-cell" title="Військове звання">Звання</th>
+            <th class="hidden xl:table-cell" title="ТЦК та СП, де перебуває на обліку">ТЦК</th>
+            <th class="w-12"><span class="sr-only">Дії</span></th>
           </tr>
         </thead>
         @for (row of visibleRows(); track row.rowNumber) {
@@ -147,7 +147,7 @@
               <td>
                 <input
                   type="checkbox"
-                  class="size-4 accent-brand-600"
+                  class="size-4 cursor-pointer accent-brand-600 disabled:cursor-default"
                   [attr.aria-label]="'Імпортувати рядок ' + row.rowNumber"
                   [disabled]="status(row) !== 'ready'"
                   [checked]="status(row) === 'ready' && selected().has(row.rowNumber)"
@@ -193,7 +193,7 @@
                   <span class="block text-xs text-danger">{{ row.errors[0].message }}</span>
                 }
               </td>
-              <td class="hidden tabular-nums xl:table-cell">
+              <td class="hidden whitespace-nowrap tabular-nums xl:table-cell">
                 {{ text(row, 'birthDate') ? (text(row, 'birthDate') | uaDate) : '—' }}
               </td>
               <td class="hidden tabular-nums lg:table-cell">{{ text(row, 'rnokpp') || '—' }}</td>
@@ -202,16 +202,19 @@
                 {{ rankLabel(row.values['rankCode'], row.values['navy']) || '—' }}
               </td>
               <td class="hidden max-w-56 xl:table-cell">
-                {{ tckLabel(row.values['tckId']) || '—' }}
+                @let tckName = tckLabel(row.values['tckId']);
+                @if (tckName) {
+                  @let tck = splitTck(tckName);
+                  <span [title]="tckName">{{ tck.name }}</span>
+                  @if (tck.place) {
+                    <p class="text-xs text-muted">{{ tck.place }}</p>
+                  }
+                } @else {
+                  —
+                }
               </td>
-              <td>
-                <ui-icon-button
-                  icon="edit"
-                  type="button"
-                  [expanded]="expanded() === row.rowNumber"
-                  [label]="'Редагувати рядок ' + row.rowNumber"
-                  (click)="toggleExpanded(row)"
-                />
+              <td class="text-right">
+                <ui-menu [actions]="rowActions(row)" [label]="'Дії: рядок ' + row.rowNumber" />
               </td>
             </tr>
             @if (expanded() === row.rowNumber) {

@@ -155,6 +155,12 @@ describe('EmployeeFormComponent — нова картка', () => {
         'tckRegisteredAt',
       ]),
     );
+    // fitness is optional; its basis is asked only once a fitness is chosen
+    expect(keys()).not.toContain('fitness');
+    expect(keys()).not.toContain('fitnessBasis');
+    s.model.update((m) => ({ ...m, fitness: 'придатний', fitnessBasis: '' }));
+    update();
+    expect(keys()).toContain('fitnessBasis');
   });
 
   it('заповнена — створює і переходить до картки', async () => {

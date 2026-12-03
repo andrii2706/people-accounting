@@ -74,9 +74,9 @@
             <tr>
               <th>Коли</th>
               <th>Подія</th>
-              <th>Обліковий запис</th>
-              <th>Звідки</th>
-              <th>Лист</th>
+              <th [title]="cols.account.full">{{ cols.account.short }}</th>
+              <th [title]="cols.from.full">{{ cols.from.short }}</th>
+              <th [title]="cols.mail.full">{{ cols.mail.short }}</th>
             </tr>
           </thead>
           <tbody>

@@ -71,3 +71,13 @@ export const QUOTA_NOTIFY_OPTIONS: {
   },
   { key: 'expiring', label: 'Рішення про квоту закінчується', hint: 'за 14 днів до кінця дії' },
 ];
+
+/** Short headers of the legal entities table; the full text is in the tooltip. */
+export const LEGAL_ENTITY_TABLE_HEADERS = {
+  name: { short: 'Юрособа', full: 'Юридична особа' },
+  edrpou: { short: 'ЄДРПОУ', full: 'Код ЄДРПОУ' },
+  head: { short: 'Керівник', full: 'Керівник юрособи — підписує документи' },
+  responsible: { short: 'Відповідальний', full: 'Відповідальний за військовий облік' },
+  quota: { short: 'Квота', full: 'Квота бронювання: заброньовано з дозволених' },
+  employees: { short: 'Прац.', full: 'Працівників — працюючі сьогодні, без звільнених' },
+} as const;

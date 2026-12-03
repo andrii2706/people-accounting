@@ -15,7 +15,7 @@ import type {
   ListSnapshotReport,
   ListsPageData,
 } from '../../../shared/interfaces/list-settings.interface';
-import type { SelectOption } from '../../../shared/interfaces/ui.interface';
+import type { MenuAction, SelectOption } from '../../../shared/interfaces/ui.interface';
 import { ListsService } from '../../../shared/services/lists.service';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
@@ -44,6 +44,10 @@ import {
   QUICK_FILTERS,
 } from '../../../shared/constants/lists.constants';
 import {
+  LIST_COLUMN_SHORT,
+  LIST_COLUMN_TITLES,
+} from '../../../shared/constants/report-table.constants';
+import {
   filterRows,
   maskTaxNumber,
   matchesQuickFilter,
@@ -55,6 +59,7 @@ import {
   UiConfirmService,
   UiDateInputComponent,
   UiIconComponent,
+  UiMenuComponent,
   UiPageHeaderComponent,
   UiSelectComponent,
   UiToastService,
@@ -77,6 +82,7 @@ import {
     UaDateTimePipe,
     UiButtonComponent,
     UiButtonLinkDirective,
+    UiMenuComponent,
   ],
   templateUrl: './lists.component.html',
 })
@@ -91,6 +97,9 @@ export class ListsComponent {
 
   protected readonly today = todayIso();
   protected readonly columns = LIST_COLUMNS;
+  /** Headers of the full table: short labels, the full titles in the tooltips. */
+  protected readonly columnShort = LIST_COLUMN_SHORT;
+  protected readonly columnTitles = LIST_COLUMN_TITLES;
   protected readonly columnModes = LIST_COLUMN_MODES;
   protected readonly col = COL;
   protected readonly detailGroups = DETAIL_GROUPS;
@@ -225,6 +234,18 @@ export class ListsComponent {
       if (!next.delete(row.employeeId)) next.add(row.employeeId);
       return next;
     });
+  }
+
+  /** The menu of a row: all its columns (a click on the row does the same) and the card. */
+  protected rowActions(row: ListRow, open: boolean): MenuAction[] {
+    return [
+      {
+        label: open ? 'Згорнути графи' : 'Усі 18 граф',
+        icon: open ? 'chevronUp' : 'chevronDown',
+        run: () => this.toggleRow(row),
+      },
+      { label: 'Відкрити картку', icon: 'user', link: ['/employees', row.employeeId] },
+    ];
   }
 
   /** Cell by the column number of the form (1-based), «—» when empty. */

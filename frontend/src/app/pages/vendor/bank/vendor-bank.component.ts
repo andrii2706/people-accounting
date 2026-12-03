@@ -7,12 +7,20 @@ import {
   signal,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { BANK_TABLE_HEADERS } from '../../../shared/constants/billing-table.constants';
 import type { BankRunView, BankTxView } from '../../../shared/interfaces/subscription.interface';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { money } from '../../../shared/utils/money.utils';
-import { UiButtonComponent, UiConfirmService, UiIconComponent, UiToastService } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiConfirmService,
+  UiIconComponent,
+  UiMenuComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * «Оплати з банку» of the vendor: the statement of the bank is read by itself twice a working day (9:00 — the day
@@ -22,7 +30,7 @@ import { UiButtonComponent, UiConfirmService, UiIconComponent, UiToastService } 
 @Component({
   selector: 'app-vendor-bank',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiIconComponent, UaDatePipe, UiButtonComponent],
+  imports: [UiIconComponent, UaDatePipe, UiButtonComponent, UiMenuComponent],
   templateUrl: './vendor-bank.component.html',
 })
 export class VendorBankComponent {
@@ -43,6 +51,7 @@ export class VendorBankComponent {
   protected readonly linkTo = signal<Record<string, { entity: string; months: number }>>({});
   protected readonly busy = signal<string | null>(null);
   protected readonly money = money;
+  protected readonly cols = BANK_TABLE_HEADERS;
 
   protected runText(r: BankRunView): string {
     const at = new Date(r.startedAt).toLocaleString('uk-UA', {
@@ -114,6 +123,30 @@ export class VendorBankComponent {
       this.bank.reload();
       this.subscriptions.reload();
     });
+  }
+
+  /** The «⋯» menu of a payment: tie it to the chosen legal entity, or (last) mark it «не за модуль». */
+  protected txActions(tx: BankTxView): MenuAction[] {
+    const busy = !!this.busy();
+    const hint = busy ? 'Виконується…' : undefined;
+    const target = this.linkOf(tx);
+    return [
+      {
+        label: 'Зарахувати',
+        icon: 'check',
+        disabled: busy,
+        hint: hint ?? (target.entity ? `На ${target.months} міс.` : 'Спершу оберіть юрособу'),
+        run: () => this.linkTx(tx),
+      },
+      {
+        label: 'Не за модуль',
+        icon: 'x',
+        danger: true,
+        disabled: busy,
+        hint: hint ?? 'Прибрати зі списку, нічого не оплатить',
+        run: () => this.ignoreTx(tx),
+      },
+    ];
   }
 
   protected async linkTx(tx: BankTxView) {

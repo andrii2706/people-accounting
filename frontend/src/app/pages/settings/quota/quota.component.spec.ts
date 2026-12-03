@@ -97,6 +97,14 @@ describe('QuotaComponent — квота бронювання', () => {
     expect(el.querySelectorAll('tbody tr').length).toBeGreaterThanOrEqual(3);
   });
 
+  it('короткі заголовки історії — повний текст у підказці', () => {
+    const { el } = render();
+    const reserved = [...el.querySelectorAll('thead th')].find(
+      (th) => th.textContent?.trim() === 'Заброн.',
+    );
+    expect(reserved?.getAttribute('title')).toBe('Заброньовано підприємством');
+  });
+
   it('зміна у рядку історії: «11 → 10»; без зміни — одне число', () => {
     const s = internals<State>(render().fixture.componentInstance);
     expect(s.step(11, 10)).toBe('11 → 10');

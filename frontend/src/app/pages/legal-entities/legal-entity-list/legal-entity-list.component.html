@@ -39,13 +39,13 @@
   <table class="table-base">
     <thead>
       <tr>
-        <th>Юридична особа</th>
-        <th>Код ЄДРПОУ</th>
-        <th>Керівник</th>
-        <th>Відповідальний за військовий облік</th>
-        <th class="text-right">Квота бронювання</th>
-        <th class="text-right" title="Працюючі сьогодні, без звільнених">Працівників</th>
-        <th></th>
+        <th [title]="headers.name.full">{{ headers.name.short }}</th>
+        <th [title]="headers.edrpou.full">{{ headers.edrpou.short }}</th>
+        <th [title]="headers.head.full">{{ headers.head.short }}</th>
+        <th [title]="headers.responsible.full">{{ headers.responsible.short }}</th>
+        <th class="text-right" [title]="headers.quota.full">{{ headers.quota.short }}</th>
+        <th class="text-right" [title]="headers.employees.full">{{ headers.employees.short }}</th>
+        <th class="w-12"><span class="sr-only">Дії</span></th>
       </tr>
     </thead>
     <tbody>
@@ -62,26 +62,18 @@
               <span class="font-medium">{{ name(e) }}</span>
             }
             @if (e.shortName && e.fullName !== e.shortName) {
-              <p class="max-w-[360px] truncate text-xs text-muted">{{ e.fullName }}</p>
+              <p class="max-w-[360px] truncate text-xs text-muted" [title]="e.fullName">
+                {{ e.fullName }}
+              </p>
             }
           </td>
-          <td class="whitespace-nowrap">
-            <span class="font-mono">{{ e.edrpou }}</span>
-            @if (youControlUrl(e.edrpou); as url) {
-              <a
-                class="ml-2 inline-flex items-center gap-1 text-xs text-brand-600 hover:underline"
-                [href]="url"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Перевірити компанію в YouControl"
-                >YouControl <ui-icon name="externalLink" [size]="12"
-              /></a>
-            }
-          </td>
+          <td class="font-mono whitespace-nowrap">{{ e.edrpou }}</td>
           <td>
             @if (e.headName) {
               <p class="font-medium">{{ e.headName }}</p>
-              <p class="text-xs text-muted">{{ e.headPosition }}</p>
+              <p class="max-w-60 truncate text-xs text-muted" [title]="e.headPosition">
+                {{ e.headPosition }}
+              </p>
             } @else {
               <span class="text-xs font-medium text-warning"
                 >не вказано — документи без підпису</span
@@ -91,7 +83,9 @@
           <td>
             @if (e.responsibleName) {
               <p class="font-medium">{{ e.responsibleName }}</p>
-              <p class="text-xs text-muted">{{ e.responsiblePosition || '—' }}</p>
+              <p class="max-w-60 truncate text-xs text-muted" [title]="e.responsiblePosition">
+                {{ e.responsiblePosition || '—' }}
+              </p>
             } @else {
               <span class="text-xs font-medium text-warning">не призначено</span>
             }
@@ -107,7 +101,11 @@
                 "
                 >{{ e.quota.reservedCompany }} з {{ e.quota.quota }}</a
               >
-              <p class="text-xs" [class]="e.quota.exceeded ? 'text-danger' : 'text-muted'">
+              <p
+                class="text-xs"
+                [class]="e.quota.exceeded ? 'text-danger' : 'text-muted'"
+                [title]="quotaHint(e)"
+              >
                 @if (e.quota.exceeded) {
                   перевищено ·
                 } @else if (e.quota.expired) {
@@ -115,13 +113,7 @@
                 } @else {
                   вільно {{ e.quota.available }} ·
                 }
-                {{ percent(e.quota.percent!) }}% від {{ e.quota.base }} в/з{{
-                  e.quota.mobilizedInBase
-                    ? ', у т.ч. ' + e.quota.mobilizedInBase + ' мобіліз.'
-                    : ''
-                }}{{
-                  e.quota.partTimeExcluded ? ', без ' + e.quota.partTimeExcluded + ' сумісн.' : ''
-                }}
+                {{ percent(e.quota.percent!) }}% від {{ e.quota.base }} в/з
               </p>
               @if (e.quota.validUntil) {
                 <p class="text-xs" [class]="e.quota.expired ? 'text-danger' : 'text-muted'">

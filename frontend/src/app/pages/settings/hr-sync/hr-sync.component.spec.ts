@@ -194,6 +194,24 @@ describe('HrSyncComponent — інтеграція з 1С', () => {
     expect(toast.error).toHaveBeenCalledTimes(3);
   });
 
+  it('таблиця отримання: короткий заголовок «Зміни» з повним текстом у підказці', async () => {
+    const { s, service, el, update } = render();
+    service.batch.mockResolvedValueOnce({
+      ...BATCH,
+      receivedAt: '2026-11-28T10:00:00Z',
+      appliedAt: null,
+      appliedBy: '',
+      counts: { create: 1, update: 1, dismiss: 0 },
+      items: BATCH.items.map((i, n) => ({ ...i, key: `k${n}`, changes: [] })),
+    } as unknown as HrBatchView);
+    await s.open('b1');
+    update();
+    const changes = [...el.querySelectorAll('thead th')].find(
+      (th) => th.textContent?.trim() === 'Зміни',
+    );
+    expect(changes?.getAttribute('title')).toBe('Що зміниться');
+  });
+
   it('отримання: відкрити / закрити, фільтр дій, застосувати, відхилити', async () => {
     const { s, service, toast } = render();
     await s.open('b1');

@@ -149,11 +149,11 @@
     <table class="table-base">
       <thead>
         <tr>
-          <th>Номер і дата</th>
-          <th>Період</th>
+          <th [title]="cols.number.full">{{ cols.number.short }}</th>
+          <th [title]="cols.period.full">{{ cols.period.short }}</th>
           <th class="text-right">Сума, грн</th>
           <th>Стан</th>
-          <th class="text-right">Файл</th>
+          <th class="w-12"><span class="sr-only">Дії</span></th>
         </tr>
       </thead>
       <tbody>
@@ -183,14 +183,7 @@
               }
             </td>
             <td class="text-right">
-              <a
-                uiButton="ghost"
-                size="sm"
-                [href]="invoiceUrl(i.id)"
-                download
-                title="Рахунок на оплату .docx"
-                ><ui-icon name="download" /> .docx</a
-              >
+              <ui-menu [actions]="invoiceActions(i)" [label]="'Рахунок № ' + i.number" />
             </td>
           </tr>
         } @empty {

@@ -628,12 +628,13 @@ export class EmployeeFormComponent {
       when: registered,
     });
     required(p.tckRegisteredAt, { message: 'Вкажіть дату взяття на облік', when: registered });
-    // fitness is asked where the form shows it (not for officers and conscripts)
+    // fitness itself is optional; once it is chosen (where the form shows it — not for officers and
+    // conscripts), the column / item of the order it rests on is asked
     const withFitness = ({ valueOf }: { valueOf: <T>(path: SchemaPath<T>) => T }) =>
       valueOf(p.militaryRegistered) &&
       !isOfficer(valueOf(p.rankCode)) &&
-      !isConscriptRank(valueOf(p.rankCode));
-    required(p.fitness, { message: 'Оберіть придатність', when: withFitness });
+      !isConscriptRank(valueOf(p.rankCode)) &&
+      !!valueOf(p.fitness);
     required(p.fitnessBasis, { message: 'Вкажіть графу, пункт наказу', when: withFitness });
     // service in the reserve: the number of the team and the mobilization order go together
     required(p.reserveTeamNumber, {

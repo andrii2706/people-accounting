@@ -46,10 +46,10 @@
             <th>Юрособа</th>
           }
           <th>Роль</th>
-          <th>Останній вхід</th>
+          <th [title]="cols.lastLogin.full">{{ cols.lastLogin.short }}</th>
           <th>Стан</th>
-          <th title="Нагадування на пошту">Листи</th>
-          <th class="text-right">Дії</th>
+          <th [title]="cols.notify.full">{{ cols.notify.short }}</th>
+          <th class="w-12"><span class="sr-only">Дії</span></th>
         </tr>
       </thead>
       <tbody>
@@ -91,6 +91,9 @@
               } @else {
                 <p class="font-medium">{{ u.fullName }}</p>
                 <p class="text-xs text-muted">{{ u.email }}</p>
+                @if (!canManage(u)) {
+                  <p class="text-xs text-muted">керує головний адміністратор</p>
+                }
               }
             </td>
             @if (auth.isAdmin()) {
@@ -216,11 +219,12 @@
                 (change)="setNotify(u, $any($event.target).checked)"
               />
             </td>
-            <td class="text-right whitespace-nowrap">
-              @if (!canManage(u)) {
-                <span class="text-xs text-muted">керує головний адміністратор</span>
-              } @else {
-                <ui-menu [actions]="userActions(u)" [label]="'Дії: ' + u.fullName" />
+            <td class="text-right">
+              @if (canManage(u)) {
+                @let actions = userActions(u);
+                @if (actions.length) {
+                  <ui-menu [actions]="actions" [label]="'Дії: ' + u.fullName" />
+                }
               }
             </td>
           </tr>

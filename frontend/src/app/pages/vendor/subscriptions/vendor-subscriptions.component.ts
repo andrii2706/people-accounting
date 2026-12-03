@@ -5,12 +5,18 @@ import {
   PLAN_LABELS,
   SUBSCRIPTION_STATE_LABELS,
 } from '../../../shared/constants/subscription.constants';
+import {
+  INVOICE_FALLBACK_NAME,
+  INVOICE_TABLE_HEADERS,
+  VENDOR_SUBSCRIPTIONS_HEADERS,
+} from '../../../shared/constants/billing-table.constants';
 import type {
   InvoiceView,
   VendorBillingData,
   VendorSubscriptionRow,
 } from '../../../shared/interfaces/subscription.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { money } from '../../../shared/utils/money.utils';
@@ -38,6 +44,7 @@ export class VendorSubscriptionsComponent {
   private readonly dialogs = inject(UiConfirmService);
   private readonly service = inject(VendorBillingService);
   private readonly toast = inject(UiToastService);
+  private readonly files = inject(FileDownloadService);
   private readonly refresh = injectRouteRefresh();
 
   /** vendorSubscriptionsResolver */
@@ -47,6 +54,8 @@ export class VendorSubscriptionsComponent {
   protected readonly stateLabels = SUBSCRIPTION_STATE_LABELS;
   protected readonly statusLabels = INVOICE_STATUS_LABELS;
   protected readonly money = money;
+  protected readonly subCols = VENDOR_SUBSCRIPTIONS_HEADERS;
+  protected readonly invCols = INVOICE_TABLE_HEADERS;
 
   protected readonly selectedId = signal<string | null>(null);
   protected readonly trialUntil = signal('');
@@ -66,6 +75,54 @@ export class VendorSubscriptionsComponent {
     this.months.set(row.plan === 'YEARLY' ? '12' : '1');
     this.total.set('');
     this.description.set('');
+  }
+
+  /** Opens the row's panel (trial date, manual invoice) — without closing it when it is open already. */
+  protected open(row: VendorSubscriptionRow) {
+    if (this.selectedId() !== row.id) this.select(row);
+  }
+
+  /**
+   * The «⋯» menu of a subscription: the trial and a manual invoice open the row's panel; the payment in the
+   * module is turned on / off right from the menu (off — after a confirmation, last).
+   */
+  protected subscriptionActions(row: VendorSubscriptionRow): MenuAction[] {
+    const busy = this.busy();
+    const hint = busy ? 'Виконується…' : undefined;
+    const actions: MenuAction[] = [
+      {
+        label: 'Пробний період',
+        icon: 'calendar',
+        hint: 'Змінити дату закінчення',
+        run: () => this.open(row),
+      },
+      {
+        label: 'Рахунок вручну',
+        icon: 'fileText',
+        hint: 'Enterprise, особливі умови',
+        run: () => this.open(row),
+      },
+    ];
+    if (row.legalEntityId)
+      actions.push(
+        row.billingRequired
+          ? {
+              label: 'Вимкнути оплату',
+              icon: 'x',
+              danger: true,
+              disabled: busy,
+              hint: hint ?? 'Працюватиме за окремим договором',
+              run: () => this.setRequired(row, false),
+            }
+          : {
+              label: 'Увімкнути оплату знову',
+              icon: 'check',
+              disabled: busy,
+              hint,
+              run: () => this.setRequired(row, true),
+            },
+      );
+    return actions;
   }
 
   private async run(action: () => Promise<unknown>, done: string) {
@@ -142,28 +199,40 @@ export class VendorSubscriptionsComponent {
 
   /** The «⋯» menu of an invoice: the file always; paid / cancelled — while it is issued. */
   protected invoiceActions(inv: InvoiceView): MenuAction[] {
+    const url = this.invoiceUrl(inv.id);
+    const busy = this.busy();
+    const hint = busy ? 'Виконується…' : undefined;
     const actions: MenuAction[] = [
-      { label: 'Рахунок .docx', icon: 'download', href: this.invoiceUrl(inv.id) },
+      {
+        label: 'Рахунок .docx',
+        icon: 'download',
+        disabled: this.files.busy() === url,
+        hint: this.files.busy() === url ? 'Завантажується…' : undefined,
+        run: () => this.files.download(url, INVOICE_FALLBACK_NAME),
+      },
     ];
     if (inv.status === 'ISSUED')
       actions.push(
         {
           label: 'Надіслати керівникам юрособи',
           icon: 'mail',
-          disabled: this.busy(),
+          disabled: busy,
+          hint,
           run: () => this.send(inv),
         },
         {
           label: 'Позначити оплаченим',
           icon: 'check',
-          disabled: this.busy(),
+          disabled: busy,
+          hint,
           run: () => this.markPaid(inv),
         },
         {
           label: 'Скасувати рахунок',
           icon: 'x',
           danger: true,
-          disabled: this.busy(),
+          disabled: busy,
+          hint,
           run: () => this.cancel(inv),
         },
       );

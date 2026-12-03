@@ -7,6 +7,7 @@ import {
   SECURITY_LEVEL_TEXT,
   SECURITY_PAGE_SIZE,
 } from '../../../shared/constants/security.constants';
+import { SECURITY_TABLE_HEADERS } from '../../../shared/constants/settings-table.constants';
 import type {
   ExportTrace,
   SecurityEventKind,
@@ -54,6 +55,7 @@ export class SecurityComponent {
   protected readonly levelText = SECURITY_LEVEL_TEXT;
   protected readonly levelClass = SECURITY_LEVEL_CLASS;
   protected readonly details = securityDetails;
+  protected readonly cols = SECURITY_TABLE_HEADERS;
 
   protected readonly kind = signal<SecurityEventKind | ''>('');
   protected readonly page = signal(1);

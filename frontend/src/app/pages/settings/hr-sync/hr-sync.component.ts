@@ -32,6 +32,7 @@ import {
   HR_SYSTEM_OPTIONS,
   HR_TOKEN_DAYS_OPTIONS,
 } from '../../../shared/constants/hr-sync.constants';
+import { HR_SYNC_TABLE_HEADERS } from '../../../shared/constants/settings-table.constants';
 import type {
   HrBatchItem,
   HrBatchView,
@@ -113,6 +114,7 @@ export class HrSyncComponent {
   protected readonly statusText = HR_STATUS_TEXT;
   protected readonly sourceLabels = HR_SOURCE_LABELS;
   protected readonly actionText = HR_ACTION_TEXT;
+  protected readonly cols = HR_SYNC_TABLE_HEADERS;
   protected readonly processorUrls = HR_1C_PROCESSOR_URLS;
   protected readonly countsText = hrCountsText;
   protected readonly time = hrBatchTime;

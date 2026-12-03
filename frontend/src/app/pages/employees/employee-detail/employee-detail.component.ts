@@ -29,7 +29,8 @@ import type { StaffNoticeRow } from '../../../shared/interfaces/letter.interface
 import { ReportsService } from '../../../shared/services/reports.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
-import type { InfoRow, InfoSection } from '../../../shared/interfaces/ui.interface';
+import type { InfoRow, InfoSection, MenuAction } from '../../../shared/interfaces/ui.interface';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
 import type { NotificationStatus } from '../../../shared/interfaces/organization.interface';
 import {
   UiButtonComponent,
@@ -37,8 +38,8 @@ import {
   UiConfirmService,
   UiDateInputComponent,
   UiFormFieldComponent,
-  UiIconButtonComponent,
   UiIconComponent,
+  UiMenuComponent,
   UiSelectComponent,
   UiToastService,
 } from '@mr/ui';
@@ -79,7 +80,7 @@ import {
     TckDialogComponent,
     UiButtonComponent,
     UiButtonLinkDirective,
-    UiIconButtonComponent,
+    UiMenuComponent,
   ],
   templateUrl: './employee-detail.component.html',
 })
@@ -87,6 +88,7 @@ export class EmployeeDetailComponent {
   private readonly dialogs = inject(UiConfirmService);
   private readonly employeesService = inject(EmployeesService);
   protected readonly lettersService = inject(LettersService);
+  protected readonly files = inject(FileDownloadService);
   private readonly reportsService = inject(ReportsService);
   private readonly router = inject(Router);
   private readonly toast = inject(UiToastService);
@@ -511,6 +513,56 @@ export class EmployeeDetailComponent {
         return formSubmitErrors(err, this.externalForm, (message) => this.toast.error(message));
       }
     });
+  }
+
+  /** Downloads the text of a notice (Annex 4); the server's error is shown, not saved. */
+  private noticeDocx(n: EmployeeNotice, label: string): MenuAction {
+    const url = this.lettersService.noticeDocxUrl(n.id);
+    const busy = this.files.busy() === url;
+    return {
+      label,
+      icon: 'fileText',
+      hint: busy ? 'Завантажується…' : 'Додаток 4',
+      disabled: busy,
+      run: () => this.files.download(url, 'povidomlennia.docx'),
+    };
+  }
+
+  /** The menu of a hiring / transfer / dismissal row: the texts of its notices and entering one. */
+  protected staffNoticeActions(r: StaffNoticeRow): MenuAction[] {
+    const own = r.notices.filter((n) => !n.letter.external);
+    const actions = own.map((n) =>
+      this.noticeDocx(
+        n,
+        own.length > 1
+          ? `Текст повідомлення № ${n.letter.number} .docx`
+          : 'Текст повідомлення .docx',
+      ),
+    );
+    if (this.auth.canEdit())
+      actions.push({
+        label: r.notices.length ? 'Внести ще одне' : 'Внести № і дату',
+        icon: 'edit',
+        hint: 'Надіслане поза системою — номер і дата як на папері',
+        run: () => this.openExternal(r),
+      });
+    return actions;
+  }
+
+  /** The menu of a stored notice: its text, or deleting one entered by hand. */
+  protected noticeActions(n: EmployeeNotice): MenuAction[] {
+    if (!n.letter.external) return [this.noticeDocx(n, 'Повідомлення .docx')];
+    return this.auth.canEdit()
+      ? [
+          {
+            label: 'Видалити',
+            icon: 'trash',
+            danger: true,
+            hint: 'Внесене вручну — зміни повернуться в чергу',
+            run: () => this.removeExternal(n),
+          },
+        ]
+      : [];
   }
 
   /** A notice entered by mistake: removed, its changes go back to the queue. */

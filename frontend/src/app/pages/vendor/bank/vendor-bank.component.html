@@ -63,14 +63,14 @@
         часткова оплата.
       </p>
     </div>
-    <table class="table-base min-w-[980px]">
+    <table class="table-base min-w-[860px]">
       <thead>
         <tr>
           <th>Оплата</th>
           <th>Платник</th>
           <th>Призначення</th>
-          <th>Зарахувати юрособі</th>
-          <th><span class="sr-only">Дії</span></th>
+          <th [title]="cols.entity.full">{{ cols.entity.short }}</th>
+          <th class="w-12"><span class="sr-only">Дії</span></th>
         </tr>
       </thead>
       <tbody>
@@ -116,15 +116,11 @@
                 <span class="text-xs text-muted">міс.</span>
               </div>
             </td>
-            <td>
-              <div class="flex justify-end gap-1.5">
-                <ui-button variant="primary" size="sm" [disabled]="!!busy()" (click)="linkTx(tx)">
-                  Зарахувати
-                </ui-button>
-                <ui-button variant="ghost" size="sm" [disabled]="!!busy()" (click)="ignoreTx(tx)">
-                  Не за модуль
-                </ui-button>
-              </div>
+            <td class="text-right">
+              <ui-menu
+                [actions]="txActions(tx)"
+                [label]="'Дії: оплата ' + money(tx.amount) + ' грн'"
+              />
             </td>
           </tr>
         } @empty {

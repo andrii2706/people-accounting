@@ -73,6 +73,7 @@ type State = {
   addedTck: () => string | null;
   tckImport: WritableSignal<{ file: string; items: unknown[] } | null>;
   confirmTckImport: () => Promise<void>;
+  tckActions: (t: object) => { label: string; run?: () => unknown }[];
 };
 
 describe('TckDirectoryComponent — довідник ТЦК', () => {
@@ -108,6 +109,25 @@ describe('TckDirectoryComponent — довідник ТЦК', () => {
     );
     expect(s.addedTck()).toBe('t-new');
     expect(toast.success).toHaveBeenCalledWith('ТЦК збережено');
+  });
+
+  it('короткі назви ТЦК (повна — у підказці); дії рядка — у меню, лише адміністратору', () => {
+    const { fixture, el } = render(authStub({ isAdmin: () => true }));
+    const s = internals<State>(fixture.componentInstance);
+    const name = el.querySelector('tbody span[title="Шевченківський РТЦК та СП"]');
+    expect(name?.textContent?.trim()).toBe('Шевченківський РТЦК');
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(3);
+    expect(el.querySelectorAll('tbody ui-button, tbody ui-icon-button')).toHaveLength(0);
+    const actions = s.tckActions(TCKS[1]);
+    expect(actions.map((a) => a.label)).toEqual(['Редагувати']);
+    actions[0].run?.();
+    expect(s.editingTck()).toBe('t2');
+  });
+
+  it('кадровик (не адміністратор) — без меню в рядках', () => {
+    const { fixture, el } = render();
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(0);
+    expect(internals<State>(fixture.componentInstance).tckActions(TCKS[0])).toEqual([]);
   });
 
   it('редагування наявного — без пропозиції підтягнути; хибний індекс — не зберігає', async () => {

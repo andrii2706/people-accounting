@@ -1,3 +1,5 @@
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { renderPage } from '../../../testing/page.testing';
 import { SentNoticesComponent } from './sent-notices.component';
 
@@ -40,6 +42,7 @@ type State = {
   page: () => number;
   range: () => string;
   hasNext: () => boolean;
+  noticeActions: (n: (typeof PAGE.items)[number]) => MenuAction[];
 };
 
 describe('SentNoticesComponent — сформовані повідомлення', () => {
@@ -56,7 +59,13 @@ describe('SentNoticesComponent — сформовані повідомлення
     expect(el.textContent).toContain('Вигаданий Петро Іванович');
     expect(el.textContent).toContain('вих. № 15');
     expect(el.textContent).toContain('отримано ТЦК: вх. № 45');
-    expect(el.querySelector('a[href="api/change-notices/n1/docx"]')).toBeTruthy();
+    // every action of a row is in its menu
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(1);
+    expect(el.querySelectorAll('tbody ui-button, tbody a[download]')).toHaveLength(0);
+    expect(s.noticeActions(PAGE.items[0]).map((a) => a.label)).toEqual([
+      'Створити таке саме',
+      'Текст повідомлення .docx',
+    ]);
     expect(s.range()).toBe('1–1 з 51');
     expect(s.hasNext()).toBe(true);
 
@@ -78,17 +87,20 @@ describe('SentNoticesComponent — сформовані повідомлення
   });
 
   it('«Створити таке саме» — нова чернетка по тому ж працівнику й одразу відкривається', async () => {
-    const { el, http, update, fixture, navigate, toast } = renderPage<SentNoticesComponent, State>(
+    const { s, http, update, fixture, navigate, toast } = renderPage<SentNoticesComponent, State>(
       SentNoticesComponent,
       {},
     );
     http.expectOne('api/change-notices/registry').flush(PAGE);
     await fixture.whenStable();
     update();
-    const button = [...el.querySelectorAll('ui-button')].find((b) =>
-      b.textContent?.includes('Створити таке саме'),
-    ) as HTMLElement;
-    button.click();
+    const copy = s.noticeActions(PAGE.items[0]).find((a) => a.label === 'Створити таке саме');
+    void copy?.run?.();
+    // while it is being made, the other copies wait
+    expect(s.noticeActions(PAGE.items[0])[0]).toMatchObject({
+      disabled: true,
+      hint: 'Створюється…',
+    });
     const req = http.expectOne('api/change-notices/n1/copy');
     expect(req.request.method).toBe('POST');
     req.flush({ id: 'l2', notices: [] });
@@ -97,8 +109,8 @@ describe('SentNoticesComponent — сформовані повідомлення
     expect(toast.success).toHaveBeenCalled();
   });
 
-  it('лише перегляд — кнопки немає', async () => {
-    const { el, http, update, fixture } = renderPage<SentNoticesComponent, State>(
+  it('лише перегляд — у меню лише текст повідомлення; внесений вручну лист — без меню', async () => {
+    const { s, el, http, update, fixture } = renderPage<SentNoticesComponent, State>(
       SentNoticesComponent,
       {
         auth: { canEdit: () => false },
@@ -107,6 +119,26 @@ describe('SentNoticesComponent — сформовані повідомлення
     http.expectOne('api/change-notices/registry').flush(PAGE);
     await fixture.whenStable();
     update();
+    expect(s.noticeActions(PAGE.items[0]).map((a) => a.label)).toEqual([
+      'Текст повідомлення .docx',
+    ]);
+    const external = { ...PAGE.items[0], letter: { ...PAGE.items[0].letter, external: true } };
+    expect(s.noticeActions(external)).toEqual([]);
     expect(el.textContent).not.toContain('Створити таке саме');
+  });
+
+  it('текст повідомлення — через сервіс файлів (помилка сервера — у тості, не файлом)', async () => {
+    const files = { busy: () => null, download: vi.fn(async () => undefined) };
+    const { s, http, update, fixture } = renderPage<SentNoticesComponent, State>(
+      SentNoticesComponent,
+      { providers: [{ provide: FileDownloadService, useValue: files }] },
+    );
+    http.expectOne('api/change-notices/registry').flush(PAGE);
+    await fixture.whenStable();
+    update();
+    s.noticeActions(PAGE.items[0])
+      .find((a) => a.label === 'Текст повідомлення .docx')
+      ?.run?.();
+    expect(files.download).toHaveBeenCalledWith('api/change-notices/n1/docx', 'povidomlennia.docx');
   });
 });

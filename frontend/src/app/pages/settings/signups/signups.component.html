@@ -21,10 +21,11 @@
     <thead>
       <tr>
         <th>Коли</th>
-        <th>Код ЄДРПОУ і email</th>
-        <th>Підписант (сертифікат)</th>
-        <th>Керівник за ЄДР</th>
+        <th [title]="cols.company.full">{{ cols.company.short }}</th>
+        <th [title]="cols.signer.full">{{ cols.signer.short }}</th>
+        <th [title]="cols.head.full">{{ cols.head.short }}</th>
         <th>Результат</th>
+        <th class="w-12"><span class="sr-only">Дії</span></th>
       </tr>
     </thead>
     <tbody>
@@ -58,15 +59,6 @@
           <td class="text-sm">
             @if (r.status === 'APPROVED') {
               <span class="font-medium text-ok">Підтверджено</span>
-              @if (r.legalEntityId) {
-                <p>
-                  <a
-                    class="cursor-pointer text-xs text-brand-600 hover:underline"
-                    [routerLink]="['/settings/legal-entities', r.legalEntityId]"
-                    >Юрособа</a
-                  >
-                </p>
-              }
             } @else {
               <span class="font-medium text-danger">{{
                 r.reason ? reasons[r.reason] : 'Відхилено'
@@ -79,10 +71,16 @@
               <p class="text-xs text-warning">Перевірка без ланцюжка (розробка)</p>
             }
           </td>
+          <td class="text-right">
+            @let actions = signupActions(r);
+            @if (actions.length) {
+              <ui-menu [actions]="actions" [label]="'Дії: ' + r.edrpou" />
+            }
+          </td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="5" class="py-10 text-center text-sm text-muted">Реєстрацій ще не було.</td>
+          <td colspan="6" class="py-10 text-center text-sm text-muted">Реєстрацій ще не було.</td>
         </tr>
       }
     </tbody>

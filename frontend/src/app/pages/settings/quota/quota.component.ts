@@ -20,6 +20,7 @@ import { LegalEntitiesService } from '../../../shared/services/legal-entities.se
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { percentText } from '../../../shared/utils/legal-entity.utils';
 import { QUOTA_NOTIFY_OPTIONS } from '../../../shared/constants/legal-entity.constants';
+import { QUOTA_TABLE_HEADERS } from '../../../shared/constants/settings-table.constants';
 import {
   UiButtonLinkDirective,
   UiIconComponent,
@@ -59,6 +60,7 @@ export class QuotaComponent {
   protected readonly notify = linkedSignal(() => this.data().notify);
   protected readonly saving = signal<keyof QuotaNotifySettings | null>(null);
   protected readonly options = QUOTA_NOTIFY_OPTIONS;
+  protected readonly cols = QUOTA_TABLE_HEADERS;
   protected readonly percent = percentText;
   protected readonly last = computed(() => this.data().recalculations[0] ?? null);
 

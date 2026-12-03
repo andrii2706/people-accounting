@@ -64,7 +64,14 @@ type State = {
   recheck: () => Promise<void>;
   commit: () => Promise<void>;
   hireNotices: WritableSignal<string>;
+  rowActions: (r: CheckedImportRow) => { label: string; run?: () => unknown }[];
 };
+
+/** Buttons of the rows outside their menus. */
+const rowButtons = (el: HTMLElement) =>
+  [...el.querySelectorAll('tbody button, tbody ui-button, tbody ui-icon-button')].filter(
+    (b) => !b.closest('ui-menu'),
+  );
 
 function render() {
   const importer = {
@@ -154,6 +161,23 @@ describe('EmployeeImportComponent — імпорт з файлу', () => {
     expect(s.expanded()).toBeNull();
     expect(s.rankLabel('x', false)).toBe('');
     expect(s.tckLabel('t1')).toBe('Шевченківський РТЦК та СП');
+  });
+
+  it('рядок: коротші заголовки, редагування — у меню рядка', async () => {
+    const { s, el, update } = render();
+    s.onFile(fileEvent('a.xlsx'));
+    await flush();
+    s.filter.set('all');
+    update();
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(4);
+    expect(rowButtons(el)).toHaveLength(0);
+    expect(el.querySelector('th[title="Дата народження"]')?.textContent?.trim()).toBe('Нар.');
+    const r = s.rows()[0];
+    const actions = s.rowActions(r);
+    expect(actions.map((a) => a.label)).toEqual(['Редагувати рядок']);
+    actions[0].run?.();
+    expect(s.expanded()).toBe(r.rowNumber);
+    expect(s.rowActions(r).map((a) => a.label)).toEqual(['Згорнути редагування']);
   });
 
   it('імпорт обраних: повідомлення про недавно прийнятих; перехід до списку', async () => {

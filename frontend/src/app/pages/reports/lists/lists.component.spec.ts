@@ -90,6 +90,11 @@ type State = {
   remove: () => Promise<void>;
   register: () => Promise<void>;
   capitalize: (t: string) => string;
+  wide: { set: (w: boolean) => void };
+  rowActions: (
+    r: ListRow,
+    open: boolean,
+  ) => { label: string; link?: unknown; run?: () => unknown }[];
 };
 
 function render(opts: { report?: boolean; confirm?: boolean } = {}) {
@@ -110,6 +115,14 @@ function render(opts: { report?: boolean; confirm?: boolean } = {}) {
   });
   return { ...page, lists, letters };
 }
+
+/** Buttons and download links of the rows outside their menus. */
+const rowButtons = (el: HTMLElement) =>
+  [
+    ...el.querySelectorAll(
+      'tbody button, tbody ui-button, tbody ui-icon-button, tbody a[download]',
+    ),
+  ].filter((b) => !b.closest('ui-menu'));
 
 describe('ListsComponent — сформовані списки', () => {
   it('історія, вкладки, лічильники, пошук і швидкі фільтри', () => {
@@ -146,6 +159,29 @@ describe('ListsComponent — сформовані списки', () => {
     expect(s.isExpanded(r)).toBe(false);
     expect(s.cell(r, 4)).toBe('Вигаданий e1');
     expect(s.cell(r, 6)).toBe('—');
+  });
+
+  it('дії рядка — в одному меню; короткі заголовки з повною назвою в підказці', () => {
+    const { s, el, update } = render();
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(2);
+    expect(rowButtons(el)).toHaveLength(0);
+    expect(el.querySelector('thead')?.textContent).toContain('Пов. ТЦК');
+    expect(el.querySelector('tbody')?.textContent).toContain('Бронь');
+    const r = s.visibleGroups()[0].rows[0];
+    const actions = s.rowActions(r, false);
+    expect(actions.map((a) => a.label)).toEqual(['Усі 18 граф', 'Відкрити картку']);
+    expect(actions[1].link).toEqual(['/employees', 'e1']);
+    actions[0].run?.();
+    expect(s.isExpanded(r)).toBe(true);
+    expect(s.rowActions(r, true)[0].label).toBe('Згорнути графи');
+    s.wide.set(true);
+    update();
+    const th = el.querySelectorAll('thead')[0].querySelectorAll('th');
+    expect(th).toHaveLength(18);
+    expect(th[8].textContent).toContain('ВОД');
+    expect(th[8].getAttribute('title')).toBe(
+      'Графа 9: Військово-обліковий документ (серія (за наявності), номер, ким та коли видано, час та дата формування)',
+    );
   });
 
   it('дата формування — лише повна; юрособа і знімок — у адресі', () => {

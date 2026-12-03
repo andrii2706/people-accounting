@@ -191,15 +191,16 @@
           <table class="table-base w-max min-w-full text-xs">
             <thead>
               <tr>
-                @for (title of columns; track $index) {
+                @for (short of columnShort; track $index) {
                   <th
-                    class="max-w-44 align-bottom"
+                    class="align-bottom whitespace-nowrap"
                     [class]="
                       $index === col.name ? 'sticky left-0 z-10 border-r border-line bg-sunken' : ''
                     "
+                    [title]="'Графа ' + ($index + 1) + ': ' + columnTitles[$index]"
                   >
                     <span class="block text-[10px] font-normal opacity-70">{{ $index + 1 }}</span>
-                    {{ title }}
+                    {{ short }}
                   </th>
                 }
               </tr>
@@ -245,19 +246,21 @@
               <col class="w-[16%]" />
               <col class="w-[13%]" />
               <col class="w-[12%]" />
-              <col class="w-10" />
+              <col class="w-12" />
             </colgroup>
             <thead>
               <tr>
-                <th>№</th>
+                <th title="Номер за порядком у списку">№</th>
                 <th>Працівник</th>
-                <th>Звання · ВОС</th>
+                <th title="Військове звання · військово-облікова спеціальність">Звання · ВОС</th>
                 <th>Категорія</th>
-                <th>ТЦК та СП</th>
+                <th title="ТЦК та СП, де перебуває на військовому обліку">ТЦК</th>
                 <th>Статус</th>
                 <th>Посада</th>
-                <th>ТЦК повідомлено</th>
-                <th><span class="sr-only">Деталі</span></th>
+                <th title="Повідомлення ТЦК про зміни: скільки не повідомлено або дата останнього">
+                  Пов. ТЦК
+                </th>
+                <th><span class="sr-only">Дії</span></th>
               </tr>
             </thead>
             <tbody>
@@ -301,7 +304,7 @@
                   <td>
                     @let tck = splitTck(row.cells[col.tck]);
                     @if (tck.name) {
-                      {{ tck.name }}
+                      <span [title]="row.cells[col.tck]">{{ tck.name }}</span>
                       @if (tck.place) {
                         <div class="text-xs text-muted">{{ tck.place }}</div>
                       }
@@ -312,22 +315,26 @@
                   <td>
                     <div class="flex flex-wrap gap-1 [&>.badge]:whitespace-normal">
                       @if (s.reserved) {
-                        <span class="badge bg-ok/10 text-ok">
-                          @if (s.reservedByOther) {
-                            Заброньований іншою юрособою
-                          } @else {
-                            Заброньований
+                        @if (s.reservedByOther) {
+                          <span
+                            class="badge bg-ok/10 text-ok"
+                            title="Заброньований іншою юридичною особою"
+                            >Бронь (інша юрособа)</span
+                          >
+                        } @else {
+                          <span class="badge bg-ok/10 text-ok" title="Заброньований">
+                            Бронь
                             @if (s.reservedUntil) {
                               до {{ s.reservedUntil | uaDate }}
                             }
-                          }
-                        </span>
+                          </span>
+                        }
                       }
                       @if (s.deferral) {
-                        <span class="badge bg-warning/10 text-warning">
-                          Відстрочка
+                        <span class="badge bg-warning/10 text-warning" title="Відстрочка">
+                          Відстр.
                           @if (s.deferralUntilMobilizationEnd) {
-                            до кінця мобілізації
+                            до кінця моб.
                           } @else if (s.deferralUntil) {
                             до {{ s.deferralUntil | uaDate }}
                           }
@@ -337,10 +344,14 @@
                         <span class="badge bg-info/10 text-info">Мобілізований</span>
                       }
                       @if (s.mobilizationOrder) {
-                        <span class="badge bg-danger/10 text-danger">Моброзпорядження</span>
+                        <span
+                          class="badge bg-danger/10 text-danger"
+                          title="Мобілізаційне розпорядження"
+                          >Моброзп.</span
+                        >
                       }
                       @if (s.warnings) {
-                        <span class="badge bg-sunken text-warning">
+                        <span class="badge bg-sunken text-warning" title="Попередження в картці">
                           <ui-icon name="alert" class="size-3" />
                           {{ s.warnings }} попередж.
                         </span>
@@ -364,31 +375,25 @@
                   </td>
                   <td>
                     @if (s.pendingNotices) {
-                      <span class="badge bg-danger/10 text-danger">
-                        {{ s.pendingNotices }} не повідомлено
+                      <span
+                        class="badge bg-danger/10 text-danger"
+                        title="Змін, не повідомлених ТЦК"
+                      >
+                        {{ s.pendingNotices }} не пов.
                       </span>
                     } @else if (s.lastNoticeDate) {
-                      <span class="badge bg-ok/10 text-ok">
+                      <span class="badge bg-ok/10 text-ok" title="Останнє повідомлення ТЦК">
                         <ui-icon name="check" class="size-3" /> {{ s.lastNoticeDate | uaDate }}
                       </span>
                     } @else {
                       <span class="text-muted">—</span>
                     }
                   </td>
-                  <td class="text-right">
-                    <button
-                      type="button"
-                      class="cursor-pointer rounded-md p-1 text-muted hover:bg-sunken hover:text-ink"
-                      [attr.aria-expanded]="open"
-                      [attr.aria-label]="open ? 'Згорнути' : 'Усі графи'"
-                      (click)="toggleRow(row); $event.stopPropagation()"
-                    >
-                      <ui-icon
-                        name="chevronDown"
-                        class="transition-transform"
-                        [class.rotate-180]="open"
-                      />
-                    </button>
+                  <td class="text-right" (click)="$event.stopPropagation()">
+                    <ui-menu
+                      [actions]="rowActions(row, open)"
+                      [label]="'Дії: ' + row.cells[col.name]"
+                    />
                   </td>
                 </tr>
                 @if (open) {

@@ -7,6 +7,8 @@ import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { EmployeesService } from '../../../shared/services/employees.service';
 import { LettersService } from '../../../shared/services/letters.service';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
+import type { EmployeeNotice } from '../../../shared/interfaces/letter.interface';
 import {
   authStub,
   dictionariesStub,
@@ -20,9 +22,11 @@ import { UiToastService } from '@mr/ui';
 let toast: ReturnType<typeof toastStub>;
 let letters: Record<string, ReturnType<typeof vi.fn> | ((...a: never[]) => string)>;
 let employees: Record<string, ReturnType<typeof vi.fn>>;
+let download: ReturnType<typeof vi.fn>;
 
 function render(over: Partial<EmployeeDetails> = {}, auth = authStub()) {
   toast = toastStub();
+  download = vi.fn(async () => undefined);
   letters = {
     createChangeNotice: vi.fn(async () => ({ id: 'l1', number: 'ВО-9' })),
     noticeDocxUrl: (id: string) => `api/change-notices/${id}/docx`,
@@ -42,6 +46,7 @@ function render(over: Partial<EmployeeDetails> = {}, auth = authStub()) {
       { provide: UiToastService, useValue: toast },
       { provide: LettersService, useValue: letters },
       { provide: EmployeesService, useValue: employees },
+      { provide: FileDownloadService, useValue: { download, busy: () => null } },
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -136,7 +141,39 @@ type State = {
   openDialog: (d: string) => void;
   createNotice: () => Promise<void>;
   skipChange: (id: string) => Promise<void>;
+  staffNotices: () => { key: string; notices: unknown[] }[];
+  staffNoticeActions: (r: unknown) => { label: string; danger?: boolean; run?: () => unknown }[];
+  noticeActions: (n: EmployeeNotice) => { label: string; danger?: boolean; run?: () => unknown }[];
+  externalOpen: () => boolean;
 };
+
+/** A notice about hiring: made in the system (`own`) or entered by hand. */
+const notice = (id: string, external: boolean): EmployeeNotice => ({
+  id,
+  letterId: `l-${id}`,
+  sequence: 1,
+  employeeId: 'e1',
+  employeeName: 'Вигаданий Петро Іванович',
+  changeType: 'HIRE',
+  typeLabel: 'Прийняття',
+  effectiveDate: '2020-01-01',
+  createdAt: '',
+  letter: {
+    id: `l-${id}`,
+    number: id === 'n1' ? '5' : '3',
+    date: '2020-01-02',
+    status: 'SENT',
+    external,
+  } as EmployeeNotice['letter'],
+});
+
+/** Buttons and download links of the rows outside their menus. */
+const rowButtons = (el: HTMLElement) =>
+  [
+    ...el.querySelectorAll(
+      'tbody button, tbody ui-button, tbody ui-icon-button, tbody a[download]',
+    ),
+  ].filter((b) => !b.closest('ui-menu'));
 
 const rowOf = (s: State, label: string) =>
   s
@@ -190,6 +227,39 @@ describe('EmployeeDetailComponent — картка працівника', () => 
     await internals<State>(fixture.componentInstance).createNotice();
     expect(letters['createChangeNotice']).toHaveBeenCalledWith('e1');
     expect(navigate).toHaveBeenCalledWith(['/letters', 'l1']);
+  });
+
+  it('дії рядків повідомлень — у меню: текст .docx, внести № і дату, видалити внесене вручну', async () => {
+    const { fixture, el } = render();
+    const s = internals<State>(fixture.componentInstance);
+    const [own, external] = [notice('n1', false), notice('n2', true)];
+    fixture.componentRef.setInput('notices', [own, external]);
+    fixture.detectChanges();
+    expect(rowButtons(el)).toHaveLength(0);
+    expect(el.querySelectorAll('tbody ui-menu').length).toBeGreaterThanOrEqual(3);
+    const hire = s.staffNotices().find((r) => r.key === 'HIRE')!;
+    expect(s.staffNoticeActions(hire).map((a) => a.label)).toEqual([
+      'Текст повідомлення .docx',
+      'Внести ще одне',
+    ]);
+    await s.staffNoticeActions(hire)[0].run?.();
+    expect(download).toHaveBeenCalledWith('api/change-notices/n1/docx', 'povidomlennia.docx');
+    s.staffNoticeActions(hire)[1].run?.();
+    expect(s.externalOpen()).toBe(true);
+    expect(s.staffNoticeActions({ ...hire, notices: [] }).map((a) => a.label)).toEqual([
+      'Внести № і дату',
+    ]);
+    expect(s.noticeActions(own).map((a) => a.label)).toEqual(['Повідомлення .docx']);
+    const del = s.noticeActions(external);
+    expect(del.map((a) => [a.label, a.danger])).toEqual([['Видалити', true]]);
+  });
+
+  it('без права редагувати — лише завантаження', () => {
+    const { fixture } = render({}, authStub({ canEdit: () => false }));
+    const s = internals<State>(fixture.componentInstance);
+    expect(s.noticeActions(notice('n2', true))).toEqual([]);
+    const hire = s.staffNotices().find((r) => r.key === 'HIRE')!;
+    expect(s.staffNoticeActions(hire)).toEqual([]);
   });
 
   it('«не повідомляти» про зміну — позначено пропущеною', async () => {

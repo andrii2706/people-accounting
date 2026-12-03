@@ -11,6 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   UiButtonComponent,
   UiIconComponent,
+  UiMenuComponent,
   UiSegmentedComponent,
   UiTableComponent,
   UiToastService,
@@ -23,7 +24,13 @@ import {
   NOTICE_SEARCH_DELAY_MS,
   NOTICE_STATE_OPTIONS,
 } from '../../../shared/constants/letter.constants';
-import type { NoticeRegistryPage } from '../../../shared/interfaces/letter.interface';
+import { SENT_NOTICE_HEADERS } from '../../../shared/constants/letters-table.constants';
+import type {
+  EmployeeNotice,
+  NoticeRegistryPage,
+} from '../../../shared/interfaces/letter.interface';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { LettersService } from '../../../shared/services/letters.service';
 
@@ -38,6 +45,7 @@ import { LettersService } from '../../../shared/services/letters.service';
     RouterLink,
     UiButtonComponent,
     UiIconComponent,
+    UiMenuComponent,
     UiSegmentedComponent,
     UiTableComponent,
     DeliveryLineComponent,
@@ -49,11 +57,13 @@ import { LettersService } from '../../../shared/services/letters.service';
 export class SentNoticesComponent {
   protected readonly lettersService = inject(LettersService);
   protected readonly auth = inject(AuthService);
+  private readonly files = inject(FileDownloadService);
   private readonly router = inject(Router);
   private readonly toast = inject(UiToastService);
   /** The notice a copy is being made of (its button is busy). */
   protected readonly copying = signal<string | null>(null);
 
+  protected readonly headers = SENT_NOTICE_HEADERS;
   protected readonly states = NOTICE_STATE_OPTIONS;
   /** What is typed in the search box (applied after a short pause). */
   protected readonly typed = signal('');
@@ -102,6 +112,32 @@ export class SentNoticesComponent {
 
   protected go(delta: number) {
     this.page.update((p) => Math.max(1, p + delta));
+  }
+
+  /** The «⋯» menu of a row: a new draft with the same notice (editors) and the notice text (.docx). */
+  protected noticeActions(n: EmployeeNotice): MenuAction[] {
+    const actions: MenuAction[] = [];
+    if (n.employeeId && this.auth.canEdit()) {
+      const copying = this.copying();
+      actions.push({
+        label: 'Створити таке саме',
+        icon: 'copy',
+        hint: copying === n.id ? 'Створюється…' : 'Нова чернетка з таким самим повідомленням',
+        disabled: !!copying,
+        run: () => this.copy(n.id),
+      });
+    }
+    if (!n.letter.external) {
+      const url = this.lettersService.noticeDocxUrl(n.id);
+      actions.push({
+        label: 'Текст повідомлення .docx',
+        icon: 'fileText',
+        hint: this.files.busy() === url ? 'Завантажується…' : 'Додаток 4 до Порядку',
+        disabled: this.files.busy() === url,
+        run: () => this.files.download(url, 'povidomlennia.docx'),
+      });
+    }
+    return actions;
   }
 
   /** «Створити таке саме»: a new draft with this notice for the same employee — it opens at once. */

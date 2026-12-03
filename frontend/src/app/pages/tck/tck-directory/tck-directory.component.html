@@ -159,18 +159,24 @@
       <thead>
         <tr>
           <th>Назва</th>
-          <th>Місце</th>
-          <th>Індекс</th>
+          <th title="Місто, район, область">Місце</th>
+          <th title="Поштовий індекс">Індекс</th>
           <th>Адреса</th>
           <th>Телефон</th>
           <th>Email</th>
-          <th></th>
+          <th class="w-12"><span class="sr-only">Дії</span></th>
         </tr>
       </thead>
       <tbody>
         @for (t of tcks(); track t.id) {
           <tr [class.opacity-50]="!t.isActive">
-            <td class="font-medium">{{ t.name }}</td>
+            <td class="min-w-48">
+              @let tck = splitTck(t.name);
+              <span class="font-medium" [title]="t.name">{{ tck.name }}</span>
+              @if (tck.place) {
+                <p class="text-xs text-muted">{{ tck.place }}</p>
+              }
+            </td>
             <td class="min-w-48 text-sm">
               {{ t.city || '—' }}
               @if (placeDetails(t); as details) {
@@ -184,7 +190,9 @@
                 <span class="font-sans text-xs text-warning">не вказано</span>
               }
             </td>
-            <td class="text-muted">{{ t.address }}</td>
+            <td class="max-w-72 min-w-48 text-muted">
+              <p class="line-clamp-2" [title]="t.address">{{ t.address }}</p>
+            </td>
             <td class="whitespace-nowrap text-muted">{{ t.phone }}</td>
             <td>
               @if (t.email) {
@@ -194,8 +202,9 @@
               }
             </td>
             <td class="text-right">
-              @if (auth.isAdmin()) {
-                <ui-icon-button icon="edit" type="button" (click)="editTck(t)" label="Редагувати" />
+              @let actions = tckActions(t);
+              @if (actions.length) {
+                <ui-menu [actions]="actions" [label]="'Дії: ' + t.name" />
               }
             </td>
           </tr>

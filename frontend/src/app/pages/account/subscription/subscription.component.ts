@@ -7,13 +7,28 @@ import {
   PLAN_LABELS,
   SUBSCRIPTION_STATE_LABELS,
 } from '../../../shared/constants/subscription.constants';
-import type { SubscriptionView } from '../../../shared/interfaces/subscription.interface';
+import {
+  INVOICE_FALLBACK_NAME,
+  INVOICE_TABLE_HEADERS,
+} from '../../../shared/constants/billing-table.constants';
+import type {
+  InvoiceView,
+  SubscriptionView,
+} from '../../../shared/interfaces/subscription.interface';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { AccountService } from '../../../shared/services/account.service';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { money } from '../../../shared/utils/money.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
-import { UiButtonComponent, UiButtonLinkDirective, UiIconComponent, UiToastService } from '@mr/ui';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiIconComponent,
+  UiMenuComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * «Оплата»: the term of access, the plan, the invoice to pay (the .docx, by mail to the accountant), every invoice
@@ -22,13 +37,21 @@ import { UiButtonComponent, UiButtonLinkDirective, UiIconComponent, UiToastServi
 @Component({
   selector: 'app-subscription',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiIconComponent, RouterLink, UaDatePipe, UiButtonComponent, UiButtonLinkDirective],
+  imports: [
+    UiIconComponent,
+    RouterLink,
+    UaDatePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
+    UiMenuComponent,
+  ],
   templateUrl: './subscription.component.html',
 })
 export class SubscriptionComponent {
   private readonly account = inject(AccountService);
   private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
+  private readonly files = inject(FileDownloadService);
   private readonly refresh = injectRouteRefresh();
 
   /** subscriptionResolver */
@@ -38,6 +61,7 @@ export class SubscriptionComponent {
   protected readonly stateLabels = SUBSCRIPTION_STATE_LABELS;
   protected readonly statusLabels = INVOICE_STATUS_LABELS;
   protected readonly money = money;
+  protected readonly cols = INVOICE_TABLE_HEADERS;
   protected readonly issuing = signal(false);
   protected readonly sendTo = signal('');
   protected readonly sending = signal(false);
@@ -62,6 +86,21 @@ export class SubscriptionComponent {
 
   protected invoiceUrl(id: string) {
     return this.account.invoiceUrl(id);
+  }
+
+  /** The «⋯» menu of an invoice: its .docx (the server's error is shown, not saved as a file). */
+  protected invoiceActions(inv: InvoiceView): MenuAction[] {
+    const url = this.invoiceUrl(inv.id);
+    const busy = this.files.busy() === url;
+    return [
+      {
+        label: 'Рахунок .docx',
+        icon: 'download',
+        disabled: busy,
+        hint: busy ? 'Завантажується…' : 'Рахунок на оплату',
+        run: () => this.files.download(url, INVOICE_FALLBACK_NAME),
+      },
+    ];
   }
 
   protected async renew() {

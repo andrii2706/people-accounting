@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, maxLength, pattern, required, submit } from '@angular/forms/signals';
 import type { Tck, TckFilter } from '../../../shared/interfaces/dictionary.interface';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import type { PendingTckImport, TckForm } from '../../../shared/interfaces/organization.interface';
 import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
@@ -18,12 +19,13 @@ import {
   tckPlaceDetails,
   tckToForm,
 } from '../../../shared/utils/tck.utils';
+import { splitTck } from '../../../shared/utils/lists-view.utils';
 import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
 import {
   UiButtonComponent,
   UiFormFieldComponent,
-  UiIconButtonComponent,
   UiIconComponent,
+  UiMenuComponent,
   UiPageHeaderComponent,
   UiSelectComponent,
   UiToastService,
@@ -42,7 +44,7 @@ import { TckMatchesComponent } from '../../../shared/components/tck-matches/tck-
     UiSelectComponent,
     TckMatchesComponent,
     UiButtonComponent,
-    UiIconButtonComponent,
+    UiMenuComponent,
   ],
   templateUrl: './tck-directory.component.html',
 })
@@ -106,6 +108,7 @@ export class TckDirectoryComponent {
     return !!(f.query || f.region || f.city || f.district);
   });
   protected readonly placeDetails = tckPlaceDetails;
+  protected readonly splitTck = splitTck;
 
   private inScope(f: Partial<TckFilter>) {
     return this.dict.tcks().filter((t) => tckMatches(t, { ...EMPTY_TCK_FILTER, ...f }));
@@ -153,6 +156,12 @@ export class TckDirectoryComponent {
     maxLength(p.district, TCK_PLACE_MAX, { message: MESSAGE.tooLong(TCK_PLACE_MAX) });
     maxLength(p.city, TCK_PLACE_MAX, { message: MESSAGE.tooLong(TCK_PLACE_MAX) });
   });
+
+  /** The «⋯» menu of a row: editing (the main administrator only). */
+  protected tckActions(t: Tck): MenuAction[] {
+    if (!this.auth.isAdmin()) return [];
+    return [{ label: 'Редагувати', icon: 'edit', run: () => this.editTck(t) }];
+  }
 
   protected editTck(t: Tck | null) {
     this.editingTck.set(t?.id ?? 'new');

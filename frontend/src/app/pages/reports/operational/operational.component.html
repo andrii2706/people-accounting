@@ -53,13 +53,10 @@
     <thead>
       <tr>
         <th class="w-16">№</th>
-        <th>Найменування групи</th>
-        <th class="text-right">Усього</th>
-        <th class="text-right">Мають моб. розпорядження</th>
-        <th class="text-right">Заброньовані</th>
-        <th class="text-right">Не заброньовані, без розпоряджень</th>
-        <th class="text-right">Прийнято з 01.01.2020</th>
-        <th class="text-right">Звільнено з 01.01.2020</th>
+        <th title="Найменування групи">Група</th>
+        @for (c of columns; track c.value) {
+          <th class="text-right whitespace-nowrap" [title]="c.hint ?? ''">{{ c.label }}</th>
+        }
       </tr>
     </thead>
     <tbody [class.opacity-50]="isLoading()">
@@ -67,12 +64,9 @@
         <tr [class.font-semibold]="r.code.endsWith('.')">
           <td class="font-mono">{{ r.code }}</td>
           <td>{{ r.title }}</td>
-          <td class="text-right tabular-nums">{{ r.total || '—' }}</td>
-          <td class="text-right tabular-nums">{{ r.mobilizationOrders || '—' }}</td>
-          <td class="text-right tabular-nums">{{ r.reserved || '—' }}</td>
-          <td class="text-right tabular-nums">{{ r.other || '—' }}</td>
-          <td class="text-right tabular-nums">{{ r.hiredSince2020 || '—' }}</td>
-          <td class="text-right tabular-nums">{{ r.dismissedSince2020 || '—' }}</td>
+          @for (c of columns; track c.value) {
+            <td class="text-right tabular-nums">{{ r[c.value] || '—' }}</td>
+          }
         </tr>
       }
     </tbody>

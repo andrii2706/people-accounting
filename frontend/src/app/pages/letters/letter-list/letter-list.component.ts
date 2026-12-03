@@ -10,15 +10,22 @@ import { RouterLink } from '@angular/router';
 import { LetterStatusBadgeComponent } from '../../../shared/components/letter-status-badge/letter-status-badge.component';
 import { DeliveryLineComponent } from '../../../shared/components/delivery-line/delivery-line.component';
 import { LETTER_TYPE_LABELS } from '../../../shared/constants/letter.constants';
+import {
+  LETTER_LIST_HEADERS,
+  LETTER_TYPE_SHORT,
+} from '../../../shared/constants/letters-table.constants';
 import type { Letter, LetterStatus, LetterType } from '../../../shared/interfaces/letter.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { LettersService } from '../../../shared/services/letters.service';
+import { splitTck } from '../../../shared/utils/lists-view.utils';
 import { injectQueryParamsUpdate } from '../../../shared/utils/router.utils';
-import type { SelectOption } from '../../../shared/interfaces/ui.interface';
+import type { MenuAction, SelectOption } from '../../../shared/interfaces/ui.interface';
 import {
   UiButtonComponent,
   UiButtonLinkDirective,
   UiIconComponent,
+  UiMenuComponent,
   UiPageHeaderComponent,
   UiSelectComponent,
 } from '@mr/ui';
@@ -36,11 +43,13 @@ import {
     UiIconComponent,
     UiButtonComponent,
     UiButtonLinkDirective,
+    UiMenuComponent,
   ],
   templateUrl: './letter-list.component.html',
 })
 export class LetterListComponent {
   protected readonly lettersService = inject(LettersService);
+  private readonly files = inject(FileDownloadService);
   private readonly updateQuery = injectQueryParamsUpdate();
 
   readonly letters = input.required<Letter[]>();
@@ -51,6 +60,10 @@ export class LetterListComponent {
   readonly status = input<LetterStatus | '', LetterStatus | '' | undefined>('', {
     transform: (v) => v ?? '',
   });
+
+  protected readonly headers = LETTER_LIST_HEADERS;
+  protected readonly typeShort = LETTER_TYPE_SHORT;
+  protected readonly splitTck = splitTck;
 
   protected readonly typeOptions = (Object.keys(LETTER_TYPE_LABELS) as LetterType[]).map(
     (value) => ({ value, label: LETTER_TYPE_LABELS[value] }),
@@ -94,5 +107,20 @@ export class LetterListComponent {
 
   protected typeLabel(type: LetterType) {
     return LETTER_TYPE_LABELS[type];
+  }
+
+  /** The «⋯» menu of a row: the letter as .docx (letters entered by hand have no file of ours). */
+  protected letterActions(l: Letter): MenuAction[] {
+    if (l.external) return [];
+    const url = this.lettersService.documentUrl(l.id);
+    return [
+      {
+        label: 'Завантажити .docx',
+        icon: 'download',
+        hint: this.files.busy() === url ? 'Завантажується…' : undefined,
+        disabled: this.files.busy() === url,
+        run: () => this.files.download(url, 'lyst.docx'),
+      },
+    ];
   }
 }

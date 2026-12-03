@@ -1006,7 +1006,6 @@
                 <ui-form-field
                   class="sm:col-span-2"
                   label="Придатність до військової служби"
-                  [required]="model().militaryRegistered"
                   [field]="f.fitness"
                 >
                   <ui-select
@@ -1020,7 +1019,7 @@
                 <ui-form-field
                   class="sm:col-span-2"
                   label="Графа, пункт наказу"
-                  [required]="model().militaryRegistered"
+                  [required]="model().militaryRegistered && !!model().fitness"
                   [field]="f.fitnessBasis"
                 >
                   <input class="input" [formField]="f.fitnessBasis" />

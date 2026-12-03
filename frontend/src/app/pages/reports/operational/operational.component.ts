@@ -11,6 +11,7 @@ import { injectQueryParamsUpdate, orEmpty } from '../../../shared/utils/router.u
 import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { tckOption } from '../../../shared/utils/tck.utils';
+import { OPERATIONAL_COLUMNS } from '../../../shared/constants/report-table.constants';
 import {
   UiButtonComponent,
   UiButtonLinkDirective,
@@ -43,6 +44,8 @@ export class OperationalComponent {
   private readonly toast = inject(UiToastService);
 
   protected readonly today = todayIso();
+  /** Number columns: short headers, the full titles in the tooltips. */
+  protected readonly columns = OPERATIONAL_COLUMNS;
   private readonly updateQuery = injectQueryParamsUpdate();
   protected readonly isLoading = inject(NavigationStateService).isNavigating;
 

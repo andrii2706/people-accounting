@@ -103,9 +103,9 @@
         <tr>
           <th>Коли</th>
           <th>Що сталось</th>
-          <th>База</th>
-          <th>Місць</th>
-          <th>Заброньовано</th>
+          <th [title]="cols.base.full">{{ cols.base.short }}</th>
+          <th [title]="cols.quota.full">{{ cols.quota.short }}</th>
+          <th [title]="cols.reserved.full">{{ cols.reserved.short }}</th>
           <th>Стан</th>
         </tr>
       </thead>

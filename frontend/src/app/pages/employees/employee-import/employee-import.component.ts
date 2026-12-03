@@ -29,12 +29,14 @@ import {
   IMPORT_RECENT_NOTICE_DAYS,
 } from '../../../shared/constants/employee-import.constants';
 import { importRowStatus } from '../../../shared/utils/employee-import.utils';
+import { splitTck } from '../../../shared/utils/lists-view.utils';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import {
   UiButtonComponent,
   UiButtonLinkDirective,
   UiDateInputComponent,
-  UiIconButtonComponent,
   UiIconComponent,
+  UiMenuComponent,
   UiPageHeaderComponent,
   UiToastService,
 } from '@mr/ui';
@@ -57,7 +59,7 @@ import {
     LegalEntityFilterComponent,
     UiButtonComponent,
     UiButtonLinkDirective,
-    UiIconButtonComponent,
+    UiMenuComponent,
   ],
   templateUrl: './employee-import.component.html',
 })
@@ -108,6 +110,7 @@ export class EmployeeImportComponent {
   });
 
   protected readonly status = importRowStatus;
+  protected readonly splitTck = splitTck;
   protected readonly counts = computed(() => {
     const c = { all: 0, ready: 0, error: 0, duplicate: 0 };
     for (const r of this.rows()) {
@@ -201,6 +204,19 @@ export class EmployeeImportComponent {
 
   protected toggleExpanded(row: CheckedImportRow) {
     this.expanded.update((n) => (n === row.rowNumber ? null : row.rowNumber));
+  }
+
+  /** The menu of a row: open or close its editor. */
+  protected rowActions(row: CheckedImportRow): MenuAction[] {
+    const open = this.expanded() === row.rowNumber;
+    return [
+      {
+        label: open ? 'Згорнути редагування' : 'Редагувати рядок',
+        icon: open ? 'chevronUp' : 'edit',
+        hint: open ? undefined : 'Виправити значення перед імпортом',
+        run: () => this.toggleExpanded(row),
+      },
+    ];
   }
 
   /** Fields shown in the editor of a row. */

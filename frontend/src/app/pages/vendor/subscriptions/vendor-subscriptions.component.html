@@ -37,8 +37,8 @@
   <div class="border-b border-line px-5 py-4">
     <h1 class="text-xl font-semibold">Підписки</h1>
     <p class="mt-1 text-sm text-muted">
-      Юрособи, що платять у модулі: зареєструвалися самі або ви ввімкнули їм оплату. Натисніть рядок
-      — продовжити пробний період, виставити рахунок вручну (Enterprise, особливі умови) чи вимкнути
+      Юрособи, що платять у модулі: зареєструвалися самі або ви ввімкнули їм оплату. У меню рядка —
+      продовжити пробний період, виставити рахунок вручну (Enterprise, особливі умови) чи вимкнути
       оплату.
     </p>
   </div>
@@ -46,12 +46,13 @@
     <thead>
       <tr>
         <th>Юрособа</th>
-        <th>Хто зареєструвався</th>
+        <th [title]="subCols.owner.full">{{ subCols.owner.short }}</th>
         <th>Тариф</th>
         <th>Стан</th>
-        <th>Пробний до</th>
-        <th>Оплачено до</th>
-        <th class="text-right">Неоплачених</th>
+        <th [title]="subCols.trial.full">{{ subCols.trial.short }}</th>
+        <th [title]="subCols.paid.full">{{ subCols.paid.short }}</th>
+        <th class="text-right" [title]="subCols.unpaid.full">{{ subCols.unpaid.short }}</th>
+        <th class="w-12"><span class="sr-only">Дії</span></th>
       </tr>
     </thead>
     <tbody>
@@ -91,32 +92,28 @@
           <td class="text-sm whitespace-nowrap">{{ s.trialUntil | uaDate }}</td>
           <td class="text-sm whitespace-nowrap">{{ s.paidUntil | uaDate: '—' }}</td>
           <td class="text-right tabular-nums">{{ s.unpaidInvoices || '' }}</td>
+          <!-- the menu inside a clickable row: its clicks and keys do not toggle the row -->
+          <td
+            class="text-right"
+            (click)="$event.stopPropagation()"
+            (keydown.enter)="$event.stopPropagation()"
+          >
+            <ui-menu [actions]="subscriptionActions(s)" [label]="'Дії: ' + s.entityName" />
+          </td>
         </tr>
         @if (selectedId() === s.id) {
           <tr>
-            <td colspan="7" class="bg-sunken/40">
+            <td colspan="8" class="bg-sunken/40">
               @if (s.enterpriseNote) {
                 <p class="mb-3 text-sm"><b>Побажання клієнта:</b> {{ s.enterpriseNote }}</p>
               }
-              <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
-                @if (s.billingRequired) {
-                  <span class="text-muted">Юрособа платить у модулі.</span>
-                  <ui-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="busy()"
-                    (click)="setRequired(s, false)"
-                    buttonClass="text-danger"
-                  >
-                    Вимкнути оплату
-                  </ui-button>
-                } @else {
-                  <span class="text-muted">Оплату вимкнено — працює за окремим договором.</span>
-                  <ui-button size="sm" [disabled]="busy()" (click)="setRequired(s, true)">
-                    Увімкнути знову
-                  </ui-button>
-                }
-              </div>
+              <p class="mb-4 text-sm text-muted">
+                {{
+                  s.billingRequired
+                    ? 'Юрособа платить у модулі.'
+                    : 'Оплату вимкнено — працює за окремим договором.'
+                }}
+              </p>
               <div class="grid gap-4 md:grid-cols-[auto_1fr]">
                 <div class="space-y-2">
                   <p class="text-sm font-semibold">Пробний період до</p>
@@ -178,7 +175,7 @@
         }
       } @empty {
         <tr>
-          <td colspan="7" class="py-10 text-center text-sm text-muted">
+          <td colspan="8" class="py-10 text-center text-sm text-muted">
             Ще ніхто не зареєструвався самостійно.
           </td>
         </tr>
@@ -197,12 +194,12 @@
   <table class="table-base">
     <thead>
       <tr>
-        <th>Номер і дата</th>
+        <th [title]="invCols.number.full">{{ invCols.number.short }}</th>
         <th>Платник</th>
-        <th>Період</th>
+        <th [title]="invCols.period.full">{{ invCols.period.short }}</th>
         <th class="text-right">Сума, грн</th>
         <th>Стан</th>
-        <th class="text-right">Дії</th>
+        <th class="w-12"><span class="sr-only">Дії</span></th>
       </tr>
     </thead>
     <tbody>
@@ -229,7 +226,7 @@
               </p>
             }
           </td>
-          <td class="text-right whitespace-nowrap">
+          <td class="text-right">
             <ui-menu [actions]="invoiceActions(i)" [label]="'Рахунок № ' + i.number" />
           </td>
         </tr>

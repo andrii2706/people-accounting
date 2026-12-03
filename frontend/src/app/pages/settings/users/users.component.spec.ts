@@ -165,6 +165,36 @@ describe('UsersComponent — новий обліковий запис', () => {
 });
 
 describe('UsersComponent — дії в таблиці', () => {
+  it('короткі заголовки з повним текстом у підказці; усі дії рядка — в меню', () => {
+    const admin = authStub({
+      isAdmin: () => true,
+      user: () => ({ id: 'a1', fullName: 'Адмін', role: 'ADMIN', legalEntityId: null }),
+    });
+    const { fixture, el } = render(admin);
+    const s = internals<State>(fixture.componentInstance);
+    const lastLogin = [...el.querySelectorAll('thead th')].find(
+      (th) => th.textContent?.trim() === 'Вхід',
+    );
+    expect(lastLogin?.getAttribute('title')).toBe('Останній вхід');
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(3);
+    expect(el.querySelectorAll('tbody ui-button, tbody a[download]')).toHaveLength(0);
+    expect(s.userActions(USERS[1]).map((a) => a.label)).toEqual([
+      'Редагувати',
+      'Модулі',
+      'Розблокувати вхід',
+      'Лист на зміну пароля',
+      'Скинути вхід з кодом',
+      'Скинути пароль',
+      'Заблокувати',
+    ]);
+  });
+
+  it('чужий обліковий запис: без меню, з поясненням під іменем', () => {
+    const { el } = render();
+    expect(el.querySelectorAll('tbody ui-menu')).toHaveLength(0);
+    expect(el.querySelector('tbody')?.textContent).toContain('керує головний адміністратор');
+  });
+
   it('меню рядка: заблокований вхід — «Розблокувати», з кодом — «Скинути вхід з кодом»; себе не блокує', () => {
     const s = internals<State>(render().fixture.componentInstance);
     expect(s.lockedIds().has('u2')).toBe(true);

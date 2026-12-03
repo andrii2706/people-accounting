@@ -192,15 +192,15 @@
         <thead>
           <tr>
             <th>Працівник</th>
-            <th>Таб. №</th>
-            <th>Остання посада</th>
-            <th>Звільнений</th>
-            <th>Наказ</th>
-            <th>Повідомлення ТЦК</th>
+            <th title="Табельний номер">Таб. №</th>
+            <th title="Остання посада">Посада</th>
+            <th title="Дата звільнення">Звільн.</th>
+            <th title="Наказ про звільнення">Наказ</th>
+            <th title="Повідомлення ТЦК про звільнення">Пов. ТЦК</th>
             @if (dict.severalLegalEntities()) {
               <th>Юрособа</th>
             }
-            <th class="w-[60px]"><span class="sr-only">Дії</span></th>
+            <th class="w-12"><span class="sr-only">Дії</span></th>
           </tr>
         </thead>
         <tbody>
@@ -230,12 +230,14 @@
               <td class="whitespace-nowrap tabular-nums">{{ e.dismissalDate | uaDate }}</td>
               <td class="text-sm">
                 @if (e.dismissalOrderNumber || e.dismissalOrderDate) {
-                  {{ e.dismissalOrderDocName || 'наказ' }}
-                  @if (e.dismissalOrderNumber) {
-                    № {{ e.dismissalOrderNumber }}
-                  }
+                  <span class="whitespace-nowrap">
+                    {{ e.dismissalOrderDocName || 'наказ' }}
+                    @if (e.dismissalOrderNumber) {
+                      № {{ e.dismissalOrderNumber }}
+                    }
+                  </span>
                   @if (e.dismissalOrderDate) {
-                    від {{ e.dismissalOrderDate | uaDate }}
+                    <p class="text-xs text-muted">від {{ e.dismissalOrderDate | uaDate }}</p>
                   }
                 } @else {
                   <span class="text-muted">—</span>
@@ -295,12 +297,12 @@
               />
             </th>
             <th>Працівник</th>
-            <th>Таб. №</th>
+            <th title="Табельний номер">Таб. №</th>
             <th [class.hidden]="previewItem()">Посада</th>
-            <th>Звання · ВОС</th>
+            <th title="Військове звання · військово-облікова спеціальність">Звання · ВОС</th>
             <th>Статус</th>
-            <th class="text-right">Увага</th>
-            <th class="w-[120px]"><span class="sr-only">Дії</span></th>
+            <th class="text-right" title="Попередження в картці">Увага</th>
+            <th class="w-12"><span class="sr-only">Дії</span></th>
           </tr>
         </thead>
         <tbody>

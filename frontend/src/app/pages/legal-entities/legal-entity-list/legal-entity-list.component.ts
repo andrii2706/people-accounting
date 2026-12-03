@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
+import { LEGAL_ENTITY_TABLE_HEADERS } from '../../../shared/constants/legal-entity.constants';
 import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import type { LegalEntitySummary } from '../../../shared/interfaces/legal-entity.interface';
 import { AuthService } from '../../../shared/services/auth.service';
@@ -47,11 +48,24 @@ export class LegalEntityListComponent {
   /** legalEntitiesResolver */
   readonly entities = input.required<LegalEntitySummary[]>();
 
+  protected readonly headers = LEGAL_ENTITY_TABLE_HEADERS;
   protected readonly name = legalEntityName;
-  protected readonly youControlUrl = youControlUrl;
   protected readonly percent = percentText;
 
-  /** The «⋯» menu of a row: the settings pages of the legal entity and (the main administrator) deleting it. */
+  /** The full basis of the quota (the cell shows it short): percent of the liable, mobilized, part-timers. */
+  protected quotaHint(e: LegalEntitySummary): string {
+    const q = e.quota;
+    if (q.quota === null) return '';
+    let text = `${percentText(q.percent!)}% від ${q.base} військовозобов’язаних`;
+    if (q.mobilizedInBase) text += `, у т.ч. ${q.mobilizedInBase} мобілізованих`;
+    if (q.partTimeExcluded) text += `, без ${q.partTimeExcluded} сумісників`;
+    return text;
+  }
+
+  /**
+   * The «⋯» menu of a row: the settings pages of the legal entity, the check in YouControl and (the main
+   * administrator) deleting it.
+   */
   protected entityActions(e: LegalEntitySummary): MenuAction[] {
     const actions: MenuAction[] = [
       {
@@ -89,6 +103,14 @@ export class LegalEntityListComponent {
         icon: 'download',
         hint: 'Працівники з ЗУП / BAS',
         link: ['/settings/legal-entities', e.id, '1c'],
+      });
+    const youControl = youControlUrl(e.edrpou);
+    if (youControl)
+      actions.push({
+        label: 'Перевірити в YouControl',
+        icon: 'externalLink',
+        hint: 'Відкриється в новій вкладці',
+        run: () => window.open(youControl, '_blank', 'noopener,noreferrer'),
       });
     if (this.auth.isAdmin())
       actions.push({
