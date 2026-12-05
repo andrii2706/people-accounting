@@ -32,6 +32,18 @@ export const PLAN_DESCRIPTIONS: Record<PlanCode, string> = {
 /** Who chooses the plan and issues invoices of his legal entity. */
 export const SUBSCRIPTION_MANAGERS: UserRole[] = ['ENTITY_ADMIN', 'DIRECTOR'];
 
+/**
+ * Who sees the invoices and the payment orders of his legal entity and downloads the invoices: its heads and its
+ * accountant (read-only: the plan and new invoices stay with the heads). HR sees only the state of the access.
+ */
+export const PAYMENT_VIEWERS: UserRole[] = [...SUBSCRIPTION_MANAGERS, 'ACCOUNTANT'];
+
+/** Who gets the letters about the invoices of the legal entity (issued, the next period, paid): the payers. */
+export const BILLING_RECIPIENTS: UserRole[] = PAYMENT_VIEWERS;
+
+/** The payment orders shown on the payment page at most (the newest). */
+export const PAYMENTS_SHOWN = 100;
+
 export const DEFAULT_TRIAL_DAYS = 14;
 export const DEFAULT_DUE_DAYS = 5;
 export const DEFAULT_INVOICE_PREFIX = 'ВО';

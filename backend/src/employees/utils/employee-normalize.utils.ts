@@ -1,8 +1,31 @@
 import { fieldErrors } from '../../common/validators/validators.js';
 import { EDUCATION_LEVELS } from '../../military/dictionaries.js';
 import { isConscript } from '../../military/military-logic.js';
+import { CUSTOM_RANK_COMPOSITIONS, isConscriptRank, isCustomRank } from '../../military/ranks.js';
+import { vosForRank } from '../../military/utils/vos.utils.js';
+import type { FieldError } from '../../shared/interfaces/common.interface.js';
 import type { Employee } from '../entities/employee.entity.js';
 import { dateUa, joinParts } from './employee-text.utils.js';
+
+/**
+ * «Інше звання» keeps its title (trimmed) and composition — both required; any other rank clears them.
+ * The VOS of a soldier, sergeant or petty officer is kept as its first 3 characters (a 6-digit code from 1C is
+ * cut, not rejected); a conscript keeps what was typed (it is never printed).
+ */
+export function applyRank(e: Employee) {
+  if (!isCustomRank(e.rankCode)) {
+    e.rankCustom = null;
+    e.rankCustomComposition = null;
+  } else {
+    e.rankCustom = e.rankCustom?.trim() || null;
+    const errors: FieldError[] = [];
+    if (!e.rankCustom) errors.push({ field: 'rankCustom', message: 'Вкажіть звання, як у документі' });
+    if (!e.rankCustomComposition || !CUSTOM_RANK_COMPOSITIONS.includes(e.rankCustomComposition))
+      errors.push({ field: 'rankCustomComposition', message: 'Оберіть склад' });
+    if (errors.length) throw fieldErrors(errors);
+  }
+  if (e.vos && !isConscriptRank(e)) e.vos = vosForRank(e.vos, e);
+}
 
 /**
  * Reservation is used only when "Заброньований" is chosen explicitly: then its term is required

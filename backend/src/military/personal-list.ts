@@ -8,7 +8,7 @@
 import { formatUa, formatUaQuoted } from '../common/utils/dates.utils.js';
 import type { Employee } from '../employees/entities/employee.entity.js';
 import { toMilitaryRecord } from '../employees/utils/employee-view.utils.js';
-import { fullName, militaryDocText, passportText, positionText, rankText } from './employee-format.js';
+import { fullName, militaryDocText, passportText, positionText, rankText, vosText } from './employee-format.js';
 import {
   dutyCategory,
   hasMobilizationOrder,
@@ -153,7 +153,7 @@ export function personalListCells(e: Employee, date: IsoDate, notices: string): 
     formatUa(e.birthDate, ''),
     e.registryNumber ?? '',
     taxNumberText(e),
-    conscript ? '' : (e.vos ?? ''),
+    vosText(e),
     militaryDocText(e),
     passportText(e),
     addressText(e),

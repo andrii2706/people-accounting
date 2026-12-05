@@ -2,6 +2,7 @@ import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestj
 import type { AuthenticatedRequest, AuthUser, Scope, UserRole } from '../../shared/interfaces/auth.interface.js';
 import { entityScope } from '../utils/entity-scope.utils.js';
 import {
+  ALLOW_ACCOUNTANT,
   ALLOW_UNASSIGNED,
   ALLOW_PENDING_PASSWORD,
   ALLOW_PENDING_TERMS,
@@ -28,6 +29,12 @@ export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionConte
 
 /** Route open to the vendor account (it sees nothing else — no personal data). */
 export const AllowVendor = () => SetMetadata(ALLOW_VENDOR, true);
+
+/**
+ * Route open to the accountant of a legal entity (deny by default): the payments of his legal entity, its general
+ * requisites, his own profile. Everything else answers 403 PAYMENTS_ONLY — he never reaches personal data.
+ */
+export const AllowAccountant = () => SetMetadata(ALLOW_ACCOUNTANT, true);
 
 /** Route available before the agreement is accepted (own profile, the agreement itself). */
 export const AllowPendingTerms = () => SetMetadata(ALLOW_PENDING_TERMS, true);

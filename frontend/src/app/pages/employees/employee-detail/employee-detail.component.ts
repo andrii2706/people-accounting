@@ -13,6 +13,7 @@ import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
+import { isConscriptCode, isOfficerRank, vosForRank } from '../../../shared/utils/rank.utils';
 import { EmployeesService } from '../../../shared/services/employees.service';
 import { LettersService } from '../../../shared/services/letters.service';
 import type {
@@ -152,9 +153,9 @@ export class EmployeeDetailComponent {
     const d = (v: string | null | undefined) => (v ? v.split('-').reverse().join('.') : '');
     const join = (...parts: (string | null | undefined | false)[]) =>
       parts.filter((p): p is string => !!p && !!p.trim()).join(', ');
-    const officer = e.rankCode !== null && e.rankCode >= 12;
+    const officer = isOfficerRank(this.dict.ranks(), e.rankCode, e.rankCustomComposition);
     const edit = this.auth.canEdit() && !e.dismissalDate;
-    const conscript = e.rankCode === 0;
+    const conscript = isConscriptCode(e.rankCode);
     const mobilizationUntil = this.mobilization.value()?.mobilizationUntil;
     const documents = (e.militaryDocuments ?? [])
       .map((doc) =>
@@ -173,7 +174,13 @@ export class EmployeeDetailComponent {
       { label: 'Перебуває на військовому обліку', value: e.militaryRegistered ? 'так' : 'ні' },
       { label: 'Військове звання', value: e.derived.rankTitle || (conscript ? 'призовник' : '') },
       { label: 'Склад', value: e.derived.compositionLabel },
-      { label: 'ВОС', value: conscript ? 'не заповнюється' : e.vos },
+      {
+        label: 'ВОС',
+        value: conscript
+          ? 'не заповнюється'
+          : (e.derived.vosText ??
+            vosForRank(e.vos, this.dict.ranks(), e.rankCode, e.rankCustomComposition)),
+      },
       {
         label: officer ? 'Розряд' : 'Категорія обліку',
         value: conscript ? '' : e.accountingCategory,

@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { LegalEntitiesService } from '../legal-entities/legal-entities.service.js';
 import { loadEnv } from '../config/env.js';
 import { addressOf } from '../documents/name-declension.js';
 import type { MailLetter, PasswordLinkMail, TemporaryPasswordMail } from '../shared/interfaces/mail.interface.js';
 import { passwordChangeLetter, passwordExpiringLetter } from './templates/password-letters.template.js';
 import type { UserRole } from '../shared/interfaces/auth.interface.js';
-import { ROLE_ACCESS_TEXT } from '../users/users.constants.js';
+import { PERSONAL_DATA_ROLES, ROLE_ACCESS_TEXT } from '../users/users.constants.js';
 import { accessLetter } from './templates/access-letter.template.js';
 import { User } from '../users/user.entity.js';
 import { MailService } from './mail.service.js';
@@ -37,13 +37,14 @@ export class NotificationsService {
    * null — news for everyone (e.g. the mobilization term): every account and every legal entity's addresses.
    */
   async recipients(legalEntityId: string | null = null): Promise<string[]> {
-    const on = { isActive: true, notify: true };
+    // the reminders are about the employees: only to the roles that see them (not the accountant, not the vendor)
+    const on = { isActive: true, notify: true, role: In(PERSONAL_DATA_ROLES) };
     const [users, extra] = await Promise.all([
       this.users.find({
         where: legalEntityId
           ? [
               { ...on, legalEntityId },
-              { ...on, role: 'ADMIN' as const },
+              { isActive: true, notify: true, role: 'ADMIN' as const },
             ]
           : on,
       }),

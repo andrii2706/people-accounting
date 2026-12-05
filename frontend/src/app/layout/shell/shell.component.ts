@@ -41,7 +41,10 @@ import { DictionariesService } from '../../shared/services/dictionaries.service'
 import { KYIV_TIME } from '../../shared/utils/date.utils';
 import { legalEntitiesCount, legalEntityName } from '../../shared/utils/legal-entity.utils';
 import type { NavGroup } from '../../shared/interfaces/ui.interface';
-import { SUBSCRIPTION_MANAGER_ROLES } from '../../shared/constants/subscription.constants';
+import {
+  PAYMENT_VIEWER_ROLES,
+  PAYMENTS_PAGE_TITLE,
+} from '../../shared/constants/subscription.constants';
 
 @Component({
   selector: 'app-shell',
@@ -284,13 +287,13 @@ export class ShellComponent {
     },
   ];
   /**
-   * «Оплата» in the menu: everybody of a legal entity that pays in the module (the state of the access), and its
-   * head always — he sees there whether his legal entity pays here at all.
+   * «Мої оплати» in the menu: those who see the invoices and the payments of the legal entity — its heads always
+   * (they see there whether it pays here at all; a portal company — the link to the portal). HR does not: the
+   * payments are not his, and an unpaid access sends him to the page with the state anyway.
    */
   protected readonly showBilling = computed(() => {
     const u = this.auth.user();
-    if (!u?.legalEntityId || u.role === 'ADMIN' || u.role === 'VENDOR') return false;
-    return this.account.billingRequired() || SUBSCRIPTION_MANAGER_ROLES.includes(u.role);
+    return !!u?.legalEntityId && PAYMENT_VIEWER_ROLES.includes(u.role);
   });
   /** Without a legal entity there is nothing to open yet — no menu (the director adds his legal entity first). */
   protected readonly navGroups = computed(() =>
@@ -306,7 +309,11 @@ export class ShellComponent {
                 {
                   title: 'Юрособа',
                   items: [
-                    { path: '/account/subscription', label: 'Оплата', icon: 'file' as const },
+                    {
+                      path: '/account/subscription',
+                      label: PAYMENTS_PAGE_TITLE,
+                      icon: 'file' as const,
+                    },
                   ],
                 },
               ]

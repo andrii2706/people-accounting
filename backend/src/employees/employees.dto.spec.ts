@@ -74,6 +74,42 @@ describe('валідація картки працівника', () => {
     expect(normalizeVos('021-101 а')).toBe('021101А');
   });
 
+  it('ВОС за складом старого звання й «Іншого звання»', async () => {
+    const messages = async (payload: Record<string, unknown>) =>
+      (await errorsOf(CreateEmployeeDto, { ...valid, ...payload })).map((e) => e.message);
+    // генерал-полковник → генерал-лейтенант: officer VOS
+    expect(await messages({ rankCode: -6, vos: '837' })).toContain(MESSAGE.vosOfficer);
+    expect(await messages({ rankCode: -6, vos: '021101' })).toEqual([]);
+    // рядовий → солдат; a 6-digit VOS is accepted (cut on save)
+    expect(await messages({ rankCode: -1, vos: '999097' })).toEqual([]);
+    const other = { rankCode: -99, rankCustom: 'капітан медичної служби', rankCustomComposition: 'JUNIOR_OFFICER' };
+    expect(await messages({ ...other, vos: '837' })).toContain(MESSAGE.vosOfficer);
+    expect(await messages({ ...other, vos: '021101' })).toEqual([]);
+  });
+
+  it('звання: лише відомі коди; «Інше звання» — назва і склад обов’язкові', async () => {
+    expect(await errorsOf(CreateEmployeeDto, { ...valid, rankCode: 23 })).toContainEqual({
+      field: 'rankCode',
+      message: 'Невідоме звання',
+    });
+    expect(await errorsOf(CreateEmployeeDto, { ...valid, rankCode: -4 })).toEqual([]);
+    const fields = async (payload: Record<string, unknown>) =>
+      (await errorsOf(CreateEmployeeDto, { ...valid, vos: '', ...payload })).map((e) => e.field).sort();
+    expect(await fields({ rankCode: -99 })).toEqual(['rankCustom', 'rankCustomComposition']);
+    expect(await fields({ rankCode: -99, rankCustom: '   ', rankCustomComposition: 'PRIVATE' })).toEqual([
+      'rankCustom',
+    ]);
+    expect(await fields({ rankCode: -99, rankCustom: 'х'.repeat(61), rankCustomComposition: 'PRIVATE' })).toEqual([
+      'rankCustom',
+    ]);
+    expect(await fields({ rankCode: -99, rankCustom: 'кадет', rankCustomComposition: 'CONSCRIPT' })).toEqual([
+      'rankCustomComposition',
+    ]);
+    expect(await fields({ rankCode: -99, rankCustom: 'кадет', rankCustomComposition: 'PRIVATE' })).toEqual([]);
+    // with another rank the fields are not required (and are cleared on save)
+    expect(await fields({ rankCode: 3, rankCustom: '', rankCustomComposition: null })).toEqual([]);
+  });
+
   it('дати: не в майбутньому, порядок дат', async () => {
     const errors = await errorsOf(CreateEmployeeDto, {
       ...valid,

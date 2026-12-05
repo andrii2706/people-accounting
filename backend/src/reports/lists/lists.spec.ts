@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HR } from '../../../test/fixtures.js';
 import { wire } from '../../../test/wiring.js';
 import { Tck } from '../../dictionaries/tck.entity.js';
-import { buildListTemplateExample } from '../../documents/builders.js';
+import { buildListTemplateExample, listHeadingLook } from '../../documents/builders.js';
 import { AuditLog } from '../../employees/entities/audit-log.entity.js';
 import { EmployeeChange } from '../../employees/entities/employee-change.entity.js';
 import { Employee } from '../../employees/entities/employee.entity.js';
@@ -179,6 +179,71 @@ describe('Налаштування списків', () => {
     expect(sheets.get('SOLDIERS')).toBeGreaterThan(0);
     const one = await docs.render({ legalEntityId: 'le1', date: DATE, rows, extract: false, section: 'WOMEN' });
     expect(one.kind).toBe('docx');
+  });
+
+  it('порядок за кількома критеріями й вкладені підзаголовки: старі значення читаються, документ — з рівнями', async () => {
+    // settings saved before: one order and one grouping as strings
+    await w.db
+      .getRepository(LegalEntity)
+      .update('le1', { listSettings: { SOLDIERS: { sort: 'RANK', groupBy: 'NONE' } } as never });
+    const old = await soldierSettings();
+    expect(old.sort).toEqual(['RANK', 'NAME', 'BIRTH_DATE']);
+    expect(old.groupBy).toEqual([]);
+
+    const saved = await c.save(
+      'le1',
+      'SOLDIERS',
+      { ...old, sort: ['BIRTH_DATE'], groupBy: ['TCK', 'DEPARTMENT'], signers: [] } as never,
+      HR,
+      'le1',
+    );
+    expect(saved.SOLDIERS.sort).toEqual(['BIRTH_DATE', 'NAME', 'RANK']);
+    expect(saved.SOLDIERS.groupBy).toEqual(['TCK', 'DEPARTMENT']);
+    expect(journal()[0].diff).toHaveProperty('lists.SOLDIERS');
+
+    const rows = (await reports.lists(DATE, { legalEntityId: 'le1' })).rows;
+    const doc = await docs.render({ legalEntityId: 'le1', date: DATE, rows, extract: false, section: 'SOLDIERS' });
+    const xml = await (await JSZip.loadAsync(doc.buffer)).file('word/document.xml')!.async('string');
+    const text = xml.replace(/<[^>]+>/g, '');
+    // both TCKs open a heading of the first level, and under each the department opens one of the second
+    expect(text.indexOf('Франківський РТЦК та СПВідділ А1')).toBeGreaterThan(0);
+    expect(text.indexOf('Шевченківський РТЦК та СПВідділ А2')).toBeGreaterThan(0);
+    // every level looks its own way; one level — as before
+    expect(listHeadingLook(0, 3)).toEqual({ bold: true, align: 'center', size: 9 });
+    expect(listHeadingLook(1, 3)).toEqual({ bold: true, size: 8 });
+    expect(listHeadingLook(2, 3)).toEqual({ italics: true, size: 8 });
+    expect(listHeadingLook(0, 1)).toEqual({ bold: true, size: 8 });
+  });
+
+  it('власний шаблон з вкладеними підзаголовками: {title} — шлях, {#headings}, {level1}, {#levels}', async () => {
+    const s = await soldierSettings();
+    await c.save('le1', 'SOLDIERS', { ...s, groupBy: ['TCK', 'DEPARTMENT'], signers: [] } as never, HR, 'le1');
+    const zip = await JSZip.loadAsync(await buildListTemplateExample('SOLDIERS', s.columns));
+    const xml = await zip.file('word/document.xml')!.async('string');
+    const tags =
+      '{#groups}[{#headings}{level}:{title}({count});{/headings}|{title}|{level1}/{level2}/{level3}|{#levels}«{.}»{/levels}]{/groups}';
+    expect(xml).toContain('{subtitle}');
+    zip.file('word/document.xml', xml.replace('{subtitle}', tags));
+    const template = await zip.generateAsync({ type: 'nodebuffer' });
+    const req = { ip: '10.0.0.1', headers: {}, socket: {} } as never;
+    await c.upload(
+      'le1',
+      'SOLDIERS',
+      { buffer: template, originalname: 'nested.docx', size: template.length } as never,
+      HR,
+      'le1',
+      req,
+    );
+    const rows = (await reports.lists(DATE, { legalEntityId: 'le1' })).rows;
+    const doc = await docs.render({ legalEntityId: 'le1', date: DATE, rows, extract: false, section: 'SOLDIERS' });
+    const out = (await (await JSZip.loadAsync(doc.buffer)).file('word/document.xml')!.async('string')).replace(
+      /<[^>]+>/g,
+      '',
+    );
+    expect(out).toContain(
+      '[1:Франківський РТЦК та СП(1);2:Відділ А(1);|Франківський РТЦК та СП — Відділ А|Франківський РТЦК та СП/Відділ А/|«Франківський РТЦК та СП»«Відділ А»]',
+    );
+    expect(out).toContain('[1:Шевченківський РТЦК та СП(1);2:Відділ А(1);|Шевченківський РТЦК та СП — Відділ А|');
   });
 
   it('витяг для ТЦК — під заголовком його назва', async () => {

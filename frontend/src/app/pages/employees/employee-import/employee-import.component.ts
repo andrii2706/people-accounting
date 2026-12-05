@@ -231,6 +231,19 @@ export class EmployeeImportComponent {
     return row.errors.filter((e) => e.field === field).map((e) => e.message);
   }
 
+  /** What the check changed in the field (the VOS cut to 3 digits) — not an error. */
+  protected notesOf(row: CheckedImportRow, field: string) {
+    return (row.notes ?? []).filter((e) => e.field === field).map((e) => e.message);
+  }
+
+  /** The ranks of the editor: the current ones, then the old titles («Інше звання» is typed in the card). */
+  protected readonly currentRanks = computed(() =>
+    this.dictionaries.ranks().filter((r) => !r.legacy),
+  );
+  protected readonly legacyRanks = computed(() =>
+    this.dictionaries.ranks().filter((r) => r.legacy && !r.custom),
+  );
+
   protected text(row: CheckedImportRow, key: string): string {
     const v = row.values[key];
     return v === null || v === undefined ? '' : String(v);
@@ -261,6 +274,7 @@ export class EmployeeImportComponent {
           ...r,
           values,
           issues: r.issues.filter((i) => i.field !== key),
+          notes: r.notes?.filter((i) => i.field !== key),
           errors: r.errors.filter((e) => e.field !== key),
           fullName: [values['lastName'], values['firstName'], values['middleName']]
             .filter(Boolean)

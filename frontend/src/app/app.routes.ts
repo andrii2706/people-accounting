@@ -1,6 +1,7 @@
 import type { Routes } from '@angular/router';
 import { ShellComponent } from './layout/shell/shell.component';
 import {
+  accountantGuard,
   authGuard,
   moduleGuard,
   entityAssignedGuard,
@@ -55,7 +56,7 @@ export const routes: Routes = [
       import('./pages/account/offer/offer.component').then((m) => m.OfferComponent),
   },
   {
-    // the agreement, the plans, the subscription — without the menu of the app
+    // the agreement, the plans, the payments; the accountant's requisites and profile — without the menu of the app
     path: 'account',
     canActivate: [authGuard, moduleGuard, staffGuard],
     canActivateChild: [passwordChangeGuard],
@@ -70,14 +71,15 @@ export const routes: Routes = [
   {
     // printing from the browser (envelope labels) — without the menu of the app
     path: 'print',
-    canActivate: [authGuard, moduleGuard, staffGuard],
+    canActivate: [authGuard, moduleGuard, staffGuard, accountantGuard],
     canActivateChild: [passwordChangeGuard, termsGuard, entityAssignedGuard, subscriptionGuard],
     loadChildren: () => import('./pages/print/print.routes').then((m) => m.PRINT_ROUTES),
   },
   {
     path: '',
     component: ShellComponent,
-    canActivate: [authGuard, moduleGuard, staffGuard],
+    // the accountant: «Мої оплати», the requisites and his profile in the account area — never the registration
+    canActivate: [authGuard, moduleGuard, staffGuard, accountantGuard],
     canActivateChild: [passwordChangeGuard, termsGuard, entityAssignedGuard, subscriptionGuard],
     resolve: { dictionaries: dictionariesResolver },
     children: [

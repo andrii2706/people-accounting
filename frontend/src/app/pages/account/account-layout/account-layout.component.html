@@ -1,22 +1,49 @@
 <header
-  class="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6"
+  class="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 print:hidden sm:px-6"
 >
-  <a routerLink="/" class="flex items-center gap-3 cursor-pointer">
+  <a [routerLink]="home()" class="flex items-center gap-3 cursor-pointer">
     <span class="grid size-9 place-items-center rounded-[10px] bg-brand-600 text-on-brand"
       ><ui-icon name="shield" [size]="18"
     /></span>
     <span class="leading-tight">
       <span class="block font-semibold">Військовий облік</span>
-      <span class="block text-xs text-muted">{{ auth.user()?.fullName }}</span>
+      <span class="block text-xs text-muted"
+        >{{ auth.user()?.fullName
+        }}{{ auth.isAccountant() ? ' · ' + auth.roleLabel().toLowerCase() : '' }}</span
+      >
     </span>
   </a>
   <ui-button variant="ghost" (click)="auth.logout()" icon="logout"> Вийти </ui-button>
 </header>
+@if (showNav()) {
+  <nav class="border-b border-line bg-surface print:hidden" aria-label="Розділи">
+    <div class="mx-auto flex w-full max-w-5xl gap-1 overflow-x-auto px-4 sm:px-6">
+      @for (item of nav; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="!border-brand-600 !text-ink font-semibold"
+          class="flex shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm text-muted whitespace-nowrap transition-colors hover:text-ink"
+        >
+          <ui-icon [name]="item.icon" [size]="16" />
+          {{ item.label }}
+        </a>
+      }
+    </div>
+  </nav>
+}
 <main
   id="main"
   tabindex="-1"
-  class="outline-none mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6"
+  class="outline-none mx-auto w-full max-w-5xl flex-1 px-4 py-8 print:max-w-none print:p-0 sm:px-6"
 >
   <router-outlet />
 </main>
-<ui-copyright class="pb-6" />
+<ui-copyright class="pb-6 print:hidden" />
+@if (auth.isAccountant()) {
+  <ui-idle-host
+    appTitle="Військовий облік"
+    [leaving]="fromPortal() ? 'Повертаємо на портал…' : 'Відкриваємо вхід…'"
+    [href]="fromPortal() ? '/' : 'login'"
+    [linkText]="fromPortal() ? 'Перейти на портал' : 'Увійти знову'"
+  />
+}

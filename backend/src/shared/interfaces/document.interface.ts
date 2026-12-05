@@ -86,6 +86,7 @@ export interface TextOpts {
 export interface CellSpec {
   text: string;
   bold?: boolean;
+  italics?: boolean;
   align?: TextOpts['align'];
   size?: number;
   colSpan?: number;

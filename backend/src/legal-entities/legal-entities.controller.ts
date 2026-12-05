@@ -8,13 +8,21 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  NotFoundException,
   Post,
   Put,
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuditService } from '../audit/audit.service.js';
-import { AllowUnassigned, CurrentUser, EntityScope, Roles } from '../common/decorators/auth.decorators.js';
+import {
+  AllowAccountant,
+  AllowUnassigned,
+  AllowUnpaid,
+  CurrentUser,
+  EntityScope,
+  Roles,
+} from '../common/decorators/auth.decorators.js';
 import { assertInScope, entityScope } from '../common/utils/entity-scope.utils.js';
 import type { AuthUser, Scope } from '../shared/interfaces/auth.interface.js';
 import {
@@ -38,7 +46,7 @@ import type { AccessRole } from '../shared/interfaces/legal-entity.interface.js'
 import { ENTITY_MANAGERS } from '../users/users.constants.js';
 import { LegalEntitiesService } from './legal-entities.service.js';
 import { QuotaWatchService } from '../notifications/quota-watch.service.js';
-import type { QuotaNotifySettings, QuotaPage } from '../shared/interfaces/legal-entity.interface.js';
+import type { LegalEntityInfo, QuotaNotifySettings, QuotaPage } from '../shared/interfaces/legal-entity.interface.js';
 
 @ApiTags('legal-entities')
 @Controller('legal-entities')
@@ -79,6 +87,18 @@ export class LegalEntitiesController {
   list(@CurrentUser() user: AuthUser) {
     if (user.role !== 'ADMIN' && !user.legalEntityId) return [];
     return this.entities.list(undefined, entityScope(user));
+  }
+
+  /**
+   * The general requisites of the own legal entity, read-only (name, ЄДРПОУ, address, phone, e-mail, head) — the page
+   * «Юридична особа» of the accountant; open while the access is unpaid (he pays by them).
+   */
+  @AllowAccountant()
+  @AllowUnpaid()
+  @Get('mine')
+  mine(@CurrentUser() user: AuthUser): Promise<LegalEntityInfo> {
+    if (!user.legalEntityId) throw new NotFoundException(ENTITY_NOT_FOUND);
+    return this.entities.info(user.legalEntityId);
   }
 
   /** ЄДР data by the company code (free service) — fills the form, nothing is saved. */

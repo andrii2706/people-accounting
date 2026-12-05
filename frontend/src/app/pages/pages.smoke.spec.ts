@@ -14,6 +14,8 @@ import { DEFAULT_LABEL_SETTINGS } from '../shared/constants/label-settings.const
 import { DEFAULT_LETTERHEAD_SETTINGS } from '../shared/constants/letterhead.constants';
 import { PlansComponent } from './account/plans/plans.component';
 import { SubscriptionComponent } from './account/subscription/subscription.component';
+import { InvoiceComponent } from './account/invoice/invoice.component';
+import { EntityInfoComponent } from './account/entity-info/entity-info.component';
 import { LegalEntityFormComponent } from './legal-entities/legal-entity-form/legal-entity-form.component';
 import { ListsComponent } from './reports/lists/lists.component';
 import { EntityDatabaseComponent } from './settings/entity-database/entity-database.component';
@@ -130,7 +132,61 @@ const SUBSCRIPTION = {
   ],
   invoices: [],
   canManage: true,
+  canSeePayments: true,
+  paymentStatus: 'NONE',
+  payments: [],
   sellerReady: true,
+};
+
+/** A fictional paid invoice with its payment order — the page to print / save as PDF. */
+const INVOICE_DETAIL = {
+  id: 'inv1',
+  number: 'ВО-2026-0001',
+  plan: 'MONTHLY',
+  periodFrom: '2026-11-01',
+  periodTo: '2026-11-30',
+  issuedAt: '2026-10-25',
+  dueDate: '2026-10-30',
+  total: 500,
+  vatAmount: 0,
+  net: 500,
+  status: 'PAID',
+  paidAt: '2026-10-28',
+  overdue: false,
+  paidHow: 'bank',
+  sentAt: null,
+  legalEntityId: 'le1',
+  buyerName: 'ТОВ «Вигадана»',
+  description: 'Доступ до «Військового обліку», тариф «Місячний»',
+  totalInWords: 'П’ятсот гривень 00 копійок',
+  seller: { name: 'ФОП Вигаданий Постачальник', code: '1234567890', vatPayer: false },
+  buyer: { name: 'ТОВ «Вигадана»', code: '40000001', address: 'м. Тестове', phone: '' },
+  payments: [
+    {
+      id: 'tx1',
+      bookedOn: '2026-10-28',
+      amount: 500,
+      docNumber: '715',
+      purpose: 'Оплата за рахунком № ВО-2026-0001',
+      invoiceId: 'inv1',
+      invoiceNumber: 'ВО-2026-0001',
+      source: 'api',
+    },
+  ],
+};
+
+const ENTITY_INFO = {
+  id: 'le1',
+  fullName: 'Товариство з обмеженою відповідальністю «Вигадана»',
+  shortName: 'ТОВ «Вигадана»',
+  edrpou: '40000001',
+  address: 'м. Тестове, вул. Уявна, 1',
+  postalCode: '01001',
+  phone: '+380440000000',
+  email: 'office@example.com',
+  headPosition: 'Директор',
+  headName: 'Вигаданий Директор Тестович',
+  billingRequired: true,
 };
 const LABEL = { name: 'Вигадана компанія', lines: ['м. Тестове'], postalCode: '01001' };
 
@@ -251,6 +307,8 @@ const PAGES: [string, Type<unknown>, Record<string, unknown>, string | RegExp][]
     /.+/,
   ],
   ['Підписка', SubscriptionComponent, { data: SUBSCRIPTION }, /.+/],
+  ['Рахунок для друку / PDF', InvoiceComponent, { invoice: INVOICE_DETAIL }, /П’ятсот гривень/],
+  ['Юридична особа (бухгалтер)', EntityInfoComponent, { entity: ENTITY_INFO }, /40000001/],
   ['Тарифи', PlansComponent, { data: SUBSCRIPTION }, /.+/],
   [
     'Ціни й реквізити постачальника',

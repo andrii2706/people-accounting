@@ -5,7 +5,7 @@ export const PREVIEW_PEOPLE: readonly PreviewRecruit[] = [
   {
     initials: 'ВП',
     name: 'Вигаданий Петро Іванович',
-    rank: 'солдат · ВОС 100915',
+    rank: 'солдат · ВОС 100',
     state: { text: 'заброньований', tone: 'blue' },
   },
   {

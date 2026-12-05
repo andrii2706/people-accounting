@@ -72,6 +72,8 @@ export const FIELD_META: Partial<Record<keyof EmployeeFormModel, FieldMeta>> = {
 
   militaryRegistered: { tab: 'military', label: 'Перебуває на обліку' },
   rankCode: { tab: 'military', label: 'Військове звання' },
+  rankCustom: { tab: 'military', label: 'Звання (як у документі)' },
+  rankCustomComposition: { tab: 'military', label: 'Склад' },
   navy: { tab: 'military', label: 'Корабельні звання' },
   vos: { tab: 'military', label: 'ВОС' },
   accountingCategory: { tab: 'military', label: 'Категорія обліку / розряд' },

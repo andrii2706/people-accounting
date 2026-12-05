@@ -6,6 +6,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   ENTITY_ADMIN: 'Адміністратор юрособи',
   DIRECTOR: 'Директор',
   HR: 'Відповідальний за облік',
+  ACCOUNTANT: 'Бухгалтер',
   VENDOR: 'Постачальник',
 };
 
@@ -15,6 +16,11 @@ export const ROLE_OPTIONS: SelectOption<UserRole>[] = [
     value: 'HR',
     label: 'Відповідальний за облік',
     hint: 'веде облік своєї юрособи: працівники, листи, звіти',
+  },
+  {
+    value: 'ACCOUNTANT',
+    label: 'Бухгалтер',
+    hint: 'лише оплата: тариф, рахунки й платіжки юрособи, її загальні реквізити — без даних працівників',
   },
   {
     value: 'DIRECTOR',
@@ -34,7 +40,7 @@ export const ROLE_OPTIONS: SelectOption<UserRole>[] = [
 ];
 
 /** Roles the administrator / director of a legal entity may give (the rest — only the main administrator). */
-export const ENTITY_ISSUED_ROLES: UserRole[] = ['HR', 'DIRECTOR'];
+export const ENTITY_ISSUED_ROLES: UserRole[] = ['HR', 'DIRECTOR', 'ACCOUNTANT'];
 
 /** Roles that run a legal entity: its card, the access of its people, its accounts. */
 export const ENTITY_MANAGER_ROLES: UserRole[] = ['ADMIN', 'ENTITY_ADMIN', 'DIRECTOR'];
@@ -46,6 +52,22 @@ export const ENTITY_MANAGER_ROLES: UserRole[] = ['ADMIN', 'ENTITY_ADMIN', 'DIREC
  */
 export const HANDED_OVER_PASSWORD = /^[\x21-\x7E]+$/;
 export const HANDED_OVER_PASSWORD_PROBLEM = 'лише латинські літери, цифри й символи, без пробілів';
+
+/**
+ * The accountant works outside the menu of the registration (no employees, no lists): these pages of the account
+ * area only — the payments first (where he lands after the sign-in), the requisites, his profile.
+ */
+export const ACCOUNTANT_HOME = '/account/subscription';
+export const ACCOUNTANT_PROFILE = '/account/profile';
+
+/** The server answer to the accountant on anything but the payments / the requisites (AuthGuard). */
+export const PAYMENTS_ONLY = 'PAYMENTS_ONLY';
+
+/**
+ * The payments of the portal (its «Підписки й рахунки»): a company that came in from the portal and does not pay in
+ * this module pays there.
+ */
+export const PORTAL_BILLING_URL = '/settings/billing';
 
 /** Where an account without «Військовий облік» goes: the portal of the domain says which modules it has. */
 export const MODULE_DENIED_URL = '/?denied=oblik';

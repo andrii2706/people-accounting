@@ -1,7 +1,22 @@
 import { AuthService } from '../../../shared/services/auth.service';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import type { OperationalReport } from '../../../shared/interfaces/report.interface';
+import { firstValueFrom } from 'rxjs';
+import type {
+  EntityOperational,
+  OperationalReport,
+} from '../../../shared/interfaces/report.interface';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
+import { operationalTotal } from '../../../shared/utils/report.utils';
 import { LettersService } from '../../../shared/services/letters.service';
 import { NavigationStateService } from '../../../shared/services/navigation-state.service';
 import { ReportsService } from '../../../shared/services/reports.service';
@@ -17,7 +32,9 @@ import {
   UiButtonLinkDirective,
   UiDateInputComponent,
   UiIconComponent,
+  UiMenuComponent,
   UiPageHeaderComponent,
+  UiSkeletonListComponent,
   UiSelectComponent,
   UiToastService,
 } from '@mr/ui';
@@ -33,6 +50,8 @@ import {
     UiSelectComponent,
     UiButtonComponent,
     UiButtonLinkDirective,
+    UiMenuComponent,
+    UiSkeletonListComponent,
   ],
   templateUrl: './operational.component.html',
 })
@@ -66,6 +85,67 @@ export class OperationalComponent {
   protected readonly downloadUrl = computed(() =>
     this.reportsService.operationalDocxUrl(this.date(), this.entity()),
   );
+  protected readonly files = inject(FileDownloadService);
+  /**
+   * Several legal entities and none chosen: the report is made in the name of a legal entity, so each one gets its
+   * own document and letter here (null — being counted).
+   */
+  protected readonly perEntity = signal<EntityOperational[] | null>(null);
+  /** The legal entity whose letter is being registered. */
+  protected readonly registering = signal('');
+
+  constructor() {
+    effect(() => {
+      const date = this.date();
+      if (this.needsEntity()) void this.loadPerEntity(date);
+      else this.perEntity.set(null);
+    });
+  }
+
+  private async loadPerEntity(date: string) {
+    this.perEntity.set(null);
+    const entities = this.dict.legalEntities();
+    const totals = await Promise.all(
+      entities.map((e) =>
+        firstValueFrom(this.reportsService.operational(date, e.id)).then(
+          (r) => operationalTotal(r.rows),
+          () => null,
+        ),
+      ),
+    );
+    if (date !== this.date() || !this.needsEntity()) return;
+    this.perEntity.set(
+      entities.map((e, i) => ({
+        id: e.id,
+        name: e.shortName || e.fullName,
+        edrpou: e.edrpou,
+        total: totals[i] ?? null,
+      })),
+    );
+  }
+
+  /** The actions of one legal entity: its document, its letter. */
+  protected entityActions(row: EntityOperational): MenuAction[] {
+    const url = this.reportsService.operationalDocxUrl(this.date(), row.id);
+    const actions: MenuAction[] = [
+      {
+        label: 'Відомість .docx',
+        icon: 'download',
+        disabled: this.files.busy() === url,
+        run: () => this.files.download(url, 'vidomist.docx'),
+      },
+    ];
+    if (this.auth.canEdit()) {
+      actions.push({
+        label: 'Зареєструвати лист',
+        icon: 'mail',
+        hint: 'Вихідний номер, лист і опис вкладення — від імені цієї юрособи',
+        disabled: !!this.registering(),
+        run: () => this.register(row.id),
+      });
+    }
+    return actions;
+  }
 
   protected setEntity(entity: string) {
     void this.updateQuery({ entity });
@@ -77,13 +157,14 @@ export class OperationalComponent {
     void this.updateQuery({ date: date && date !== this.today ? date : '' });
   }
 
-  protected async register() {
+  protected async register(entityId = this.entity()) {
     this.busy.set(true);
+    this.registering.set(entityId);
     try {
       const letter = await this.lettersService.createReport({
         type: 'OPERATIONAL_REPORT',
         reportDate: this.date(),
-        legalEntityId: this.entity() || undefined,
+        legalEntityId: entityId || undefined,
         tckId: this.tckId() || undefined,
       });
       this.toast.success(`Зареєстровано вих. № ${letter.number}`);
@@ -92,6 +173,7 @@ export class OperationalComponent {
       this.toast.error(apiErrorMessage(err));
     } finally {
       this.busy.set(false);
+      this.registering.set('');
     }
   }
 }

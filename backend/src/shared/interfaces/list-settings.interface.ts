@@ -23,11 +23,11 @@ export type ListColumnKey =
   | 'position'
   | 'notices';
 
-/** Order of the rows inside a list. */
+/** A criterion of the order of the rows inside a list. */
 export type ListSort = 'NAME' | 'RANK' | 'BIRTH_DATE';
 
-/** Sub-headings inside a list. */
-export type ListGrouping = 'NONE' | 'CATEGORY' | 'TCK' | 'DEPARTMENT';
+/** A level of sub-headings inside a list. */
+export type ListGrouping = 'CATEGORY' | 'TCK' | 'DEPARTMENT';
 
 export interface ListSigner {
   position: string;
@@ -46,8 +46,10 @@ export interface ListTemplateInfo {
 export interface ListSectionSettings {
   /** Shown and printed columns, in this order («number» is always first). */
   columns: ListColumnKey[];
-  sort: ListSort;
-  groupBy: ListGrouping;
+  /** All the criteria of the order, the first one is the main one; ties fall through to the next ones. */
+  sort: ListSort[];
+  /** Levels of sub-headings, the outer first (nested in this order); empty — no sub-headings. */
+  groupBy: ListGrouping[];
   /** «СПИСКИ» — an empty value means the standard one. */
   title: string;
   /** The line under the title; empty — «персонального військового обліку … , які працюють в …». */
@@ -64,13 +66,23 @@ export type ListSettings = Record<ListSection, ListSectionSettings>;
 /** Data of one row beyond the printed cells — for sorting and grouping. */
 export interface ListRowMeta {
   rankCode: number | null;
+  /**
+   * The rank by seniority (rankSeniority: an old title with its equivalent, «Інше звання» by its composition);
+   * missing in the rows of list snapshots saved before it — then taken from rankCode.
+   */
+  rankOrder?: number | null;
   birthDate: IsoDate | null;
   department: string;
 }
 
-/** One printed group of a list: the heading (empty — no heading) and the rows of the chosen columns. */
+/**
+ * One printed group of a list (the innermost level of the sub-headings): the titles of its levels from the outer
+ * one (empty — no heading on that level), the joined title and the rows of the chosen columns.
+ */
 export interface ListLayoutGroup {
+  /** «ТЦК — Підрозділ» — the non-empty levels joined; empty without sub-headings. */
   title: string;
+  levels: string[];
   rows: string[][];
 }
 
@@ -141,10 +153,29 @@ export interface ListTemplateOrg {
 /** One row for a template: every column key → its text, plus «n» (the number in the list). */
 export type ListTemplateRow = Record<string, string>;
 
+/**
+ * One group of a Word template — the innermost level of the sub-headings. The old contract stays: {title} is the
+ * whole path («ТЦК — Підрозділ»); the nested levels come in {levels}, {level1}…{level3} and {#headings} (the
+ * headings that open at this group — print them as nested sub-headings).
+ */
 export interface ListTemplateGroup {
   title: string;
   count: number;
   rows: ListTemplateRow[];
+  /** The titles of the levels, the outer first. */
+  levels: string[];
+  level1: string;
+  level2: string;
+  level3: string;
+  /** The headings that start at this group: the levels that differ from the previous group. */
+  headings: ListTemplateHeading[];
+}
+
+/** A sub-heading of a level (1 — the outer one) with the number of people under it. */
+export interface ListTemplateHeading {
+  title: string;
+  level: number;
+  count: number;
 }
 
 /** docxtemplater's inspect module — the part we use. */

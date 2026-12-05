@@ -17,8 +17,21 @@ describe('ролі й юрособи', () => {
       expect(canManage(actor, { role: 'DIRECTOR', legalEntityId: A })).toBe(true);
       expect(canManage(actor, { role: 'ENTITY_ADMIN', legalEntityId: A })).toBe(false);
       expect(canManage(actor, { role: 'HR', legalEntityId: B })).toBe(false);
-      expect(issuableRoles(actor)).toEqual(['HR', 'DIRECTOR']);
+      expect(issuableRoles(actor)).toEqual(['HR', 'DIRECTOR', 'ACCOUNTANT']);
     }
+  });
+
+  it('бухгалтер: його видають і ним керують адмін юрособи, директор і головний адмін — лише у своїй юрособі', () => {
+    for (const role of ['ENTITY_ADMIN', 'DIRECTOR'] as const) {
+      const actor = { role, legalEntityId: A };
+      expect(canManage(actor, { role: 'ACCOUNTANT', legalEntityId: A })).toBe(true);
+      expect(canManage(actor, { role: 'ACCOUNTANT', legalEntityId: B })).toBe(false);
+    }
+    expect(issuableRoles({ role: 'ADMIN' })).toContain('ACCOUNTANT');
+    expect(canManage({ role: 'ADMIN', legalEntityId: null }, { role: 'ACCOUNTANT', legalEntityId: B })).toBe(true);
+    // the accountant manages nobody, not even another accountant
+    expect(canManage({ role: 'ACCOUNTANT', legalEntityId: A }, { role: 'ACCOUNTANT', legalEntityId: A })).toBe(false);
+    expect(canManage({ role: 'ACCOUNTANT', legalEntityId: A }, { role: 'HR', legalEntityId: A })).toBe(false);
   });
 
   it('кадровик не керує користувачами', () => {
@@ -31,6 +44,9 @@ describe('ролі й юрособи', () => {
     expect(roleEntityProblem('ENTITY_ADMIN', null)).toBe('Оберіть юридичну особу');
     expect(roleEntityProblem('DIRECTOR', null)).toBeNull();
     expect(roleEntityProblem('HR', A)).toBeNull();
+    // the accountant belongs to one legal entity — never without it
+    expect(roleEntityProblem('ACCOUNTANT', null)).toBe('Оберіть юридичну особу');
+    expect(roleEntityProblem('ACCOUNTANT', A)).toBeNull();
   });
 });
 

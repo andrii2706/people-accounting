@@ -100,6 +100,8 @@ export const FIELD_LABELS: Record<string, string> = {
   militaryRegistered: 'На військовому обліку',
   registryNumber: 'Номер у реєстрі «Оберіг»',
   rankCode: 'Військове звання',
+  rankCustom: 'Звання (як у документі)',
+  rankCustomComposition: 'Склад (інше звання)',
   navy: 'Корабельний склад (ВМС)',
   vos: 'ВОС',
   trainingProfile: 'Склад (профіль підготовки)',

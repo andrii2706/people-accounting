@@ -23,6 +23,22 @@ export function signatureName(fullName: string): string {
   return `${first.split('-').map(cap).join('-')} ${last.toUpperCase()}`;
 }
 
+/**
+ * The head as he signs letters and inventories: «Ім’я ПРІЗВИЩЕ» — the surname in capitals. What is typed is kept when
+ * it already has a word in capitals; «Прізвище Ім’я По батькові» (three words) becomes «Ім’я ПРІЗВИЩЕ»; two words are
+ * read as «Ім’я Прізвище» (the way the field is filled), one word is the surname.
+ */
+export function documentHeadName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  const isCapitals = (w: string) => /\p{L}{2}/u.test(w) && w === w.toUpperCase();
+  // «Прізвище Ім’я По батькові» (the surname first, in any case) → «Ім’я ПРІЗВИЩЕ»
+  if (parts.length >= 3 && (isCapitals(parts[0]) || !parts.some(isCapitals))) return signatureName(parts.join(' '));
+  if (parts.some(isCapitals)) return parts.join(' ');
+  if (parts.length === 1) return parts[0].toUpperCase();
+  return `${parts[0]} ${parts[1].toUpperCase()}`;
+}
+
 /** «79000, Львівська обл., м. Львів, …» → «79000». */
 export function postalCodeFromAddress(address: string): string {
   return /(?:^|\D)(\d{5})(?:\D|$)/.exec(address)?.[1] ?? '';

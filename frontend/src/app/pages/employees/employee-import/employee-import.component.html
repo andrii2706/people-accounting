@@ -266,14 +266,26 @@
                               (change)="setValue(row, f.key, $any($event.target).value)"
                             >
                               <option value="">не на військовому обліку / немає</option>
-                              @for (r of dictionaries.ranks(); track r.code) {
-                                <option
-                                  [value]="'' + r.code"
-                                  [selected]="text(row, f.key) === '' + r.code"
-                                >
-                                  {{ row.values['navy'] ? r.navy : r.army }}
-                                </option>
-                              }
+                              <optgroup label="Чинні звання">
+                                @for (r of currentRanks(); track r.code) {
+                                  <option
+                                    [value]="'' + r.code"
+                                    [selected]="text(row, f.key) === '' + r.code"
+                                  >
+                                    {{ row.values['navy'] ? r.navy : r.army }}
+                                  </option>
+                                }
+                              </optgroup>
+                              <optgroup label="Старі звання (з документів)">
+                                @for (r of legacyRanks(); track r.code) {
+                                  <option
+                                    [value]="'' + r.code"
+                                    [selected]="text(row, f.key) === '' + r.code"
+                                  >
+                                    {{ row.values['navy'] ? r.navy : r.army }}
+                                  </option>
+                                }
+                              </optgroup>
                             </select>
                           }
                           @case ('tck') {
@@ -355,6 +367,9 @@
                           <span class="mt-1 block text-xs text-danger" role="alert">{{
                             message
                           }}</span>
+                        }
+                        @for (message of notesOf(row, f.key); track message) {
+                          <span class="mt-1 block text-xs text-muted">{{ message }}</span>
                         }
                       </label>
                     }

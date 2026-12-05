@@ -61,6 +61,27 @@ export interface RankDef {
   /** Age limit for staying on military registration (EDU_TCK!Q). */
   ageLimit: number;
   composition: CompositionKey;
+  /**
+   * A title from before the rank reforms of 2016 and 2020 (рядовий, прапорщик…) — still written in old military
+   * documents and printed as it is; the rules (composition, officer, VOS, age limit) follow `equivalent`.
+   */
+  legacy?: boolean;
+  /** The current rank (its code) a legacy title corresponds to. */
+  equivalent?: number;
+  /** «Інше звання»: the title and the composition are typed in the card (rankCustom, rankCustomComposition). */
+  custom?: boolean;
+}
+
+/** What the rank rules need of a person: the code and, for «Інше звання», the chosen composition. */
+export interface RankRef {
+  rankCode: number | null;
+  rankCustomComposition?: CompositionKey | null;
+}
+
+/** …and the printed title: the navy titles and the title typed for «Інше звання». */
+export interface RankTitleRef extends RankRef {
+  navy?: boolean;
+  rankCustom?: string | null;
 }
 
 /**

@@ -9,7 +9,9 @@ import type {
   SignupStatement,
   SignupStatementRequest,
 } from '../interfaces/auth.interface';
+import type { LegalEntityInfo } from '../interfaces/legal-entity.interface';
 import type {
+  InvoiceDetail,
   InvoiceView,
   OfferDocument,
   OfferStatus,
@@ -106,6 +108,16 @@ export class AccountService {
 
   invoiceUrl(id: string) {
     return `api/subscription/invoices/${id}/docx`;
+  }
+
+  /** One invoice with its payment orders — the page to print / save as PDF. */
+  invoice(id: string) {
+    return this.http.get<InvoiceDetail>(`api/subscription/invoices/${encodeURIComponent(id)}`);
+  }
+
+  /** The general requisites of the own legal entity (read-only, no people but the head). */
+  entityInfo() {
+    return this.http.get<LegalEntityInfo>('api/legal-entities/mine');
   }
 
   /** The invoice by mail with its .docx: to an address (the accountant) or, empty, to the heads of the entity. */

@@ -51,7 +51,14 @@ describe('reconciliation package', () => {
   it('form 107 as the Ukrposhta blank, in two copies', async () => {
     const input = {
       part: 'inventory',
-      org: { shortName: 'ТОВ «Вигадана компанія»', fullName: '', address: '', edrpou: '12345678' },
+      org: {
+        shortName: 'ТОВ «Вигадана компанія»',
+        fullName: '',
+        address: '',
+        edrpou: '12345678',
+        headPosition: 'Директор',
+        headName: 'Іван ПРИКЛАДНИЙ',
+      },
       tck: { name: 'Шевченківський РТЦК та СП (м. Львів)', address: '79007, м. Львів, вул. Батуринська, 2' },
       letter: { number: '7', date: '2026-11-20' },
       reportDate: '2026-11-20',
@@ -80,9 +87,12 @@ describe('reconciliation package', () => {
     }
     // «Куди» — as on the envelope: the street, the settlement, the index
     expect(text).toContain('79007, м. Львів, вул. Батуринська, 2');
-    expect(text).toContain('на 1 арк.'); // the eВОД: 1 sheet
-    expect(text).toContain('на ____ арк.'); // the extract: the sheets by hand
+    // one item: the letter with its attachments; the sheets of the extract are unknown — by hand; no names
+    expect(text).toContain('Лист щодо звірки облікових даних від 20.11.2026 р. № 7 з додатками, на ____ арк.');
+    expect(text).not.toContain('Прикладний');
+    expect(text).not.toContain('Військово-обліковий документ');
     expect(text).toContain('ТОВ «Вигадана компанія»'); // the sender
+    expect(text).toContain('Директор  ______________  Іван ПРИКЛАДНИЙ'); // the head signs for the sender
     expect(text).toContain('Виправлення не допускаються');
   });
 
@@ -158,7 +168,7 @@ describe('reconciliation package', () => {
     const one = changeNoticeInventoryItems({ number: '12', date: '2026-11-20' }, [person]);
     expect(one).toEqual([
       {
-        name: 'Лист від 20.11.2026 р. № 12 щодо повідомлення про зміну облікових даних працівника з додатком',
+        name: 'Лист щодо повідомлення про зміну облікових даних працівника від 20.11.2026 р. № 12 з додатком',
         copies: 1,
         sheets: '2',
       },
@@ -169,7 +179,7 @@ describe('reconciliation package', () => {
     ]);
     expect(two).toHaveLength(1);
     expect(two[0]).toMatchObject({ sheets: '3' });
-    expect(two[0].name).toMatch(/працівників з додатками$/);
+    expect(two[0].name).toMatch(/працівників від 20\.11\.2026 р\. № 12 з додатками$/);
     expect(two[0].name).not.toContain('Прикладний');
   });
 
@@ -202,11 +212,10 @@ describe('reconciliation package', () => {
     expect(cover).toContain('на 3 арк. в 2 прим.');
     expect(cover).not.toContain('___ арк.');
     const post = await read('inventory');
-    // the letter itself (1 sheet), the extract (3), the eВОД (1) — every line 20 грн, 60 грн in all
-    expect(post).toContain('від 20.11.2026 р. № 7, на 1 арк.');
-    expect(post).toContain('на 3 арк.');
+    // one item: the letter (1 sheet) + the extract (3 sheets × 2 copies) + the eВОД (1) = 8 sheets, 20 грн
+    expect(post).toContain('Лист щодо звірки облікових даних від 20.11.2026 р. № 7 з додатками, на 8 арк.');
     expect(post).not.toContain('____ арк.');
-    expect(post.split('20').length).toBeGreaterThan(6);
-    expect(post).toContain('60');
+    expect(post).not.toContain('Прикладний');
+    expect(post).not.toContain('60');
   });
 });

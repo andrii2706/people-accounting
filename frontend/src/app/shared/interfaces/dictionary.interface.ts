@@ -62,13 +62,31 @@ export interface TckFilter {
   district: string;
 }
 
+export type CompositionKey =
+  | 'CONSCRIPT'
+  | 'PRIVATE'
+  | 'JUNIOR_NCO'
+  | 'SENIOR_NCO'
+  | 'HIGHER_NCO'
+  | 'JUNIOR_OFFICER'
+  | 'SENIOR_OFFICER'
+  | 'HIGHER_OFFICER';
+
 export interface Rank {
+  /** 0…22 — the current ranks (0 — conscript); negative — the old titles and «Інше звання». */
   code: number;
   army: string;
   navy: string;
   ageLimit: number;
-  composition: string;
+  composition: CompositionKey;
+  /** '' for «Інше звання» (its composition is chosen in the card). */
   compositionLabel: string;
+  /** A title from before the reforms of 2016 / 2020 (рядовий, прапорщик…): the rules follow `equivalent`. */
+  legacy?: boolean;
+  /** The current rank (its code) an old title corresponds to. */
+  equivalent?: number;
+  /** «Інше звання»: the title and the composition are typed in the card. */
+  custom?: boolean;
 }
 
 export interface Dictionaries {
@@ -82,6 +100,8 @@ export interface Dictionaries {
   listGroups: Option<ListGroup>[];
   listSections: Option<ListSection>[];
   dutyCategories: Option<DutyCategory>[];
+  /** The compositions «Інше звання» can be chosen with (older servers — missing). */
+  rankCompositions?: Option<CompositionKey>[];
 }
 
 export type TckLevel = 'O' | 'R' | 'M';

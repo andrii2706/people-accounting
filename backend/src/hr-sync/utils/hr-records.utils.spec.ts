@@ -147,6 +147,27 @@ describe('1C records → our cards', () => {
     expect(ignore.action).toBe('UNCHANGED');
   });
 
+  it('the VOS of a soldier from 1C is kept as 3 digits; an officer keeps 6; old titles → old ranks', async () => {
+    const [soldier] = await planBatch([record({ military: { rank: 'рядовий', vos: '999097' } })], ctx([employee()]));
+    expect(soldier.update).toMatchObject({ rankCode: -1, vos: '999' });
+    const [same] = await planBatch(
+      [record({ military: { vos: '999097' } })],
+      ctx([employee({ rankCode: 2, vos: '999' })], { militaryPolicy: 'OVERWRITE' }),
+    );
+    expect(same.action).toBe('UNCHANGED');
+    // a stored 6-digit VOS of a soldier prints as 3 digits already — not rewritten by «replace»
+    const [stored] = await planBatch(
+      [record({ military: { vos: '999097' } })],
+      ctx([employee({ rankCode: 2, vos: '999097' })], { militaryPolicy: 'OVERWRITE' }),
+    );
+    expect(stored.action).toBe('UNCHANGED');
+    const [officer] = await planBatch(
+      [record({ military: { rank: 'генерал-полковник', vos: '999097' } })],
+      ctx([employee()]),
+    );
+    expect(officer.update).toMatchObject({ rankCode: -6, vos: '999097' });
+  });
+
   it('a bad value of 1C is not applied, the rest is', async () => {
     const [item] = await planBatch([record({ position: 'майстер', email: 'not-an-email' })], ctx([employee()]));
     expect(item.action).toBe('UPDATE');

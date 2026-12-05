@@ -26,8 +26,8 @@
     </h1>
     <p class="text-muted">
       {{ preview().category }}
-      @if (model().vos) {
-        · ВОС {{ model().vos }}
+      @if (model().vos && !isConscript()) {
+        · ВОС {{ vosCutTo() || model().vos }}
       }
     </p>
   </div>
@@ -122,10 +122,10 @@
           <dt class="text-xs text-muted">Список</dt>
           <dd class="font-medium">{{ preview().group }}</dd>
         </div>
-        @if (rank(); as r) {
+        @if (ageLimit(); as limit) {
           <div>
             <dt class="text-xs text-muted">Граничний вік</dt>
-            <dd class="font-medium">{{ r.ageLimit }} років</dd>
+            <dd class="font-medium">{{ limit }} років</dd>
           </div>
         }
       </dl>
@@ -828,17 +828,42 @@
               <ui-form-field
                 label="Військове звання"
                 [required]="model().militaryRegistered"
-                [hint]="rank()?.compositionLabel ?? ''"
+                [hint]="rankHint()"
                 [field]="f.rankCode"
               >
                 <ui-select
                   [clearable]="true"
                   [formField]="f.rankCode"
                   [options]="rankOptions()"
+                  [minPanelWidth]="300"
                   placeholder="— не вказано —"
                   ariaLabel="Військове звання"
                 />
               </ui-form-field>
+              @if (isCustomRank()) {
+                <ui-form-field
+                  label="Звання (як у документі)"
+                  [required]="true"
+                  hint="Так, як записано у військово-обліковому документі"
+                  [field]="f.rankCustom"
+                >
+                  <input class="input" autocomplete="off" [formField]="f.rankCustom" />
+                </ui-form-field>
+                <ui-form-field
+                  label="Склад"
+                  [required]="true"
+                  hint="За складом — ВОС, розряд і список"
+                  [field]="f.rankCustomComposition"
+                >
+                  <ui-select
+                    [formField]="f.rankCustomComposition"
+                    [options]="compositionOptions()"
+                    [minPanelWidth]="320"
+                    placeholder="Оберіть склад"
+                    ariaLabel="Склад"
+                  />
+                </ui-form-field>
+              }
               <ui-form-field label="ВОС" [hint]="vosHint()" [field]="f.vos">
                 <input class="input font-mono" [formField]="f.vos" />
               </ui-form-field>

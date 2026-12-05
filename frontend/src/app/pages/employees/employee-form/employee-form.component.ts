@@ -81,8 +81,20 @@ import {
   PATTERN,
   rnokppMismatch,
   isElectronicDocType,
+  normalizeVos,
 } from '../../../shared/validators/employee-rules';
 import type { SelectOption } from '../../../shared/interfaces/ui.interface';
+import { RANK_COMPOSITION_OPTIONS } from '../../../shared/constants/rank.constants';
+import {
+  effectiveRank,
+  isConscriptCode,
+  isCustomRank,
+  isOfficerRank,
+  rankAgeLimit,
+  rankCompositionLabel,
+  rankSelectOptions,
+  vosForRank,
+} from '../../../shared/utils/rank.utils';
 import type {
   FormTab,
   DeferralKind,
@@ -252,8 +264,36 @@ export class EmployeeFormComponent {
     const code = this.model().rankCode;
     return code === '' ? undefined : this.dict.rank(Number(code));
   });
-  protected readonly isOfficer = computed(() => (this.rank()?.code ?? -1) >= 12);
-  protected readonly isConscript = computed(() => this.rank()?.code === 0);
+  /** Officer by the rank's definition: an old title by its equivalent, «Інше звання» by the chosen composition. */
+  protected readonly isOfficer = computed(() =>
+    isOfficerRank(this.dict.ranks(), this.model().rankCode, this.model().rankCustomComposition),
+  );
+  protected readonly isConscript = computed(() => isConscriptCode(this.model().rankCode));
+  /** «Інше звання…»: the title and the composition are typed below the list. */
+  protected readonly isCustomRank = computed(() => isCustomRank(this.model().rankCode));
+  /** The composition under the rank field — for an old title with its current equivalent. */
+  protected readonly rankHint = computed(() => {
+    const m = this.model();
+    const ranks = this.dict.ranks();
+    const label = rankCompositionLabel(
+      ranks,
+      m.rankCode,
+      m.rankCustomComposition,
+      this.compositionOptions(),
+    );
+    if (this.isCustomRank()) return label || 'Впишіть звання і оберіть склад нижче';
+    const rank = this.rank();
+    if (!rank?.legacy) return label;
+    const now = effectiveRank(ranks, rank.code);
+    return now ? `${label}; тепер — ${m.navy ? now.navy : now.army}` : label;
+  });
+  /** The age limit of the rank (an old title — of its equivalent, «Інше звання» — of its composition). */
+  protected readonly ageLimit = computed(() =>
+    rankAgeLimit(this.dict.ranks(), this.model().rankCode, this.model().rankCustomComposition),
+  );
+  protected readonly compositionOptions = computed<SelectOption[]>(
+    () => this.dict.dictionaries()?.rankCompositions ?? RANK_COMPOSITION_OPTIONS,
+  );
   protected readonly isReservist = computed(() => !!this.model().reserveTeamNumber.trim());
   /** ВЛК dates are kept for employees with a deferral (not for reserved ones). */
   protected readonly withDeferral = computed(() => hasDeferral(this.model()));
@@ -268,8 +308,17 @@ export class EmployeeFormComponent {
         ? 'Для призовників не заповнюється'
         : this.isOfficer()
           ? '6 цифр, напр. 021101 або 021101А'
-          : '3 або 6 цифр, напр. 100, 100915 або 837А',
+          : this.vosCutTo()
+            ? `Збережеться як «${this.vosCutTo()}»: для рядового, сержантського і старшинського складу — лише перші 3 цифри`
+            : '3 цифри, напр. 100 або 837',
   );
+  /** The VOS of a soldier / sergeant typed longer than 3 characters — what will be saved; '' — nothing is cut. */
+  protected readonly vosCutTo = computed(() => {
+    const m = this.model();
+    if (!m.vos.trim() || this.isConscript()) return '';
+    const cut = vosForRank(m.vos, this.dict.ranks(), m.rankCode, m.rankCustomComposition);
+    return cut !== normalizeVos(m.vos) ? cut : '';
+  });
   /** Rank-and-file, sergeants, petty officers — «категорія обліку»; officers — «розряд». */
   protected readonly categoryLabel = computed(() =>
     this.isOfficer() ? 'Розряд' : 'Категорія обліку',
@@ -339,12 +388,9 @@ export class EmployeeFormComponent {
     () => 'api/notifications/status',
   );
 
+  /** «Чинні звання» (0…22) and «Старі звання (з документів)» with «Інше звання…» last. */
   protected readonly rankOptions = computed<SelectOption[]>(() =>
-    this.dict.ranks().map((r) => ({
-      value: String(r.code),
-      label: this.model().navy ? r.navy : r.army,
-      hint: r.compositionLabel,
-    })),
+    rankSelectOptions(this.dict.ranks(), this.model().navy),
   );
   /** «Ким виданий» of a military document: the TCK of the directory (by name, town or district) or own text. */
   protected readonly tckSuggestions = computed<SelectOption[]>(() =>
@@ -408,9 +454,13 @@ export class EmployeeFormComponent {
 
   protected readonly f = form(this.model, (p) => {
     const at = (key: string) => (p as unknown as Record<string, SchemaPath<string>>)[key];
-    const isOfficer = (rank: string) => rank !== '' && Number(rank) >= 12;
-    const isRankWithVos = (rank: string) => rank !== '' && rank !== '0';
-    const isConscriptRank = (rank: string) => rank === '0';
+    type ValueOf = { valueOf: <T>(path: SchemaPath<T>) => T };
+    // officer by the rank's definition (an old title — by its equivalent, «Інше звання» — by its composition)
+    const officer = ({ valueOf }: ValueOf) =>
+      isOfficerRank(this.dict.ranks(), valueOf(p.rankCode), valueOf(p.rankCustomComposition));
+    const isRankWithVos = (rank: string) => rank !== '' && !isConscriptCode(rank);
+    const isConscriptRank = (rank: string) => isConscriptCode(rank);
+    const customRank = ({ valueOf }: ValueOf) => isCustomRank(valueOf(p.rankCode));
 
     // lengths match the DB columns (the input will not accept more)
     const modelKeys = new Set(Object.keys(emptyEmployeeForm(this.today)));
@@ -547,12 +597,16 @@ export class EmployeeFormComponent {
 
     pattern(p.vos, PATTERN.vosOfficer, {
       message: MESSAGE.vosOfficer,
-      when: ({ valueOf }) => isOfficer(valueOf(p.rankCode)),
+      when: officer,
     });
+    // a longer VOS of a soldier / sergeant is accepted and kept as its first 3 characters (see vosHint)
     pattern(p.vos, PATTERN.vosOther, {
       message: MESSAGE.vosOther,
-      when: ({ valueOf }) => isRankWithVos(valueOf(p.rankCode)) && !isOfficer(valueOf(p.rankCode)),
+      when: (ctx) => isRankWithVos(ctx.valueOf(p.rankCode)) && !officer(ctx),
     });
+    // «Інше звання»: the title as in the document and its composition
+    required(p.rankCustom, { message: 'Вкажіть звання, як у документі', when: customRank });
+    required(p.rankCustomComposition, { message: 'Оберіть склад', when: customRank });
     pattern(p.accountingCategory, PATTERN.accountingCategory, {
       message: MESSAGE.accountingCategory,
     });
@@ -565,9 +619,7 @@ export class EmployeeFormComponent {
           ? 'Для призовників не заповнюється'
           : false,
     );
-    disabled(p.trainingProfile, ({ valueOf }) =>
-      isOfficer(valueOf(p.rankCode)) ? false : 'Лише для офіцерів',
-    );
+    disabled(p.trainingProfile, (ctx) => (officer(ctx) ? false : 'Лише для офіцерів'));
     applyEach(p.militaryDocuments, (doc) => {
       for (const f of [doc.series, doc.number]) {
         disabled(f, ({ valueOf }) =>
@@ -630,11 +682,11 @@ export class EmployeeFormComponent {
     required(p.tckRegisteredAt, { message: 'Вкажіть дату взяття на облік', when: registered });
     // fitness itself is optional; once it is chosen (where the form shows it — not for officers and
     // conscripts), the column / item of the order it rests on is asked
-    const withFitness = ({ valueOf }: { valueOf: <T>(path: SchemaPath<T>) => T }) =>
-      valueOf(p.militaryRegistered) &&
-      !isOfficer(valueOf(p.rankCode)) &&
-      !isConscriptRank(valueOf(p.rankCode)) &&
-      !!valueOf(p.fitness);
+    const withFitness = (ctx: ValueOf) =>
+      ctx.valueOf(p.militaryRegistered) &&
+      !officer(ctx) &&
+      !isConscriptRank(ctx.valueOf(p.rankCode)) &&
+      !!ctx.valueOf(p.fitness);
     required(p.fitnessBasis, { message: 'Вкажіть графу, пункт наказу', when: withFitness });
     // service in the reserve: the number of the team and the mobilization order go together
     required(p.reserveTeamNumber, {
@@ -1016,6 +1068,7 @@ export class EmployeeFormComponent {
         const payload = formToPayload(
           this.model(),
           this.isEdit() && this.changedLabels().length > 0,
+          this.dict.ranks(),
         );
         const saved = this.isEdit()
           ? await this.employeesService.update(this.id()!, payload)

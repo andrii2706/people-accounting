@@ -58,6 +58,12 @@ export class LegalEntityAccessService {
       if (existing.role === 'VENDOR' || existing.role === 'ADMIN') {
         throw fieldErrors([{ field: 'email', message: 'Цю адресу не можна використати' }]);
       }
+      // the accountant sees only the payments — he cannot become the head / the responsible person of the registration
+      if (existing.role === 'ACCOUNTANT') {
+        throw fieldErrors([
+          { field: 'email', message: 'Це обліковий запис бухгалтера — він не має доступу до даних обліку' },
+        ]);
+      }
       // one person — one legal entity: an account of another legal entity cannot be linked here
       if (existing.legalEntityId && existing.legalEntityId !== id) {
         throw fieldErrors([{ field: 'email', message: 'Ця адреса вже використовується в іншій юридичній особі' }]);

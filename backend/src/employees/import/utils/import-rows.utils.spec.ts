@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { columnForHeader } from './import-columns.utils.js';
 import { parseCsv } from './import-reader.utils.js';
-import { convertRows, parseDate, validateValues } from './import-rows.utils.js';
+import { convertRows, cutImportVos, parseDate, validateValues } from './import-rows.utils.js';
 
 process.env.JWT_SECRET ??= 'test-secret-test-secret-test-secret-123';
 process.env.DATABASE_URL ??= 'postgres://test@localhost/test';
@@ -123,6 +123,40 @@ describe('employee import — reading values', () => {
       tckId: ctx.tcks[0].id,
       reserved: false,
     });
+  });
+
+  it('old titles become the old ranks (not the equivalent); «інше звання» is unknown', () => {
+    const titles = ['рядовий', 'єфрейтор запасу', 'старшина', 'прапорщик', 'Старший мічман', 'генерал армії', 'матрос'];
+    const { rows } = convertRows(
+      {
+        headers: ['Прізвище', 'Звання'],
+        rows: [...titles, 'інше звання'].map((t, i) => ({ rowNumber: i + 2, cells: ['Тест', t] })),
+      },
+      ctx,
+    );
+    expect(rows.slice(0, titles.length).map((r) => [r.values.rankCode, r.values.navy ?? false])).toEqual([
+      [-1, false],
+      [-2, false],
+      [-3, false],
+      [-4, false],
+      [-5, true],
+      [-7, false],
+      [2, true],
+    ]);
+    expect(rows.at(-1)!.issues).toEqual([{ field: 'rankCode', message: 'Невідоме звання «інше звання»' }]);
+  });
+
+  it('cuts the VOS of a soldier to 3 digits with a note; an officer keeps 6', () => {
+    const soldier: Record<string, string | number> = { rankCode: -1, vos: '999097' };
+    expect(cutImportVos(soldier)).toEqual({
+      field: 'vos',
+      message: expect.stringContaining('«999097» скорочено до «999»'),
+    });
+    expect(soldier.vos).toBe('999');
+    expect(cutImportVos(soldier)).toBeNull();
+    const officer: Record<string, string | number> = { rankCode: 14, vos: '999097' };
+    expect(cutImportVos(officer)).toBeNull();
+    expect(officer.vos).toBe('999097');
   });
 
   it('reports values that cannot be read instead of silently dropping them', () => {

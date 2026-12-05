@@ -56,6 +56,32 @@ describe('NotificationsService.recipients', () => {
     );
   });
 
+  it('бухгалтер і постачальник нагадувань про працівників не отримують', async () => {
+    w.db.getRepository(User).seed(
+      {
+        id: 'u6',
+        email: 'buh@example.com',
+        role: 'ACCOUNTANT',
+        legalEntityId: 'le1',
+        isActive: true,
+        notify: true,
+      } as never,
+      {
+        id: 'u7',
+        email: 'vendor@example.com',
+        role: 'VENDOR',
+        legalEntityId: null,
+        isActive: true,
+        notify: true,
+      } as never,
+    );
+    expect(await service.recipients('le1')).not.toContain('buh@example.com');
+    const all = await service.recipients(null);
+    expect(all).not.toContain('buh@example.com');
+    expect(all).not.toContain('vendor@example.com');
+    expect(all).toContain('other@example.com');
+  });
+
   it('для всіх: кожен активний обліковий запис і адреси всіх юросіб', async () => {
     const all = await service.recipients(null);
     expect(all).toContain('other@example.com');

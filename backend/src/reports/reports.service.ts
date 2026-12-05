@@ -11,6 +11,7 @@ import { Employee } from '../employees/entities/employee.entity.js';
 import { Tck } from '../dictionaries/tck.entity.js';
 import { LIST_GROUPS, LIST_SECTIONS, listSection } from '../military/dictionaries.js';
 import { hasDeferralAt, listRowStatus, personalListCells } from '../military/personal-list.js';
+import { rankSeniority } from '../military/ranks.js';
 import {
   dutyCategory,
   hasMobilizationOrder,
@@ -161,7 +162,12 @@ export class ReportsService {
         section: listSection(group),
         category,
         cells: personalListCells(e, date, notices.texts.get(e.id) ?? ''),
-        meta: { rankCode: e.rankCode, birthDate: e.birthDate, department: e.department ?? '' },
+        meta: {
+          rankCode: e.rankCode,
+          rankOrder: rankSeniority(e),
+          birthDate: e.birthDate,
+          department: e.department ?? '',
+        },
         status: listRowStatus(e, date, {
           mobilizationUntil: org.mobilizationUntil,
           alertDays: org.alertDays,

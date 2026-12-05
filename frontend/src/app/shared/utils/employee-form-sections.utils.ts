@@ -1,8 +1,9 @@
 import type { EmployeeFormModel, FormTab } from '../interfaces/employee-form.interface';
+import { isConscriptCode } from './rank.utils';
 
 /** Fields that make a section «filled» (for the progress in the section menu). Notes are optional. */
 export function sectionKeyFields(m: EmployeeFormModel): Record<FormTab, boolean[]> {
-  const conscript = m.rankCode === '0';
+  const conscript = isConscriptCode(m.rankCode);
   const military = m.militaryRegistered
     ? [
         m.rankCode !== '',

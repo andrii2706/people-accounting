@@ -1,6 +1,7 @@
 import type {
   ListColumnOption,
   ListGrouping,
+  ListOrderOption,
   ListSort,
 } from '../interfaces/list-settings.interface';
 import type { SelectOption } from '../interfaces/ui.interface';
@@ -35,17 +36,23 @@ export const LIST_COLUMN_OPTIONS: ListColumnOption[] = KEYS.map((value, i) => ({
   form: i + 1,
 }));
 
-export const LIST_SORT_OPTIONS: SelectOption<ListSort>[] = [
-  { value: 'NAME', label: 'За прізвищем (абеткою)' },
-  { value: 'RANK', label: 'За званням (від старшого)' },
-  { value: 'BIRTH_DATE', label: 'За датою народження (від старшого)' },
+/** The criteria of the order of the people in their default priority. */
+export const LIST_SORT_OPTIONS: ListOrderOption<ListSort>[] = [
+  { value: 'NAME', label: 'Прізвище', hint: 'за абеткою', phrase: 'за прізвищем' },
+  { value: 'RANK', label: 'Звання', hint: 'від старшого', phrase: 'за званням' },
+  {
+    value: 'BIRTH_DATE',
+    label: 'Дата народження',
+    hint: 'від старших',
+    phrase: 'за датою народження',
+  },
 ];
 
-export const LIST_GROUPING_OPTIONS: SelectOption<ListGrouping>[] = [
-  { value: 'NONE', label: 'Без підзаголовків' },
-  { value: 'CATEGORY', label: 'За категорією (військовозобов’язані / резервісти)' },
-  { value: 'TCK', label: 'За ТЦК, де перебувають на обліку' },
-  { value: 'DEPARTMENT', label: 'За підрозділом' },
+/** The levels of sub-headings in their default nesting. */
+export const LIST_GROUPING_OPTIONS: ListOrderOption<ListGrouping>[] = [
+  { value: 'CATEGORY', label: 'Категорія', hint: 'як у законі', phrase: 'Категорія' },
+  { value: 'TCK', label: 'ТЦК', hint: 'де на обліку', phrase: 'ТЦК' },
+  { value: 'DEPARTMENT', label: 'Підрозділ', hint: 'з картки працівника', phrase: 'Підрозділ' },
 ];
 
 export const MAX_LIST_SIGNERS = 3;

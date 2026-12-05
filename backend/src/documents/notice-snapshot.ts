@@ -3,7 +3,8 @@
  */
 import type { EmployeeChange } from '../employees/entities/employee-change.entity.js';
 import type { Employee } from '../employees/entities/employee.entity.js';
-import { actualAddressText, fullName, militaryDocText, rankText } from '../military/employee-format.js';
+import { actualAddressText, fullName, militaryDocText, rankText, vosText } from '../military/employee-format.js';
+import { isConscript } from '../military/military-logic.js';
 import type { NoticeSnapshot } from '../shared/interfaces/document.interface.js';
 
 /** Item 7 of the notice: text of the change (the wording follows the Excel template). */
@@ -77,9 +78,9 @@ export function noticeSnapshot(
     birthDate: e.birthDate,
     registryNumber: e.registryNumber ?? '',
     militaryDoc: militaryDocText(e),
-    vos: e.vos ?? '',
+    vos: vosText(e),
     rank: rankText(e),
-    conscript: e.rankCode === 0,
+    conscript: isConscript(e),
     tckName: e.tck?.name ?? '',
     registeredAddress: e.registeredAddress ?? '',
     actualAddress: actualAddressText(e) ?? '',

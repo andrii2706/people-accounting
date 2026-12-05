@@ -8,6 +8,7 @@ import type { OfferGateService } from '../../subscriptions/offer-gate.service.js
 import type { SubscriptionGateService } from '../../subscriptions/subscription-gate.service.js';
 import { User } from '../../users/user.entity.js';
 import {
+  ALLOW_ACCOUNTANT,
   ALLOW_PENDING_PASSWORD,
   ALLOW_UNASSIGNED,
   ALLOW_UNPAID,
@@ -142,6 +143,52 @@ describe('AuthGuard: обмеження доступу', () => {
     expect(await code(guard.canActivate(context().ctx))).toContain('постачальника');
     meta[ALLOW_VENDOR] = true;
     expect(await code(guard.canActivate(context().ctx))).toBe('passed');
+  });
+
+  it('бухгалтер — лише позначені для нього маршрути (оплата, реквізити, профіль), решта PAYMENTS_ONLY', async () => {
+    account({ role: 'ACCOUNTANT' });
+    expect(await code(guard.canActivate(context().ctx))).toBe('PAYMENTS_ONLY');
+    // a vendor route is not an accountant route
+    meta[ALLOW_VENDOR] = true;
+    expect(await code(guard.canActivate(context().ctx))).toBe('PAYMENTS_ONLY');
+    // nor a route merely open to his role
+    meta[ROLES] = ['ACCOUNTANT'];
+    expect(await code(guard.canActivate(context().ctx))).toBe('PAYMENTS_ONLY');
+    meta[ALLOW_ACCOUNTANT] = true;
+    expect(await code(guard.canActivate(context().ctx))).toBe('passed');
+  });
+
+  it('бухгалтер: оферта — чекає керівника; не оплачено — сторінка оплати відкрита', async () => {
+    account({ role: 'ACCOUNTANT' });
+    meta[ALLOW_ACCOUNTANT] = true;
+    offers.accepted.mockResolvedValueOnce(false);
+    expect(await code(guard.canActivate(context().ctx))).toBe('TERMS_REQUIRED');
+    gate.gate.mockResolvedValue('PLAN_REQUIRED');
+    expect(await code(guard.canActivate(context().ctx))).toBe('PLAN_REQUIRED');
+    gate.gate.mockResolvedValue('EXPIRED');
+    expect(await code(guard.canActivate(context().ctx))).toBe('SUBSCRIPTION_EXPIRED');
+    meta[ALLOW_UNPAID] = true;
+    expect(await code(guard.canActivate(context().ctx))).toBe('passed');
+  });
+
+  it('тариф не обрано: керівнику — «оберіть», іншим (кадровик, бухгалтер) — «зверніться до керівника»', async () => {
+    const message = (p: Promise<unknown>) => p.catch((e: { response?: { message?: string } }) => e.response?.message);
+    gate.gate.mockResolvedValue('PLAN_REQUIRED');
+    account({ role: 'DIRECTOR' });
+    expect(await message(guard.canActivate(context().ctx))).toMatch(/Оберіть тариф/);
+    for (const role of ['HR', 'ACCOUNTANT'] as const) {
+      db = new FakeDb();
+      guard = new AuthGuard(
+        sessions as unknown as SessionService,
+        { getAllAndOverride: (key: string) => (key === ALLOW_ACCOUNTANT ? true : meta[key]) } as unknown as Reflector,
+        db.getRepository(User) as never,
+        gate as unknown as SubscriptionGateService,
+        offers as unknown as OfferGateService,
+        billing as unknown as BillingService,
+      );
+      account({ role });
+      expect(await message(guard.canActivate(context().ctx))).toMatch(/зверніться до нього/);
+    }
   });
 
   it('без юрособи: директор — «додайте свою», кадровик — «зверніться до адміністратора»', async () => {

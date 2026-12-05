@@ -19,6 +19,7 @@ import type { Scope } from '../shared/interfaces/auth.interface.js';
 import type { EnvelopeLabel, ResponsibleInfo } from '../shared/interfaces/document.interface.js';
 import type {
   EntityCountRow,
+  LegalEntityInfo,
   LegalEntitySummary,
   TckUsageRow,
   RegistryCompany,
@@ -27,7 +28,8 @@ import { REGISTRY_SOURCE_LABEL, REGISTRY_TIMEOUT_MS } from './legal-entities.con
 import type { CreateLegalEntityDto, UpdateLegalEntityDto } from './legal-entities.dto.js';
 import { LegalEntity } from './legal-entity.entity.js';
 import { User } from '../users/user.entity.js';
-import { pickRegistryCompany, toRegistryCompany } from './utils/registry.utils.js';
+import { documentHeadName, pickRegistryCompany, toRegistryCompany } from './utils/registry.utils.js';
+import { toLegalEntityInfo } from './utils/entity-info.utils.js';
 import { Tck } from '../dictionaries/tck.entity.js';
 import { SAMPLE_RECIPIENT } from '../documents/label-settings.constants.js';
 import { senderParty, tckParty } from '../documents/utils/label-party.utils.js';
@@ -92,6 +94,11 @@ export class LegalEntitiesService {
     return entity;
   }
 
+  /** The general requisites of a legal entity (no people but its head) — the accountant's «Юридична особа». */
+  async info(id: string): Promise<LegalEntityInfo> {
+    return toLegalEntityInfo(await this.get(id));
+  }
+
   async create(dto: CreateLegalEntityDto): Promise<LegalEntity> {
     await this.assertUniqueCode(dto.edrpou);
     return this.repo.save(this.repo.create(this.clean(dto)));
@@ -145,7 +152,7 @@ export class LegalEntitiesService {
   /** Requisites for the documents: the legal entity + the global settings of the system. */
   async requisites(id: string | null): Promise<Organization> {
     const [settings, entity] = await Promise.all([this.org.get(), id ? this.repo.findOneBy({ id }) : this.single()]);
-    if (!entity) return settings;
+    if (!entity) return { ...settings, headName: documentHeadName(settings.headName) };
     return {
       ...settings,
       fullName: entity.fullName,
@@ -158,7 +165,8 @@ export class LegalEntitiesService {
       email: entity.email,
       letterNumberPrefix: entity.letterNumberPrefix,
       headPosition: entity.headPosition,
-      headName: entity.headName,
+      // every letter, inventory and list signs with the surname in capitals
+      headName: documentHeadName(entity.headName),
     };
   }
 

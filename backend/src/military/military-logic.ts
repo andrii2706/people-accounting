@@ -3,18 +3,19 @@
  * (sheets 01–21, columns FD–GT) and sheets G1…G4R, OCL of the file new_military_list v8.6.
  */
 import { addDays, daysBetween, fifthOfNextMonth, fullYears, yearOf } from '../common/utils/dates.utils.js';
-import { COMPOSITION_LABELS, findRank, OFFICER_MIN_CODE } from './ranks.js';
+import { COMPOSITION_LABELS, isConscriptRank, isOfficerRank, rankAgeLimit, rankComposition } from './ranks.js';
 import type { IsoDate } from '../shared/interfaces/common.interface.js';
 import type { ChangeType, ListGroup, DutyCategory, RankDef } from '../shared/interfaces/dictionary.interface.js';
 import type { MilitaryRecord, OperationalRow, RecordWarning } from '../shared/interfaces/employee.interface.js';
 import type { ChangeOrderDates } from '../shared/interfaces/letter.interface.js';
 
-export function isOfficer(r: Pick<MilitaryRecord, 'rankCode'>): boolean {
-  return r.rankCode !== null && r.rankCode >= OFFICER_MIN_CODE;
+/** Officer by the rank's definition: an old title by its equivalent, «Інше звання» by the chosen composition. */
+export function isOfficer(r: Pick<MilitaryRecord, 'rankCode' | 'rankCustomComposition'>): boolean {
+  return isOfficerRank(r);
 }
 
-export function isConscript(r: Pick<MilitaryRecord, 'rankCode'>): boolean {
-  return r.rankCode === 0;
+export function isConscript(r: Pick<MilitaryRecord, 'rankCode' | 'rankCustomComposition'>): boolean {
+  return isConscriptRank(r);
 }
 
 export function isReservist(r: Pick<MilitaryRecord, 'reserveTeamNumber'>): boolean {
@@ -69,9 +70,9 @@ export function isInExtractAt(r: MilitaryRecord, date: IsoDate): boolean {
 
 /** Has reached the age limit for staying in the reserve for their rank. */
 export function hasReachedAgeLimit(r: MilitaryRecord, date: IsoDate): boolean {
-  const rank = findRank(r.rankCode);
+  const limit = rankAgeLimit(r);
   const age = fullYears(r.birthDate, date);
-  return !!rank && age !== null && age >= rank.ageLimit;
+  return limit !== null && age !== null && age >= limit;
 }
 
 /** Military duty category (column GH). */
@@ -128,11 +129,13 @@ export function hasMobilizationOrder(r: MilitaryRecord, date: IsoDate): boolean 
 }
 
 /** Composition for column 7: training profile for officers. */
-export function compositionText(r: Pick<MilitaryRecord, 'rankCode' | 'trainingProfile' | 'navy'>): string {
-  const rank = findRank(r.rankCode);
-  if (!rank || rank.composition === 'CONSCRIPT') return '';
+export function compositionText(
+  r: Pick<MilitaryRecord, 'rankCode' | 'rankCustomComposition' | 'trainingProfile' | 'navy'>,
+): string {
+  const composition = rankComposition(r);
+  if (!composition || composition === 'CONSCRIPT') return '';
   if (isOfficer(r)) return r.trainingProfile ?? '';
-  if (rank.composition === 'PRIVATE') return 'рядовий';
+  if (composition === 'PRIVATE') return 'рядовий';
   return r.navy ? 'старшинський' : 'сержантський';
 }
 
@@ -158,7 +161,7 @@ export function recordWarnings(r: MilitaryRecord, date: IsoDate, reservationAler
   if (r.dismissalDate && r.dismissalDate < date) return warnings;
   if (!r.militaryRegistered) return warnings;
 
-  const rank = findRank(r.rankCode);
+  const ageLimit = rankAgeLimit(r);
   const age = fullYears(r.birthDate, date);
 
   if (r.gender === 'M' && r.rankCode === null) {
@@ -194,12 +197,12 @@ export function recordWarnings(r: MilitaryRecord, date: IsoDate, reservationAler
         : 'Не додано військово-обліковий документ (військовий квиток, посвідчення або е-документ з Резерв+). Додайте його в картці на вкладці «Військово-облікові дані».',
     });
   }
-  if (rank && age !== null && age >= rank.ageLimit) {
+  if (ageLimit !== null && age !== null && age >= ageLimit) {
     warnings.push({
       code: 'AGE_LIMIT',
       ref: r.birthDate ?? undefined,
       level: 'danger',
-      message: `Виповнилося ${rank.ageLimit} років — граничний вік перебування в запасі. Працівника потрібно зняти з військового обліку.`,
+      message: `Виповнилося ${ageLimit} років — граничний вік перебування в запасі. Працівника потрібно зняти з військового обліку.`,
     });
   }
   if (r.reserved && r.reservationUntil) {

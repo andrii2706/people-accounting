@@ -44,14 +44,19 @@ export class AuthService {
   /** The main administrator: all legal entities, system settings. */
   readonly isAdmin = computed(() => this._user()?.role === 'ADMIN');
   readonly isDirector = computed(() => this._user()?.role === 'DIRECTOR');
+  /**
+   * The accountant of a legal entity: its payments, its general requisites and his own profile — the pages of the
+   * account area only, never the menu of the registration (the server answers 403 to everything else).
+   */
+  readonly isAccountant = computed(() => this._user()?.role === 'ACCOUNTANT');
   /** Runs a legal entity: its card, the access of its people, its accounts. */
   readonly isEntityManager = computed(() =>
     ENTITY_MANAGER_ROLES.includes(this._user()?.role ?? 'HR'),
   );
-  /** Every staff role works with the registration data of its legal entity. */
+  /** Every staff role works with the registration data of its legal entity (not the accountant, not the vendor). */
   readonly canEdit = computed(() => {
     const role = this._user()?.role;
-    return !!role && role !== 'VENDOR';
+    return !!role && role !== 'VENDOR' && role !== 'ACCOUNTANT';
   });
   /** Not bound to a legal entity yet: the director adds his, the others wait for the main administrator. */
   readonly needsEntity = computed(() => {

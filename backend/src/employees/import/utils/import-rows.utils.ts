@@ -9,6 +9,8 @@ import { flattenValidationErrors } from '../../../common/validators/validators.j
 import { MILITARY_DOCUMENT_TYPES } from '../../../military/dictionaries.js';
 import { AFTER_BIRTH_DATES, MESSAGE, isElectronicDocType, splitDocNumber } from '../../../military/employee-rules.js';
 import { RANKS } from '../../../military/ranks.js';
+import { vosCut, vosForRank } from '../../../military/utils/vos.utils.js';
+import type { CompositionKey, RankRef } from '../../../shared/interfaces/dictionary.interface.js';
 import { CreateEmployeeDto } from '../../employees.dto.js';
 import { columnForHeader, normalizeKey } from './import-columns.utils.js';
 import type { FieldError } from '../../../shared/interfaces/common.interface.js';
@@ -86,12 +88,20 @@ function genderByMiddleName(middleName: string): 'M' | 'F' | null {
   return null;
 }
 
+/**
+ * Title → rank: the current titles first; an old title (рядовий, прапорщик, мічман…) becomes its old rank, not the
+ * equivalent — the documents print it as it is. A title that is both (матрос) stays the current one;
+ * «Інше звання» is never matched — an unknown title is an issue to fix by hand.
+ */
 const RANK_INDEX = new Map<string, ParsedRank>();
-for (const r of RANKS) {
-  RANK_INDEX.set(normalizeKey(r.army), { code: r.code, navy: false });
-  if (r.navy !== r.army) RANK_INDEX.set(normalizeKey(r.navy), { code: r.code, navy: true });
+for (const r of RANKS.filter((rank) => !rank.custom)) {
+  const set = (title: string, navy: boolean) => {
+    if (!RANK_INDEX.has(normalizeKey(title))) RANK_INDEX.set(normalizeKey(title), { code: r.code, navy });
+  };
+  set(r.army, false);
+  if (r.navy !== r.army) set(r.navy, true);
 }
-RANK_INDEX.set('рядовий', { code: 2, navy: false });
+RANK_INDEX.set(normalizeKey('генерал армії'), RANK_INDEX.get(normalizeKey('генерал армії України'))!);
 RANK_INDEX.set('без звання', { code: 0, navy: false });
 
 function parseRank(v: RawCell): ParsedRank | null | undefined {
@@ -299,6 +309,25 @@ export function toDtoValues(values: ImportValues): Record<string, unknown> {
   }
   if (Object.keys(doc).length) out.militaryDocuments = [doc];
   return out;
+}
+
+/**
+ * A VOS longer than the rank allows (a soldier's «999097» from 1C) is cut to its first 3 characters, not rejected;
+ * returns the note for the preview, or null when nothing was cut.
+ */
+export function cutImportVos(values: ImportValues): FieldError | null {
+  const vos = typeof values.vos === 'string' || typeof values.vos === 'number' ? String(values.vos) : '';
+  const rank: RankRef = {
+    rankCode: typeof values.rankCode === 'number' ? values.rankCode : null,
+    rankCustomComposition: (values.rankCustomComposition as CompositionKey | null | undefined) ?? null,
+  };
+  if (!vosCut(vos, rank)) return null;
+  const short = vosForRank(vos, rank);
+  values.vos = short;
+  return {
+    field: 'vos',
+    message: `ВОС «${vos.trim()}» скорочено до «${short}»: для рядового, сержантського і старшинського складу — лише перші 3 цифри`,
+  };
 }
 
 /** The same checks as the employee form; returns errors bound to fields. */

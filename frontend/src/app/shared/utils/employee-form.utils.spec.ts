@@ -31,6 +31,51 @@ describe('employee form model', () => {
       expect(p['vos']).toBe('100915А');
     });
 
+    it('«Інше звання»: назва й склад лише з ним; ВОС за складом звання', () => {
+      const ranks = [
+        {
+          code: 2,
+          army: 'солдат',
+          navy: 'матрос',
+          ageLimit: 60,
+          composition: 'PRIVATE' as const,
+          compositionLabel: '',
+        },
+        {
+          code: 14,
+          army: 'ст. лейтенант',
+          navy: 'ст. лейтенант',
+          ageLimit: 60,
+          composition: 'JUNIOR_OFFICER' as const,
+          compositionLabel: '',
+        },
+      ];
+      const pay = (patch: Partial<EmployeeFormModel>) =>
+        formToPayload(form(patch), false, ranks) as unknown as Record<string, unknown>;
+      const other = pay({
+        rankCode: '-99',
+        rankCustom: ' кадет ',
+        rankCustomComposition: 'PRIVATE',
+        vos: '999097',
+      });
+      expect([
+        other['rankCode'],
+        other['rankCustom'],
+        other['rankCustomComposition'],
+        other['vos'],
+      ]).toEqual([-99, 'кадет', 'PRIVATE', '999']);
+      const soldier = pay({ rankCustom: 'кадет', rankCustomComposition: 'PRIVATE', vos: '999097' });
+      expect([soldier['rankCustom'], soldier['rankCustomComposition'], soldier['vos']]).toEqual([
+        null,
+        null,
+        '999',
+      ]);
+      expect(pay({ rankCode: '14', vos: '999097' })['vos']).toBe('999097');
+      expect(
+        pay({ rankCode: '-99', rankCustomComposition: 'SENIOR_OFFICER', vos: '999097' })['vos'],
+      ).toBe('999097');
+    });
+
     it('наступна ВЛК — лише разом з відстрочкою', () => {
       const vlk = { fitnessDate: '2026-05-01', nextVlkDate: '2026-11-01' };
       expect(payload(vlk)['nextVlkDate']).toBeNull();

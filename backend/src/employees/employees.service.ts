@@ -10,7 +10,7 @@ import { addDays, formatUa, todayIso } from '../common/utils/dates.utils.js';
 import type { IsoDate } from '../shared/interfaces/common.interface.js';
 import type { CreateEmployeeOptions, CreateManyOptions } from '../shared/interfaces/import.interface.js';
 import { CHANGE_TYPE_LABELS } from '../military/dictionaries.js';
-import { familyText, militaryDocText, passportText } from '../military/employee-format.js';
+import { familyText, militaryDocText, passportText, vosText } from '../military/employee-format.js';
 import { matchTck } from '../military/tck-match.js';
 import { QuotaWatchService } from '../notifications/quota-watch.service.js';
 import { EmployeeFieldHistory } from './entities/employee-field-history.entity.js';
@@ -26,7 +26,13 @@ import { deriveEmployee } from './utils/employee-view.utils.js';
 import { historyEntries } from './utils/history.utils.js';
 import { CHANGE_RULES, NULLABLE_DATES, RECENT_NOTICE_DAYS } from './employees.constants.js';
 import { summarizeWarnings } from './utils/employee-list.utils.js';
-import { applyDeferral, applyEducations, applyPositions, applyReservation } from './utils/employee-normalize.utils.js';
+import {
+  applyDeferral,
+  applyEducations,
+  applyPositions,
+  applyRank,
+  applyReservation,
+} from './utils/employee-normalize.utils.js';
 import { capitalizeName, capitalizeNames, educationsText, positionsText } from './utils/employee-text.utils.js';
 import { assertIdentityKept } from './utils/employee-identity.utils.js';
 import type {
@@ -130,7 +136,7 @@ export class EmployeesService {
       dismissalOrderDate: e.dismissalOrderDate,
       dismissalNotice: e.dismissalDate ? (dismissalNotices.get(e.id) ?? NO_NOTICE) : null,
       rankCode: e.rankCode,
-      vos: e.vos,
+      vos: vosText(e),
       tckName: e.tck?.name ?? '',
       legalEntityId: e.legalEntityId,
       legalEntityName: e.legalEntity ? e.legalEntity.shortName || e.legalEntity.fullName : '',
@@ -268,6 +274,7 @@ export class EmployeesService {
       ],
     );
     if (educations) applyEducations(employee);
+    applyRank(employee);
     applyReservation(employee);
     applyDeferral(employee);
     employee.familyMembers = (familyMembers ?? []).map((f) =>
@@ -344,6 +351,7 @@ export class EmployeesService {
       if (data.legalEntityId) await this.entities.get(data.legalEntityId);
       assertIdentityKept(employee, data, user);
       Object.assign(employee, this.normalize(data));
+      applyRank(employee);
       applyReservation(employee);
       applyDeferral(employee);
       if (employee.hireDate && employee.dismissalDate && employee.dismissalDate < employee.hireDate) {
@@ -392,7 +400,16 @@ export class EmployeesService {
         diff.positions = [beforePositions, positionsText(after)];
       if (educations && beforeEducations !== educationsText(after))
         diff.educations = [beforeEducations, educationsText(after)];
-      for (const key of ['position', 'department', 'positionSince', 'positionOrder'] as const) {
+      // also derived: the rank clears the title of «Інше звання», the VOS is cut for the rank
+      for (const key of [
+        'position',
+        'department',
+        'positionSince',
+        'positionOrder',
+        'rankCustom',
+        'rankCustomComposition',
+        'vos',
+      ] as const) {
         if (before[key] !== after[key] && !diff[key]) diff[key] = [before[key], after[key]];
       }
 

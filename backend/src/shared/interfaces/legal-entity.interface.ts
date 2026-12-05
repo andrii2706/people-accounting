@@ -20,6 +20,25 @@ export interface RegistryCompany {
 }
 
 /** A legal entity in the list: requisites, head, responsible person and how many employees it has. */
+/**
+ * GET /legal-entities/mine — the general requisites of the own legal entity, read-only: what the accountant needs to
+ * pay and to check an invoice. No people but its head (position + name), no counts, no quota, no settings.
+ */
+export interface LegalEntityInfo {
+  id: string;
+  fullName: string;
+  shortName: string;
+  edrpou: string;
+  address: string;
+  postalCode: string;
+  phone: string;
+  email: string;
+  headPosition: string;
+  headName: string;
+  /** The legal entity pays for the access in this module (otherwise — by a separate agreement or in the portal). */
+  billingRequired: boolean;
+}
+
 export interface LegalEntitySummary {
   id: string;
   fullName: string;

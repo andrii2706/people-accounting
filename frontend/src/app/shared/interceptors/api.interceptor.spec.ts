@@ -12,6 +12,8 @@ describe('apiInterceptor', () => {
   let backend: HttpTestingController;
   const navigate = vi.fn().mockResolvedValue(true);
   const markSignedOut = vi.fn();
+  /** The signed-in user is the accountant (his profile and payments are in the account area). */
+  let accountant = false;
   /** The navigation in progress: null — none; otherwise the URL it is heading to. */
   let heading: string | null = null;
   const router = {
@@ -25,13 +27,14 @@ describe('apiInterceptor', () => {
     navigate.mockClear();
     markSignedOut.mockClear();
     heading = null;
+    accountant = false;
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([apiInterceptor])),
         provideHttpClientTesting(),
         { provide: PLATFORM_ID, useValue: 'browser' },
         { provide: Router, useValue: router },
-        { provide: AuthService, useValue: { markSignedOut } },
+        { provide: AuthService, useValue: { markSignedOut, isAccountant: () => accountant } },
       ],
     });
     http = TestBed.inject(HttpClient);
@@ -62,6 +65,14 @@ describe('apiInterceptor', () => {
   it('з тимчасовим паролем веде в профіль', async () => {
     await fail('api/employees', 403, { code: 'PASSWORD_CHANGE_REQUIRED' });
     expect(navigate).toHaveBeenCalledWith(['/profile']);
+  });
+
+  it('бухгалтер: тимчасовий пароль — його профіль в особистому кабінеті; поза оплатою — до «Мої оплати»', async () => {
+    accountant = true;
+    await fail('api/auth/mfa', 403, { code: 'PASSWORD_CHANGE_REQUIRED' });
+    expect(navigate).toHaveBeenCalledWith(['/account/profile']);
+    await fail('api/employees', 403, { code: 'PAYMENTS_ONLY' });
+    expect(navigate).toHaveBeenCalledWith(['/account/subscription']);
   });
 
   it('не перезапускає перехід, який уже йде в профіль (інакше — нескінченні запити резолверів)', async () => {

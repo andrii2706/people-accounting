@@ -31,13 +31,17 @@ export const LIST_COLUMN_KEYS: ListColumnKey[] = [
   'notices',
 ];
 
+/** The criteria of the order of the rows in their default priority. */
 export const LIST_SORTS: ListSort[] = ['NAME', 'RANK', 'BIRTH_DATE'];
-export const LIST_GROUPINGS: ListGrouping[] = ['NONE', 'CATEGORY', 'TCK', 'DEPARTMENT'];
+/** The levels of sub-headings in their default nesting. */
+export const LIST_GROUPINGS: ListGrouping[] = ['CATEGORY', 'TCK', 'DEPARTMENT'];
+/** Joins the levels of a group into the {title} of a Word template: «ТЦК — Підрозділ». */
+export const GROUP_TITLE_SEPARATOR = ' — ';
 
 export const DEFAULT_LIST_SECTION: ListSectionSettings = {
   columns: [...LIST_COLUMN_KEYS],
-  sort: 'NAME',
-  groupBy: 'NONE',
+  sort: [...LIST_SORTS],
+  groupBy: [],
   title: '',
   subtitle: '',
   showOutgoing: true,
@@ -95,7 +99,18 @@ export const DOCUMENT_PLACEHOLDERS: TemplatePlaceholder[] = [
   },
   {
     tag: '{#groups}{title} … {#rows}…{/rows}{/groups}',
-    description: 'Те саме з підзаголовками групування (група: {title}, {count}, {#rows})',
+    description:
+      'Те саме з підзаголовками: група — найглибший рівень; {title} — увесь шлях («ТЦК — Підрозділ»), {count}, {#rows}',
+  },
+  {
+    tag: '{#groups}{#headings}{title}{/headings} … {/groups}',
+    description:
+      'Вкладені підзаголовки: заголовки рівнів, що починаються з цієї групи ({title}, {level} — 1 зовнішній, {count})',
+  },
+  {
+    tag: '{level1} {level2} {level3}',
+    description:
+      'У {#groups}: назва групи на 1-му, 2-му, 3-му рівні (порожньо, якщо рівня немає); усі — {#levels}{.}{/levels}',
   },
   { tag: '{#signers}{position} {name}{/signers}', description: 'Підписанти' },
 ];
@@ -141,6 +156,14 @@ export const KNOWN_TEMPLATE_TAGS = new Set([
   'org.headName',
   'rows',
   'groups',
+  'levels',
+  // the current item of a loop of plain values: {#levels}{.}{/levels}
+  '.',
+  'level1',
+  'level2',
+  'level3',
+  'headings',
+  'level',
   'signers',
   'position',
   'name',

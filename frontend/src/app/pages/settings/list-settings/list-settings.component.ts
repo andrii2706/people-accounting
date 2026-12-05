@@ -12,9 +12,7 @@ import { RouterLink } from '@angular/router';
 import { SortableListComponent } from '../../../shared/components/sortable-list/sortable-list.component';
 import {
   LIST_COLUMN_OPTIONS,
-  LIST_GROUPING_OPTIONS,
   LIST_SECTION_TABS,
-  LIST_SORT_OPTIONS,
   MAX_LIST_SIGNERS,
   MAX_LIST_SUBTITLE,
   MAX_LIST_TITLE,
@@ -23,11 +21,12 @@ import {
 import type { ListSection } from '../../../shared/interfaces/dictionary.interface';
 import type {
   ListColumnKey,
-  ListGrouping,
   ListSectionSettingsBody,
   ListSettings,
   ListSettingsPageData,
   ListSort,
+  PriorityItem,
+  PriorityToggle,
 } from '../../../shared/interfaces/list-settings.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
@@ -35,11 +34,16 @@ import { ListsService } from '../../../shared/services/lists.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import {
   columnItems,
+  enabledGrouping,
   fileSize,
+  groupingItems,
+  orderExample,
   sectionBody,
+  sortItems,
   toggleColumn,
   withNumberFirst,
 } from '../../../shared/utils/list-settings.utils';
+import { PriorityListComponent } from './priority-list/priority-list.component';
 import { MESSAGE } from '../../../shared/validators/employee-rules';
 import {
   UiButtonComponent,
@@ -49,7 +53,6 @@ import {
   UiIconButtonComponent,
   UiIconComponent,
   UiPageHeaderComponent,
-  UiSelectComponent,
   UiToastService,
 } from '@mr/ui';
 
@@ -66,8 +69,8 @@ import {
     RouterLink,
     FormField,
     UiFormFieldComponent,
-    UiSelectComponent,
     SortableListComponent,
+    PriorityListComponent,
     UaDateTimePipe,
     UiButtonComponent,
     UiButtonLinkDirective,
@@ -87,8 +90,6 @@ export class ListSettingsComponent {
 
   protected readonly tabs = LIST_SECTION_TABS;
   protected readonly columnOptions = LIST_COLUMN_OPTIONS;
-  protected readonly sortOptions = LIST_SORT_OPTIONS;
-  protected readonly groupingOptions = LIST_GROUPING_OPTIONS;
   protected readonly maxSigners = MAX_LIST_SIGNERS;
   protected readonly fileSize = fileSize;
 
@@ -117,6 +118,19 @@ export class ListSettingsComponent {
 
   protected readonly chosen = computed(() => new Set(this.model().columns));
   protected readonly columnItems = computed(() => columnItems(this.model().columns));
+  /** «Порядок осіб»: all the criteria, the main one first. */
+  protected readonly sortItems = computed(() => sortItems(this.model().sort));
+  /** «Підзаголовки»: the levels with switches; the rows keep their place on the screen. */
+  protected readonly groupingItems = linkedSignal<
+    ListSectionSettingsBody['groupBy'],
+    PriorityItem[]
+  >({
+    source: () => this.model().groupBy,
+    computation: (groupBy, previous) => groupingItems(groupBy, previous?.value),
+  });
+  protected readonly orderExample = computed(() =>
+    orderExample(this.model().sort, this.model().groupBy),
+  );
   protected readonly busy = signal(false);
 
   protected async selectSection(section: ListSection) {
@@ -151,12 +165,25 @@ export class ListSettingsComponent {
     );
   }
 
-  protected setSort(value: string) {
-    this.set('sort', value as ListSort);
+  protected reorderSort(order: string[]) {
+    this.set('sort', order as ListSort[]);
   }
 
-  protected setGrouping(value: string) {
-    this.set('groupBy', value as ListGrouping);
+  protected reorderGrouping(order: string[]) {
+    const byValue = new Map(this.groupingItems().map((i) => [i.value, i]));
+    this.setGrouping(order.map((v) => byValue.get(v)!));
+  }
+
+  protected toggleGrouping(change: PriorityToggle) {
+    this.setGrouping(
+      this.groupingItems().map((i) => (i.value === change.value ? { ...i, on: change.on } : i)),
+    );
+  }
+
+  /** The rows as they are on the screen; the switched-on ones nest in their order. */
+  private setGrouping(items: PriorityItem[]) {
+    this.groupingItems.set(items);
+    this.set('groupBy', enabledGrouping(items));
   }
 
   protected setShowOutgoing(event: Event) {

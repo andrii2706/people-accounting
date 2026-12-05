@@ -68,9 +68,11 @@ export interface SessionPayload {
  * ENTITY_ADMIN — administrator of one legal entity: its employees, documents, card, accounts (HR / director).
  * DIRECTOR — the head of one legal entity: the same as ENTITY_ADMIN, and adds his legal entity himself.
  * HR — responsible for the military registration in one legal entity: employees, notices, letters, reports.
+ * ACCOUNTANT — the accountant of one legal entity: its payments (plan, invoices, payment orders) and its general
+ *   requisites only — never its employees, lists, letters or any other personal data.
  * VENDOR — the system's supplier: sees only the payment page, no personal data.
  */
-export type UserRole = 'ADMIN' | 'ENTITY_ADMIN' | 'DIRECTOR' | 'HR' | 'VENDOR';
+export type UserRole = 'ADMIN' | 'ENTITY_ADMIN' | 'DIRECTOR' | 'HR' | 'ACCOUNTANT' | 'VENDOR';
 
 export type CredentialsResult =
   | { status: 'ok'; user: User }

@@ -7,8 +7,8 @@ import { ListSettingsComponent } from './list-settings.component';
 
 const SECTION = {
   columns: ['number', 'fullName', 'birthDate'],
-  sort: 'NAME',
-  groupBy: 'NONE',
+  sort: ['NAME', 'RANK', 'BIRTH_DATE'],
+  groupBy: [],
   title: '',
   subtitle: '',
   showOutgoing: true,
@@ -35,8 +35,11 @@ type State = {
   toggle: (k: string, e: Event) => void;
   reorder: (o: string[]) => void;
   allColumns: () => void;
-  setSort: (v: string) => void;
-  setGrouping: (v: string) => void;
+  reorderSort: (o: string[]) => void;
+  reorderGrouping: (o: string[]) => void;
+  toggleGrouping: (t: { value: string; on: boolean }) => void;
+  groupingItems: () => { value: string; on?: boolean }[];
+  orderExample: () => string;
   setShowOutgoing: (e: Event) => void;
   addSigner: () => void;
   removeSigner: (i: number) => void;
@@ -87,8 +90,8 @@ describe('ListSettingsComponent — вигляд списків', () => {
     expect(s.model().columns[0]).toBe('number');
     s.allColumns();
     expect(s.model().columns.length).toBeGreaterThan(3);
-    s.setSort('BIRTH_DATE');
-    s.setGrouping('TCK');
+    s.reorderSort(['BIRTH_DATE', 'NAME', 'RANK']);
+    s.toggleGrouping({ value: 'TCK', on: true });
     s.setShowOutgoing(checkbox(false));
     s.addSigner();
     s.model.update((m) => ({ ...m, signers: [{ position: 'Директор', name: 'Іван ВИГАДАНИЙ' }] }));
@@ -99,9 +102,46 @@ describe('ListSettingsComponent — вигляд списків', () => {
     expect(service.save).toHaveBeenCalledWith(
       'le1',
       'OFFICERS',
-      expect.objectContaining({ sort: 'BIRTH_DATE', groupBy: 'TCK', showOutgoing: false }),
+      expect.objectContaining({
+        sort: ['BIRTH_DATE', 'NAME', 'RANK'],
+        groupBy: ['TCK'],
+        showOutgoing: false,
+      }),
     );
     expect(toast.success).toHaveBeenCalledWith('Вигляд списку збережено');
+    expect(s.dirty()).toBe(false);
+  });
+
+  it('порядок і підзаголовки: перетягування, перемикачі, приклад; рядки лишаються на місці', async () => {
+    const { s, el, update } = render();
+    expect(s.orderExample()).toBe(
+      'Без підзаголовків; усі особи — за прізвищем, далі за званням, за датою народження',
+    );
+    expect(el.querySelectorAll('[aria-label="Порядок осіб"] li')).toHaveLength(3);
+    expect(el.querySelectorAll('[aria-label="Рівні підзаголовків"] [role="switch"]')).toHaveLength(
+      3,
+    );
+
+    s.toggleGrouping({ value: 'DEPARTMENT', on: true });
+    s.toggleGrouping({ value: 'TCK', on: true });
+    // the switched-on ones nest in the order of the rows
+    expect(s.model()['groupBy']).toEqual(['TCK', 'DEPARTMENT']);
+    // a switched-off row dragged to the top stays there and does not count
+    s.reorderGrouping(['CATEGORY', 'TCK', 'DEPARTMENT']);
+    expect(s.groupingItems().map((i) => i.value)).toEqual(['CATEGORY', 'TCK', 'DEPARTMENT']);
+    expect(s.model()['groupBy']).toEqual(['TCK', 'DEPARTMENT']);
+    s.reorderSort(['RANK', 'NAME', 'BIRTH_DATE']);
+    update();
+    expect(el.querySelector('[data-testid="order-example"]')?.textContent).toContain(
+      'Підзаголовки: ТЦК → Підрозділ; у межах — за званням, далі за прізвищем, за датою народження',
+    );
+    // the first level — «1», a switched-off row — no number
+    const numbers = [
+      ...el.querySelectorAll('[aria-label="Рівні підзаголовків"] li span[aria-hidden="true"]'),
+    ].map((x) => x.textContent?.trim());
+    expect(numbers).toEqual(['–', '1', '2']);
+    s.reset();
+    expect(s.groupingItems().map((i) => i.value)).toEqual(['CATEGORY', 'TCK', 'DEPARTMENT']);
     expect(s.dirty()).toBe(false);
   });
 
@@ -116,12 +156,12 @@ describe('ListSettingsComponent — вигляд списків', () => {
 
   it('інший список зі змінами: «залишитись» / «зберегти» / «не зберігати»', async () => {
     const stay = render({ unsaved: 'stay' });
-    stay.s.setSort('BIRTH_DATE');
+    stay.s.reorderSort(['BIRTH_DATE', 'NAME', 'RANK']);
     await stay.s.selectSection('WOMEN');
     expect(stay.s.section()).toBe('OFFICERS');
     TestBed.resetTestingModule();
     const save = render({ unsaved: 'save' });
-    save.s.setSort('BIRTH_DATE');
+    save.s.reorderSort(['BIRTH_DATE', 'NAME', 'RANK']);
     await save.s.selectSection('WOMEN');
     expect(save.service.save).toHaveBeenCalled();
     expect(save.s.section()).toBe('WOMEN');
@@ -139,11 +179,11 @@ describe('ListSettingsComponent — вигляд списків', () => {
     await s.upload(fileEvent('шаблон.pdf'));
     await s.upload(fileEvent('великий.docx', 3 * 1024 * 1024));
     expect(toast.error).toHaveBeenCalledTimes(2);
-    s.setSort('BIRTH_DATE');
+    s.reorderSort(['BIRTH_DATE', 'NAME', 'RANK']);
     await s.upload(fileEvent('шаблон.docx'));
     expect(service.uploadTemplate).toHaveBeenCalled();
     expect(s.template()).toBeTruthy();
-    expect(s.model()['sort']).toBe('BIRTH_DATE');
+    expect(s.model()['sort']).toEqual(['BIRTH_DATE', 'NAME', 'RANK']);
     await s.removeTemplate();
     expect(service.removeTemplate).toHaveBeenCalled();
     service.uploadTemplate.mockRejectedValueOnce(new Error('У шаблоні невідома мітка'));

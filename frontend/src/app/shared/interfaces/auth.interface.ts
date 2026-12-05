@@ -1,9 +1,10 @@
 /**
  * ADMIN — the main administrator: all legal entities. ENTITY_ADMIN — administrator of one legal entity.
  * DIRECTOR — the head of one legal entity (adds it himself). HR — responsible for the military registration.
+ * ACCOUNTANT — the accountant of one legal entity: its payments and general requisites only, no employees.
  * VENDOR — the system's supplier: sees only the payment page.
  */
-export type UserRole = 'ADMIN' | 'ENTITY_ADMIN' | 'DIRECTOR' | 'HR' | 'VENDOR';
+export type UserRole = 'ADMIN' | 'ENTITY_ADMIN' | 'DIRECTOR' | 'HR' | 'ACCOUNTANT' | 'VENDOR';
 
 export interface AuthUser {
   id: string;

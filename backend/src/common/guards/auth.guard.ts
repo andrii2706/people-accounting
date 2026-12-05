@@ -17,12 +17,18 @@ import { BillingService } from '../../billing/billing.service.js';
 import { blockedMessage } from '../../billing/utils/billing.utils.js';
 import { OfferGateService } from '../../subscriptions/offer-gate.service.js';
 import { SubscriptionGateService } from '../../subscriptions/subscription-gate.service.js';
-import { PLAN_REQUIRED, SUBSCRIPTION_EXPIRED, TERMS_REQUIRED } from '../../subscriptions/subscriptions.constants.js';
+import {
+  PLAN_REQUIRED,
+  SUBSCRIPTION_EXPIRED,
+  SUBSCRIPTION_MANAGERS,
+  TERMS_REQUIRED,
+} from '../../subscriptions/subscriptions.constants.js';
 import { loadEnv } from '../../config/env.js';
 import { passwordExpiresAt } from '../utils/password-policy.utils.js';
 import { User } from '../../users/user.entity.js';
 import type { MaybeAuthenticatedRequest, UserRole } from '../../shared/interfaces/auth.interface.js';
 import {
+  ALLOW_ACCOUNTANT,
   IDENTITY_ROUTE,
   ALLOW_PENDING_PASSWORD,
   ALLOW_PENDING_TERMS,
@@ -32,6 +38,8 @@ import {
   IS_PUBLIC,
   NO_LEGAL_ENTITY,
   PASSWORD_CHANGE_REQUIRED,
+  PAYMENTS_ONLY,
+  PAYMENTS_ONLY_MESSAGE,
   READ_METHODS,
   ROLES,
   SUPPORT_READ_ONLY,
@@ -132,6 +140,12 @@ export class AuthGuard implements CanActivate {
       throw new ForbiddenException('Обліковий запис постачальника має доступ лише до сторінки оплати');
     }
 
+    // the accountant of a legal entity: its payments, its general requisites and his own profile — an allow-list
+    // of routes (@AllowAccountant), never the employees, lists, letters, reports or anything else about people
+    if (user.role === 'ACCOUNTANT' && !allows(ALLOW_ACCOUNTANT)) {
+      throw new ForbiddenException({ statusCode: 403, code: PAYMENTS_ONLY, message: PAYMENTS_ONLY_MESSAGE });
+    }
+
     // everyone except the main administrator (and the vendor, who sees no legal entity data) works inside
     // one legal entity; without it — only the profile and (the director) adding his legal entity
     if (
@@ -157,10 +171,9 @@ export class AuthGuard implements CanActivate {
         throw new ForbiddenException({
           statusCode: 403,
           code: PLAN_REQUIRED,
-          message:
-            user.role === 'HR'
-              ? 'Керівник ще не обрав тариф — зверніться до нього'
-              : 'Оберіть тариф, щоб почати роботу',
+          message: SUBSCRIPTION_MANAGERS.includes(user.role)
+            ? 'Оберіть тариф, щоб почати роботу'
+            : 'Керівник ще не обрав тариф — зверніться до нього',
         });
       }
       if (gate === 'EXPIRED') {

@@ -16,6 +16,7 @@ import { readTable } from './utils/import-reader.utils.js';
 import {
   convertRows,
   fullNameOf,
+  cutImportVos,
   normalizeMilitaryDoc,
   toDtoValues,
   validateValues,
@@ -64,6 +65,9 @@ export class EmployeeImportService {
       }
       // document type changed to electronic on the preview → no number; «АА 123456» typed into the number → split
       normalizeMilitaryDoc(row.values);
+      const notes = [...(row.notes ?? [])];
+      const vosNote = cutImportVos(row.values);
+      if (vosNote) notes.splice(0, notes.length, ...notes.filter((n) => n.field !== 'vos'), vosNote);
       const errors = [...row.issues];
       for (const e of await validateValues(row.values)) {
         if (!errors.some((x) => x.field === e.field)) errors.push(e);
@@ -74,7 +78,7 @@ export class EmployeeImportService {
         if (first !== undefined) errors.push({ field: 'rnokpp', message: `Такий самий РНОКПП у рядку ${first}` });
         else seenRnokpp.set(rnokpp, row.rowNumber);
       }
-      checked.push({ ...row, fullName: fullNameOf(row.values), errors, duplicate: existing(row.values) });
+      checked.push({ ...row, notes, fullName: fullNameOf(row.values), errors, duplicate: existing(row.values) });
     }
     return checked;
   }
@@ -170,7 +174,7 @@ export class EmployeeImportService {
       Стать: ['чоловіча', 'жіноча'],
       'Так / ні': ['так', 'ні'],
       'Тип паспорта': ['ID-картка', 'книжечка'],
-      'Військове звання': [...new Set(RANKS.flatMap((r) => [r.army, r.navy]))],
+      'Військове звання': [...new Set(RANKS.filter((r) => !r.custom).flatMap((r) => [r.army, r.navy]))],
       'Військово-обліковий документ': [...MILITARY_DOCUMENT_TYPES],
       Придатність: [...FITNESS_STATUSES],
       'ТЦК та СП': tcks.map((t) => t.name),

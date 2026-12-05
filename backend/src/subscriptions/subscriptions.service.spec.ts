@@ -4,6 +4,7 @@ import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import { User } from '../users/user.entity.js';
+import { BankTransaction } from './bank-transaction.entity.js';
 import { BillingSettings } from './billing-settings.entity.js';
 import { Invoice } from './invoice.entity.js';
 import { Subscription } from './subscription.entity.js';
@@ -18,6 +19,7 @@ const DIRECTOR = {
   legalEntityId: 'le1',
 } as AuthUser;
 const HR = { ...DIRECTOR, id: 'u-hr', role: 'HR' } as AuthUser;
+const ACCOUNTANT = { ...DIRECTOR, id: 'u-buh', email: 'buh@example.com', role: 'ACCOUNTANT' } as AuthUser;
 const VENDOR = {
   id: 'u-v',
   email: 'vendor@example.com',
@@ -252,5 +254,111 @@ describe('SubscriptionsService: постачальник', () => {
     await expect(service.vendorInvoice(subs().rows[0].id, { months: 1, total: 1 } as never, VENDOR)).rejects.toThrow(
       'Заповніть реквізити',
     );
+  });
+});
+
+describe('SubscriptionsService: «Мої оплати» — хто бачить рахунки й платіжки', () => {
+  async function paidByBank() {
+    await ready();
+    const view = await service.choosePlan(DIRECTOR, 'MONTHLY');
+    const inv = invoices().rows[0] as Invoice;
+    const tx = await w.db.getRepository<BankTransaction>(BankTransaction).save({
+      fingerprint: 'f1',
+      bookedOn: '2026-11-20',
+      amount: 500,
+      payerName: 'ТОВ «Вигадана компанія»',
+      payerCode: '12345678',
+      payerIban: '',
+      purpose: `Оплата за рахунком № ${inv.number}`,
+      docNumber: '715',
+      source: 'api',
+      status: 'MATCHED',
+      invoiceId: inv.id,
+      legalEntityId: 'le1',
+      note: '',
+    } as never);
+    // a payment of another company and an unrecognised one are never shown
+    w.db.getRepository<BankTransaction>(BankTransaction).seed(
+      {
+        id: 't2',
+        fingerprint: 'f2',
+        bookedOn: '2026-11-21',
+        amount: 9,
+        status: 'MATCHED',
+        legalEntityId: 'le2',
+      } as never,
+      {
+        id: 't3',
+        fingerprint: 'f3',
+        bookedOn: '2026-11-21',
+        amount: 7,
+        status: 'UNMATCHED',
+        legalEntityId: 'le1',
+      } as never,
+    );
+    await service.pay(inv as Invoice, { paidAt: '2026-11-20', how: 'bank', txId: (tx as { id: string }).id, by: null });
+    return { invoiceId: view.invoices[0].id, number: inv.number };
+  }
+
+  it('бухгалтер бачить тариф, рахунки й платіжки своєї юрособи — але тариф не обирає', async () => {
+    const { number } = await paidByBank();
+    const view = await service.view(ACCOUNTANT);
+    expect(view).toMatchObject({ canSeePayments: true, canManage: false, paymentStatus: 'PAID', state: 'ACTIVE' });
+    expect(view.invoices).toHaveLength(1);
+    expect(view.payments).toEqual([
+      expect.objectContaining({ amount: 500, docNumber: '715', invoiceNumber: number, bookedOn: '2026-11-20' }),
+    ]);
+    await expect(service.choosePlan(ACCOUNTANT, 'YEARLY')).rejects.toThrow('Тариф обирає керівник');
+    await expect(service.renew(ACCOUNTANT)).rejects.toThrow('Тариф обирає керівник');
+  });
+
+  it('директор бачить те саме; кадровик — лише стан доступу, без рахунків, сум і платіжок', async () => {
+    await paidByBank();
+    const director = await service.view(DIRECTOR);
+    expect(director).toMatchObject({ canSeePayments: true, canManage: true, paymentStatus: 'PAID' });
+    expect(director.payments).toHaveLength(1);
+    const hr = await service.view(HR);
+    expect(hr).toMatchObject({ canSeePayments: false, state: 'ACTIVE', invoices: [], payments: [], plans: [] });
+  });
+
+  it('рахунок для друку / PDF: бухгалтер і директор — так, з платіжкою; кадровик і чужа юрособа — «не знайдено»', async () => {
+    const { invoiceId } = await paidByBank();
+    const detail = await service.invoiceDetail(invoiceId, ACCOUNTANT);
+    expect(detail).toMatchObject({ status: 'PAID', paidHow: 'bank', buyer: { code: '12345678' } });
+    expect(detail.totalInWords).toMatch(/^П.ятсот гривень/);
+    expect(detail.seller.name).toBe('ФОП Вигаданий Постачальник');
+    expect(detail.payments).toHaveLength(1);
+    await expect(service.invoiceDetail(invoiceId, DIRECTOR)).resolves.toBeTruthy();
+    await expect(service.invoiceFile(invoiceId, ACCOUNTANT)).resolves.toBeTruthy();
+    await expect(service.invoiceDetail(invoiceId, HR)).rejects.toThrow('Рахунок не знайдено');
+    await expect(service.invoiceDetail(invoiceId, { ...ACCOUNTANT, legalEntityId: 'le2' })).rejects.toThrow(
+      'Рахунок не знайдено',
+    );
+  });
+
+  it('очікує оплати / прострочено', async () => {
+    await ready();
+    await service.choosePlan(DIRECTOR, 'MONTHLY');
+    // still in the free period, the invoice in its term
+    subs().rows[0].trialUntil = '2099-12-31';
+    invoices().rows[0].dueDate = '2099-12-31';
+    expect((await service.view(ACCOUNTANT)).paymentStatus).toBe('PENDING');
+    invoices().rows[0].dueDate = '2020-01-01';
+    expect((await service.view(ACCOUNTANT)).paymentStatus).toBe('OVERDUE');
+  });
+
+  it('листи про рахунки й оплату — керівникам і бухгалтеру', async () => {
+    w.db.getRepository(User).seed({
+      id: 'u-buh',
+      email: 'buh@example.com',
+      fullName: 'Бухгалтерка Вигадана',
+      role: 'ACCOUNTANT',
+      legalEntityId: 'le1',
+      isActive: true,
+    } as never);
+    await ready();
+    await service.choosePlan(DIRECTOR, 'MONTHLY');
+    const to = sendTo.mock.calls.at(-1)?.[0] as string[];
+    expect(to.sort((a, b) => a.localeCompare(b))).toEqual(['boss@example.com', 'buh@example.com']);
   });
 });

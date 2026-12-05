@@ -1,0 +1,127 @@
+@let i = invoice();
+<div class="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
+  <a
+    routerLink="/account/subscription"
+    class="inline-flex cursor-pointer items-center gap-1.5 text-sm text-muted hover:text-ink"
+  >
+    <ui-icon name="arrowLeft" [size]="16" /> {{ back }}
+  </a>
+  <div class="flex flex-wrap gap-2">
+    <ui-button icon="download" [busy]="docxBusy()" (click)="docx()">Рахунок .docx</ui-button>
+    <ui-button variant="primary" icon="printer" (click)="print()">
+      Друкувати / зберегти PDF
+    </ui-button>
+  </div>
+</div>
+
+<article
+  class="card p-6 text-sm sm:p-8 print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none"
+  aria-labelledby="invoice-h"
+>
+  <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-[140px_1fr]">
+    <dt class="font-semibold">Постачальник</dt>
+    <dd>
+      @for (line of seller(); track $index) {
+        <p [class.font-semibold]="$first">{{ line }}</p>
+      }
+    </dd>
+    <dt class="font-semibold">Платник</dt>
+    <dd>
+      <p class="font-semibold">{{ i.buyer.name }}</p>
+      @if (i.buyer.code) {
+        <p>Код за ЄДРПОУ {{ i.buyer.code }}</p>
+      }
+      <p>{{ i.buyer.address }}{{ i.buyer.phone ? ', тел. ' + i.buyer.phone : '' }}</p>
+    </dd>
+  </dl>
+
+  <header class="my-6 text-center">
+    <h1 id="invoice-h" class="text-xl font-semibold">Рахунок на оплату № {{ i.number }}</h1>
+    <p class="mt-1 text-muted print:text-black">від {{ i.issuedAt | uaDate }}</p>
+  </header>
+
+  <div class="overflow-x-auto">
+    <table class="table-base">
+      <thead>
+        <tr>
+          <th class="w-10">№</th>
+          <th>Послуга</th>
+          <th class="text-right">Кіл-сть</th>
+          <th class="text-right">{{ i.seller.vatPayer ? 'Сума без ПДВ' : 'Сума' }}, грн</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>{{ i.description }}</td>
+          <td class="text-right">1</td>
+          <td class="text-right tabular-nums">{{ money(i.net) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <dl class="mt-4 ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-right">
+    @if (i.seller.vatPayer) {
+      <dt>Разом без ПДВ:</dt>
+      <dd class="tabular-nums">{{ money(i.net) }}</dd>
+      <dt>ПДВ:</dt>
+      <dd class="tabular-nums">{{ money(i.vatAmount) }}</dd>
+    } @else {
+      <dt>Без ПДВ</dt>
+      <dd></dd>
+    }
+    <dt class="font-semibold">Всього до сплати:</dt>
+    <dd class="font-semibold tabular-nums">{{ money(i.total) }}</dd>
+  </dl>
+
+  <p class="mt-4 font-semibold">{{ i.totalInWords }}</p>
+  <p class="mt-3">
+    Період: {{ i.periodFrom | uaDate }} — {{ i.periodTo | uaDate }}. Рахунок дійсний до сплати до
+    {{ i.dueDate | uaDate }}.
+  </p>
+  <p class="mt-1">У призначенні платежу вкажіть: «{{ purpose() }}».</p>
+  @if (i.seller.signerName || i.seller.signerPosition) {
+    <p class="mt-8">
+      Виписав(ла): ____________________ {{ i.seller.signerPosition }} {{ i.seller.signerName }}
+    </p>
+  }
+</article>
+
+<section
+  class="card mt-6 p-5 print:mt-8 print:border-0 print:p-0 print:shadow-none"
+  aria-labelledby="paid-h"
+>
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 id="paid-h" class="font-semibold">Стан оплати:</h2>
+    <span
+      class="font-semibold"
+      [class.text-ok]="i.status === 'PAID'"
+      [class.text-warning]="i.status === 'ISSUED' && !i.overdue"
+      [class.text-danger]="i.overdue"
+      >{{ statusText() }}</span
+    >
+    @if (i.paidAt) {
+      <span class="text-muted print:text-black"
+        >{{ i.paidAt | uaDate }}{{ i.paidHow === 'bank' ? ' · з виписки банку' : '' }}</span
+      >
+    }
+  </div>
+  @if (i.payments.length) {
+    <ul class="mt-3 space-y-1.5">
+      @for (p of i.payments; track p.id) {
+        <li class="text-sm">
+          Платіжка{{ p.docNumber ? ' № ' + p.docNumber : '' }} від {{ p.bookedOn | uaDate }} на
+          {{ money(p.amount) }} грн
+          @if (p.purpose) {
+            <span class="block text-xs text-muted print:text-black">«{{ p.purpose }}»</span>
+          }
+        </li>
+      }
+    </ul>
+  } @else if (i.status === 'PAID') {
+    <p class="mt-2 text-xs text-muted">
+      Оплату позначив постачальник — платіжки у виписці банку модуля немає.
+    </p>
+  }
+</section>

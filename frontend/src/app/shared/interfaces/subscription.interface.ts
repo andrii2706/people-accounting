@@ -88,6 +88,36 @@ export interface InvoiceView {
   buyerName: string;
 }
 
+/**
+ * The payment of the legal entity in one word: PAID — paid, nothing waits; PENDING — an invoice waits, in its term;
+ * OVERDUE — an invoice past its term or the access closed; NONE — nothing to pay yet.
+ */
+export type PaymentStatus = 'PAID' | 'PENDING' | 'OVERDUE' | 'NONE';
+
+/** A payment order of the legal entity («платіжка») from the bank statement, tied to its invoice. */
+export interface PaymentView {
+  id: string;
+  bookedOn: IsoDate;
+  amount: number;
+  /** The number of the payment order in the bank; '' — the bank did not give it. */
+  docNumber: string;
+  purpose: string;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  source: 'api' | 'file';
+}
+
+/** GET /subscription/invoices/:id — one invoice to print / save as PDF, with the payments that paid it. */
+export interface InvoiceDetail extends InvoiceView {
+  description: string;
+  net: number;
+  /** The total in words, as on the .docx. */
+  totalInWords: string;
+  seller: SellerDetails;
+  buyer: BuyerDetails;
+  payments: PaymentView[];
+}
+
 /** GET /subscription — what the client sees on the payment page. */
 export interface SubscriptionView {
   /** The legal entity works by subscription (signed up himself); false — the old flow, nothing to pay here. */
@@ -103,6 +133,11 @@ export interface SubscriptionView {
   invoices: InvoiceView[];
   /** The user may choose a plan and issue invoices (the director / the entity administrator). */
   canManage: boolean;
+  /** The user sees the invoices and the payment orders (the heads, the accountant); false — only the state (HR). */
+  canSeePayments: boolean;
+  paymentStatus: PaymentStatus;
+  /** The payment orders matched to the invoices of the legal entity, the newest first. */
+  payments: PaymentView[];
   /** The vendor has filled in the requisites — invoices can be issued. */
   sellerReady: boolean;
   /** The bank is read by itself twice a working day — a payment shows up without anybody. */

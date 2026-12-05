@@ -10,15 +10,26 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Max,
   MaxLength,
-  Min,
+  ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { IsIsoDate, Rule } from '../common/validators/validators.js';
 import { MAX_LENGTH, MESSAGE, PATTERN } from '../military/employee-rules.js';
-import type { MaritalStatus, FamilyRelation, ChangeType } from '../shared/interfaces/dictionary.interface.js';
+import type {
+  MaritalStatus,
+  FamilyRelation,
+  ChangeType,
+  CompositionKey,
+} from '../shared/interfaces/dictionary.interface.js';
+import {
+  CUSTOM_RANK_COMPOSITIONS,
+  isConscriptRank,
+  isOfficerRank,
+  RANK_CODES,
+  RANK_OTHER_CODE,
+} from '../military/ranks.js';
 import { DateField } from '../common/validators/validators.js';
 import { EmployeeStr } from './utils/employee-dto.utils.js';
 import { FAMILY_RELATIONS } from './employees.constants.js';
@@ -233,19 +244,38 @@ export class CreateEmployeeDto {
   @IsOptional()
   @ValidateIf((o: CreateEmployeeDto) => o.rankCode !== null)
   @IsInt({ message: 'Невідоме звання' })
-  @Min(0, { message: 'Невідоме звання' })
-  @Max(22, { message: 'Невідоме звання' })
+  @IsIn(RANK_CODES, { message: 'Невідоме звання' })
   rankCode?: number | null;
+
+  /** «Інше звання»: the title as written in the document — required with that rank, cleared with any other. */
+  @ValidateIf((o: CreateEmployeeDto) => o.rankCode === RANK_OTHER_CODE)
+  @ValidateBy({
+    name: 'rankCustom',
+    validator: {
+      validate: (v: unknown) => typeof v === 'string' && !!v.trim() && v.trim().length <= MAX_LENGTH.rankCustom,
+      defaultMessage: (args) =>
+        typeof args?.value === 'string' && args.value.trim().length > MAX_LENGTH.rankCustom
+          ? MESSAGE.tooLong(MAX_LENGTH.rankCustom)
+          : 'Вкажіть звання, як у документі',
+    },
+  })
+  rankCustom?: string | null;
+
+  /** «Інше звання»: its composition — required with that rank, cleared with any other. */
+  @ValidateIf((o: CreateEmployeeDto) => o.rankCode === RANK_OTHER_CODE)
+  @IsIn(CUSTOM_RANK_COMPOSITIONS, { message: 'Оберіть склад' })
+  rankCustomComposition?: CompositionKey | null;
 
   @IsOptional() @IsBoolean() navy?: boolean;
   @EmployeeStr('vos')
   @Rule((v: string, dto) => {
     const r = rankOf(dto);
-    return r === null || r === undefined || r < 12 || PATTERN.vosOfficer.test(v);
+    return !r || !isOfficerRank(r) || PATTERN.vosOfficer.test(v);
   }, MESSAGE.vosOfficer)
   @Rule((v: string, dto) => {
     const r = rankOf(dto);
-    return r === null || r === undefined || r === 0 || r >= 12 || PATTERN.vosOther.test(v);
+    // a longer VOS of a soldier / sergeant is accepted and cut to its first 3 characters on save
+    return !r || isConscriptRank(r) || isOfficerRank(r) || PATTERN.vosOther.test(v);
   }, MESSAGE.vosOther)
   vos?: string;
   @EmployeeStr('trainingProfile') trainingProfile?: string;

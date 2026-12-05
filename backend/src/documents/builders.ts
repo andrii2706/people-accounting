@@ -69,7 +69,7 @@ import { inventoryAddress } from './utils/postal-address.utils.js';
 import { estimatePages, lineHeight, textLines } from './utils/page-estimate.utils.js';
 import type { ListSection } from '../shared/interfaces/dictionary.interface.js';
 import type { ListColumnKey } from '../shared/interfaces/list-settings.interface.js';
-import { formColumnNumbers } from '../reports/lists/utils/list-layout.utils.js';
+import { formColumnNumbers, openedLevels } from '../reports/lists/utils/list-layout.utils.js';
 import type {
   NoticeSnapshot,
   CellSpec,
@@ -418,7 +418,14 @@ function inventoryForm(input: InventoryInput, w: number): (Paragraph | Table)[] 
     p('', { size: 6 }),
     twoColumns(
       [
-        p('______________________', { size: 11 }),
+        // the head signs for the sender: his position and «Ім’я ПРІЗВИЩЕ» beside the line (requisites format it)
+        p(
+          [input.org.headPosition, '______________', input.org.headName]
+            .map((t) => (t ?? '').trim())
+            .filter(Boolean)
+            .join('  ') || '______________________',
+          { size: 11 },
+        ),
         hint('(підпис)', 'left'),
         p('', { size: 6 }),
         p('Перевірив  ______________________', { size: 11 }),
@@ -482,7 +489,8 @@ export function changeNoticeInventoryItems(
   const annex = notices.length === 1 ? 'з додатком' : 'з додатками';
   return [
     {
-      name: `Лист від ${formatUa(letter.date)} р. № ${letter.number} щодо повідомлення про зміну облікових даних ${people.size === 1 ? 'працівника' : 'працівників'} ${annex}`,
+      // the subject first, then the date and the number — as the letter itself is named
+      name: `Лист щодо повідомлення про зміну облікових даних ${people.size === 1 ? 'працівника' : 'працівників'} від ${formatUa(letter.date)} р. № ${letter.number} ${annex}`,
       copies: 1,
       sheets: String(1 + notices.length),
     },
@@ -527,6 +535,26 @@ export function evodItem(person: ReconciliationPerson): string {
   return `Військово-обліковий документ в електронній формі ${upperName(person)}${when}`;
 }
 
+/**
+ * Form 107 of a reconciliation — one item: «Лист щодо звірки облікових даних від … № … з додатками», the sheets of
+ * the letter and of every copy of its attachments together; a list printed by an own Word template has no known
+ * sheets — then the sheets are left for the pen.
+ */
+export function reconciliationInventoryItem(
+  ref: string,
+  coverSheets: number,
+  attachments: readonly { copies: number; sheets?: string }[],
+): InventoryItem {
+  const annex = attachments.length === 1 ? 'з додатком' : 'з додатками';
+  const known = attachments.every((a) => /^\d+$/.test(a.sheets ?? ''));
+  const sheets = coverSheets + attachments.reduce((sum, a) => sum + a.copies * Number(a.sheets || 0), 0);
+  return {
+    name: `Лист щодо звірки облікових даних ${ref}${attachments.length ? ` ${annex}` : ''}`,
+    copies: 1,
+    sheets: known ? String(sheets) : '',
+  };
+}
+
 /** The attachments of the cover letter: the extracts (2 copies) and the eВОД of every person (1 copy). */
 export function reconciliationAttachments(input: Pick<ReconciliationInput, 'sections' | 'people' | 'extract'>) {
   return [
@@ -558,10 +586,8 @@ export async function buildReconciliation(input: ReconciliationInput): Promise<B
       org,
       tck,
       declaredValue: input.declaredValue,
-      items: [
-        { name: `Лист щодо звірки облікових даних ${ref}`, copies: 1, sheets: String(coverSheets(input)) },
-        ...text.attachments.map((a) => ({ name: a.name, copies: a.copies, sheets: a.sheets })),
-      ],
+      // one item: the letter with its attachments (the extracts and the eВОД are not listed — no names on the inventory)
+      items: [reconciliationInventoryItem(ref, coverSheets(input), text.attachments)],
     });
     return render([post], `Опис вкладення ${letter.number}`);
   }
@@ -677,6 +703,16 @@ const LIST_HEADER_SIZE = 7;
 const LIST_FOOTER_SIZE = 9;
 
 /**
+ * How a sub-heading of a list looks by its level: one level — bold, as always; nested — the outer one bold and
+ * centred, a bit larger, the second bold, the third italic.
+ */
+export function listHeadingLook(level: number, depth: number): Pick<CellSpec, 'bold' | 'italics' | 'align' | 'size'> {
+  if (depth > 1 && level === 0) return { bold: true, align: 'center', size: LIST_TEXT_SIZE + 1 };
+  if (level >= 2) return { italics: true, size: LIST_TEXT_SIZE };
+  return { bold: true, size: LIST_TEXT_SIZE };
+}
+
+/**
  * One list as it is printed: the heading lines, the table (the columns by the settings, numbered as in the form)
  * and the signers — the same model for the document and for counting its sheets.
  */
@@ -696,8 +732,16 @@ function listModel(
   const centered = new Set([0, 4]);
   const size = LIST_TEXT_SIZE;
   const body: CellSpec[][] = [];
+  const depth = part?.layout.groups[0]?.levels.length ?? 0;
+  let previous: string[] | null = null;
   for (const group of part?.layout.groups ?? []) {
-    if (group.title) body.push([{ text: group.title, bold: true, colSpan: indexes.length, size, keepNext: true }]);
+    // nested sub-headings: every level that changes opens a heading of its own look
+    for (const level of openedLevels(group.levels, previous)) {
+      body.push([
+        { text: group.levels[level], colSpan: indexes.length, keepNext: true, ...listHeadingLook(level, depth) },
+      ]);
+    }
+    previous = group.levels;
     for (const row of group.rows) {
       body.push(
         row.map((text, c) => ({ text, size, align: centered.has(indexes[c]) ? ('center' as const) : undefined })),

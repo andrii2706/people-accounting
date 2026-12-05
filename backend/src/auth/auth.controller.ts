@@ -16,6 +16,7 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuditService } from '../audit/audit.service.js';
 import {
+  AllowAccountant,
   AllowPendingPasswordChange,
   AllowPendingTerms,
   AllowUnassigned,
@@ -206,6 +207,7 @@ export class AuthController {
     return { user: current && { ...(await withAddress(current)), via } };
   }
 
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingPasswordChange()
   @AllowPendingTerms()
@@ -222,6 +224,7 @@ export class AuthController {
    * What the account may do in this module right now — for the portal: it opens even when the module is closed
    * and shows why (the password, the offer, the payment) and where to fix it.
    */
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingPasswordChange()
   @AllowPendingTerms()
@@ -248,6 +251,7 @@ export class AuthController {
           passwordExpired: !!expires && expires <= new Date(),
           termsAccepted: current.termsAccepted !== false,
           manages: SUBSCRIPTION_MANAGERS.includes(current.role),
+          paysInvoices: current.role === 'ACCOUNTANT',
           subscription: current.legalEntityId ? await this.subscriptions.gate(current.legalEntityId) : 'OK',
           billing: gate,
           paymentContact: contact,
@@ -257,6 +261,7 @@ export class AuthController {
   }
 
   /** Change own password. All other sessions of the user are terminated. */
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingPasswordChange()
   @AllowPendingTerms()
@@ -298,6 +303,7 @@ export class AuthController {
   }
 
   /** Own account: is the code from the app on, how many recovery codes are left. */
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingTerms()
   @AllowUnpaid()
@@ -308,6 +314,7 @@ export class AuthController {
   }
 
   /** Own account: a new secret for the app — after the password once more. */
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingTerms()
   @AllowUnpaid()
@@ -319,6 +326,7 @@ export class AuthController {
     return this.mfa.beginOwn(user.id, dto.password);
   }
 
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingTerms()
   @AllowUnpaid()
@@ -333,6 +341,7 @@ export class AuthController {
   }
 
   /** Own account: turn the code off — only where the role does not require it. */
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingTerms()
   @AllowUnpaid()
@@ -347,6 +356,7 @@ export class AuthController {
   }
 
   /** Own account: ten new recovery codes; the old ones stop working. */
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingTerms()
   @AllowUnpaid()

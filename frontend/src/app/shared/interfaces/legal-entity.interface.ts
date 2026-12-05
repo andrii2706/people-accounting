@@ -2,6 +2,25 @@ import type { NotificationStatus } from './organization.interface';
 import type { EntityQuota } from './report.interface';
 
 /** A legal entity of the client in the list: requisites, the head and the responsible person. */
+/**
+ * GET /legal-entities/mine — the general requisites of the own legal entity, read-only (the accountant's «Юридична
+ * особа»): no people but its head, no counts, no quota, no settings.
+ */
+export interface LegalEntityInfo {
+  id: string;
+  fullName: string;
+  shortName: string;
+  edrpou: string;
+  address: string;
+  postalCode: string;
+  phone: string;
+  email: string;
+  headPosition: string;
+  headName: string;
+  /** Pays for the access in this module (otherwise — a separate agreement or the portal). */
+  billingRequired: boolean;
+}
+
 export interface LegalEntitySummary {
   id: string;
   fullName: string;

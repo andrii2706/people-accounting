@@ -6,6 +6,7 @@ export const ALLOW_VENDOR = 'allowVendor';
 export const ALLOW_UNASSIGNED = 'allowUnassigned';
 export const ALLOW_PENDING_TERMS = 'allowPendingTerms';
 export const ALLOW_UNPAID = 'allowUnpaid';
+export const ALLOW_ACCOUNTANT = 'allowAccountant';
 /** The sign-in service of the whole domain: any account, whatever applications it has. */
 export const IDENTITY_ROUTE = 'identityRoute';
 
@@ -15,6 +16,9 @@ export const SUPPORT_READ_ONLY = 'Сервісний доступ — лише �
 
 /** Error code that makes the frontend open the change-password page. */
 export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
+/** Error code: the accountant opened something other than the payments / the requisites of his legal entity. */
+export const PAYMENTS_ONLY = 'PAYMENTS_ONLY';
+export const PAYMENTS_ONLY_MESSAGE = 'Бухгалтер має доступ лише до оплати та загальних реквізитів юрособи';
 /** Error code: the account is not bound to a legal entity yet (the director adds his legal entity first). */
 export const NO_LEGAL_ENTITY = 'NO_LEGAL_ENTITY';
 

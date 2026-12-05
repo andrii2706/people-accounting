@@ -23,23 +23,14 @@
     [value]="tckId()"
     (valueChange)="tckId.set($event)"
   />
-  @if (needsEntity()) {
-    <ui-button
-      [disabled]="true"
-      title="Оберіть юридичну особу — відомість формується від її імені"
-      icon="download"
-    >
-      .docx
-    </ui-button>
-  } @else {
+  @if (!needsEntity()) {
     <a uiButton="secondary" [href]="downloadUrl()" download><ui-icon name="download" /> .docx</a>
   }
-  @if (auth.canEdit()) {
+  @if (auth.canEdit() && !needsEntity()) {
     <ui-button
       variant="primary"
       [busy]="busy()"
-      [disabled]="busy() || needsEntity()"
-      [title]="needsEntity() ? 'Оберіть юридичну особу' : ''"
+      [disabled]="busy()"
       (click)="register()"
       icon="mail"
     >
@@ -47,6 +38,44 @@
     </ui-button>
   }
 </ui-page-header>
+
+@if (needsEntity()) {
+  <section class="card mb-4 overflow-x-auto" aria-labelledby="per-entity-title">
+    <div class="px-4 pt-4 sm:px-5">
+      <h2 id="per-entity-title" class="text-base font-semibold">Документи за юридичними особами</h2>
+      <p class="mt-1 text-sm text-muted">
+        Відомість складається від імені юридичної особи — у кожної свій документ і свій лист. Нижче
+        — зведені цифри всіх юридичних осіб.
+      </p>
+    </div>
+    @if (perEntity(); as list) {
+      <table class="table-base mt-2">
+        <thead>
+          <tr>
+            <th title="Юридична особа">Юрособа</th>
+            <th class="w-32" title="Код ЄДРПОУ">ЄДРПОУ</th>
+            <th class="w-24 text-right" title="Осіб у відомості (рядки 1 і 2)">Осіб</th>
+            <th class="w-14"><span class="sr-only">Дії</span></th>
+          </tr>
+        </thead>
+        <tbody [class.opacity-50]="isLoading()">
+          @for (r of list; track r.id) {
+            <tr>
+              <td>{{ r.name }}</td>
+              <td class="font-mono tabular-nums">{{ r.edrpou }}</td>
+              <td class="text-right tabular-nums">{{ r.total ?? '—' }}</td>
+              <td class="text-right">
+                <ui-menu [actions]="entityActions(r)" [label]="'Дії: ' + r.name" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <div class="p-4 sm:p-5"><ui-skeleton-list [rows]="3" /></div>
+    }
+  </section>
+}
 
 <div class="card overflow-x-auto">
   <table class="table-base">

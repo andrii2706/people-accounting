@@ -7,6 +7,7 @@ import { LettersService } from '../../../shared/services/letters.service';
 import { employeeDetails } from '../../../testing/fixtures.testing';
 import { renderPage, submitEvent } from '../../../testing/page.testing';
 import { EmployeeFormComponent } from './employee-form.component';
+import { MESSAGE } from '../../../shared/validators/employee-rules';
 
 type Model = Record<string, unknown> & {
   familyMembers: unknown[];
@@ -335,7 +336,7 @@ const RANKS = [
     army: 'рядовий (призовник)',
     navy: 'матрос',
     ageLimit: 60,
-    composition: 'C',
+    composition: 'CONSCRIPT',
     compositionLabel: 'призовники',
   },
   {
@@ -343,7 +344,7 @@ const RANKS = [
     army: 'сержант',
     navy: 'старшина 2 статті',
     ageLimit: 60,
-    composition: 'S',
+    composition: 'JUNIOR_NCO',
     compositionLabel: 'сержанти',
   },
   {
@@ -351,7 +352,7 @@ const RANKS = [
     army: 'лейтенант',
     navy: 'лейтенант',
     ageLimit: 60,
-    composition: 'O',
+    composition: 'JUNIOR_OFFICER',
     compositionLabel: 'офіцери',
   },
 ];
@@ -407,5 +408,148 @@ describe('EmployeeFormComponent — усі вкладки', () => {
     update();
     expect(s.relationLabel('WIFE')).toBe('Дружина');
     expect(el.textContent).toContain('Примітки');
+  });
+});
+
+/** The ranks the rules are checked with: current, old titles (with their equivalents) and «Інше звання». */
+const RULE_RANKS = [
+  {
+    code: 0,
+    army: 'призовник',
+    navy: 'призовник',
+    ageLimit: 60,
+    composition: 'CONSCRIPT',
+    compositionLabel: 'призовник',
+  },
+  {
+    code: 2,
+    army: 'солдат',
+    navy: 'матрос',
+    ageLimit: 60,
+    composition: 'PRIVATE',
+    compositionLabel: 'рядовий склад',
+  },
+  {
+    code: 21,
+    army: 'генерал-лейтенант',
+    navy: 'віце-адмірал',
+    ageLimit: 65,
+    composition: 'HIGHER_OFFICER',
+    compositionLabel: 'вищий офіцерський склад',
+  },
+  {
+    code: -1,
+    army: 'рядовий',
+    navy: 'матрос',
+    ageLimit: 60,
+    composition: 'PRIVATE',
+    compositionLabel: 'рядовий склад',
+    legacy: true,
+    equivalent: 2,
+  },
+  {
+    code: -6,
+    army: 'генерал-полковник',
+    navy: 'генерал-полковник',
+    ageLimit: 65,
+    composition: 'HIGHER_OFFICER',
+    compositionLabel: 'вищий офіцерський склад',
+    legacy: true,
+    equivalent: 21,
+  },
+  {
+    code: -99,
+    army: 'інше звання',
+    navy: 'інше звання',
+    ageLimit: 60,
+    composition: 'PRIVATE',
+    compositionLabel: '',
+    legacy: true,
+    custom: true,
+  },
+];
+
+type FieldState = () => { errors: () => { message?: string }[]; disabled: () => boolean };
+type RuleState = State & {
+  isOfficer: () => boolean;
+  isCustomRank: () => boolean;
+  rankHint: () => string;
+  vosHint: () => string;
+  rankOptions: () => { value: string; label: string; group?: string }[];
+  f: Record<string, FieldState>;
+};
+
+describe('EmployeeFormComponent — чинні й старі звання, «Інше звання»', () => {
+  const ruleDictionaries = () => ({
+    provide: DictionariesService,
+    useValue: {
+      ...dictionariesStub(),
+      ranks: () => RULE_RANKS,
+      rank: (code: number) => RULE_RANKS.find((r) => r.code === code),
+    },
+  });
+  const setup = (patch: Record<string, unknown>) => {
+    const { s, update } = render({}, [ruleDictionaries()]);
+    const r = s as unknown as RuleState;
+    r.model.update((m) => ({ ...m, gender: 'M', militaryRegistered: true, ...patch }));
+    update();
+    const errors = (key: string) =>
+      r.f[key]()
+        .errors()
+        .map((e) => e.message);
+    return { r, errors };
+  };
+
+  it('список — дві групи: чинні звання, старі звання з «Іншим званням» в кінці', () => {
+    const { r } = setup({});
+    const options = r.rankOptions();
+    expect(options.map((o) => [o.label, o.group])).toEqual([
+      ['призовник', 'Чинні звання'],
+      ['солдат', 'Чинні звання'],
+      ['генерал-лейтенант', 'Чинні звання'],
+      ['рядовий', 'Старі звання (з документів)'],
+      ['генерал-полковник', 'Старі звання (з документів)'],
+      ['Інше звання…', 'Старі звання (з документів)'],
+    ]);
+  });
+
+  it('генерал-полковник — офіцер: ВОС 6 цифр, профіль підготовки відкритий', () => {
+    const { r, errors } = setup({ rankCode: '-6', vos: '837' });
+    expect(r.isOfficer()).toBe(true);
+    expect(errors('vos')).toContain(MESSAGE.vosOfficer);
+    expect(r.f['trainingProfile']().disabled()).toBe(false);
+    expect(r.rankHint()).toBe('вищий офіцерський склад; тепер — генерал-лейтенант');
+    r.model.update((m) => ({ ...m, vos: '021101' }));
+    expect(errors('vos')).toEqual([]);
+  });
+
+  it('рядовий — рядовий склад: ВОС 6 цифр приймається й зберігається як 3', () => {
+    const { r, errors } = setup({ rankCode: '-1', vos: '999097' });
+    expect(r.isOfficer()).toBe(false);
+    expect(r.rankHint()).toBe('рядовий склад; тепер — солдат');
+    expect(errors('vos')).toEqual([]);
+    expect(r.vosHint()).toContain('«999»');
+    expect(r.f['trainingProfile']().disabled()).toBe(true);
+  });
+
+  it('«Інше звання»: назва й склад обов’язкові; офіцерський склад — офіцер', () => {
+    const { r, errors } = setup({ rankCode: '-99' });
+    expect(r.isCustomRank()).toBe(true);
+    expect(errors('rankCustom')).toEqual(['Вкажіть звання, як у документі']);
+    expect(errors('rankCustomComposition')).toEqual(['Оберіть склад']);
+    r.model.update((m) => ({
+      ...m,
+      rankCustom: 'полковник юстиції',
+      rankCustomComposition: 'SENIOR_OFFICER',
+    }));
+    expect(errors('rankCustom')).toEqual([]);
+    expect(r.isOfficer()).toBe(true);
+    expect(r.rankHint()).toBe('старший офіцерський склад');
+    r.model.update((m) => ({ ...m, rankCustomComposition: 'SENIOR_NCO', vos: '999097' }));
+    expect(r.isOfficer()).toBe(false);
+    expect(r.vosHint()).toContain('«999»');
+    // another rank — the fields are not asked
+    r.model.update((m) => ({ ...m, rankCode: '2', rankCustom: '' }));
+    expect(errors('rankCustom')).toEqual([]);
   });
 });

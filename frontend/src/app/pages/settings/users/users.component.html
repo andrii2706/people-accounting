@@ -210,14 +210,21 @@
               }
             </td>
             <td>
-              <input
-                type="checkbox"
-                class="size-4 cursor-pointer accent-brand-600"
-                [attr.aria-label]="'Нагадування на пошту для ' + u.fullName"
-                [checked]="u.notify ?? true"
-                [disabled]="!u.isActive || !canManage(u)"
-                (change)="setNotify(u, $any($event.target).checked)"
-              />
+              @if (u.role === 'ACCOUNTANT') {
+                <!-- the reminders are about the employees: the accountant never gets them -->
+                <span class="text-faint" title="Бухгалтер не отримує нагадувань про працівників"
+                  >—</span
+                >
+              } @else {
+                <input
+                  type="checkbox"
+                  class="size-4 cursor-pointer accent-brand-600"
+                  [attr.aria-label]="'Нагадування на пошту для ' + u.fullName"
+                  [checked]="u.notify ?? true"
+                  [disabled]="!u.isActive || !canManage(u)"
+                  (change)="setNotify(u, $any($event.target).checked)"
+                />
+              }
             </td>
             <td class="text-right">
               @if (canManage(u)) {
@@ -268,8 +275,8 @@
       label="Роль"
       [hint]="
         auth.isAdmin()
-          ? 'Адміністратор юрособи й директор керують своєю юрособою; відповідальний — веде облік'
-          : 'Відповідальний веде облік; директор ще й керує юрособою та її користувачами'
+          ? 'Адміністратор юрособи й директор керують своєю юрособою; відповідальний — веде облік; бухгалтер — лише оплата, без працівників'
+          : 'Відповідальний веде облік; директор ще й керує юрособою та її користувачами; бухгалтер бачить лише оплату й реквізити — без працівників'
       "
     >
       <ui-select ariaLabel="Роль" [options]="roleOptions()" [formField]="$any(userForm.role)" />

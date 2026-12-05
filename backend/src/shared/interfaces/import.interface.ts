@@ -45,6 +45,8 @@ export interface ImportRow {
   values: ImportValues;
   /** Problems found while reading the file (e.g. an unknown rank) — kept until the user edits the field. */
   issues: FieldError[];
+  /** What the check changed in the values (the VOS of a soldier cut to 3 digits) — shown, does not block. */
+  notes?: FieldError[];
 }
 
 export interface ImportContext {

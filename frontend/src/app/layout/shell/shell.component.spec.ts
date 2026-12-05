@@ -17,7 +17,7 @@ import { ShellComponent } from './shell.component';
 let inbox: Record<string, unknown>;
 let logout: ReturnType<typeof vi.fn>;
 
-function render(baseHref = '/oblik/', auth: Record<string, unknown> = {}) {
+function render(baseHref = '/oblik/', auth: Record<string, unknown> = {}, billingRequired = false) {
   logout = vi.fn();
   inbox = {
     items: signal<InboxItem[]>([]),
@@ -62,7 +62,13 @@ function render(baseHref = '/oblik/', auth: Record<string, unknown> = {}) {
           secondsLeft: () => null,
         },
       },
-      { provide: AccountService, useValue: new Proxy({}, { get: () => () => false }) },
+      {
+        provide: AccountService,
+        useValue: new Proxy(
+          {},
+          { get: (_t, key) => () => (key === 'billingRequired' ? billingRequired : false) },
+        ),
+      },
       {
         provide: PlatformLocation,
         useValue: {
@@ -138,14 +144,32 @@ describe('ShellComponent — оболонка «Військового облі�
     ).toEqual([]);
   });
 
-  it('«Оплата» в меню: керівник — завжди; кадровик — лише коли юрособа платить у модулі', () => {
-    const titles = (auth: Record<string, unknown> = {}) => {
+  it('«Мої оплати» в меню: директор і адмін юрособи — так; кадровик — ні, навіть коли юрособа платить тут', () => {
+    const groups = (auth: Record<string, unknown> = {}, billingRequired = false) => {
       TestBed.resetTestingModule();
-      return internals<State>(render('/oblik/', auth).fixture.componentInstance)
-        .navGroups()
-        .map((g) => g.title);
+      const { fixture } = render('/oblik/', auth, billingRequired);
+      return internals<State>(fixture.componentInstance).navGroups();
     };
+    const titles = (auth: Record<string, unknown> = {}) => groups(auth).map((g) => g.title);
+    // HR: the payments are not his — not even when the legal entity pays in the module
     expect(titles()).not.toContain('Юрособа');
+    expect(groups({}, true).map((g) => g.title)).not.toContain('Юрособа');
+    const director = groups({
+      user: () => ({ id: 'u2', fullName: 'Директор', role: 'DIRECTOR', legalEntityId: 'le1' }),
+    });
+    expect(director.find((g) => g.title === 'Юрособа')?.items).toEqual([
+      expect.objectContaining({ path: '/account/subscription', label: 'Мої оплати' }),
+    ]);
+    expect(
+      titles({
+        user: () => ({
+          id: 'u4',
+          fullName: 'Адмін юрособи',
+          role: 'ENTITY_ADMIN',
+          legalEntityId: 'le1',
+        }),
+      }),
+    ).toContain('Юрособа');
     expect(
       titles({
         user: () => ({ id: 'u2', fullName: 'Директор', role: 'DIRECTOR', legalEntityId: 'le1' }),

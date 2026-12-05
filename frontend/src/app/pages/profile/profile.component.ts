@@ -38,9 +38,14 @@ export class ProfileComponent {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
 
-  /** E-mail reminders on / off (not available until the temporary password is changed). */
+  /**
+   * E-mail reminders on / off (not available until the temporary password is changed). They are about the employees —
+   * the accountant never gets them, so he has no such setting.
+   */
   protected readonly preferences = httpResource<UserPreferences>(() =>
-    !this.auth.onboarded() ? undefined : 'api/auth/preferences',
+    !this.auth.onboarded() || this.auth.user()?.role === 'ACCOUNTANT'
+      ? undefined
+      : 'api/auth/preferences',
   );
   protected readonly savingNotify = signal(false);
 
@@ -95,6 +100,7 @@ export class ProfileComponent {
         this.model.set({ currentPassword: '', newPassword: '', confirmPassword: '' });
         this.passwordForm().reset();
         this.toast.success('Пароль змінено. Інші сесії завершено.');
+        // the start of the app (the accountant is taken from it to «Мої оплати» by the guard)
         if (forced) await this.router.navigateByUrl('/');
         return undefined;
       } catch (err) {

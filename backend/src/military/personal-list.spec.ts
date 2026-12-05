@@ -76,6 +76,25 @@ describe('Annex 5 personal lists', () => {
     expect(cells[17]).toContain('вих. № 1');
   });
 
+  it('prints an old title as chosen, «Інше звання» as typed; the VOS of a non-officer — 3 digits', () => {
+    const soldier = personalListCells(employee({ rankCode: -1, vos: '999097' }), '2026-10-27', '');
+    expect([soldier[2], soldier[7]]).toEqual(['рядовий', '999']);
+    expect(personalListCells(employee({ rankCode: 2, vos: '999097' }), '2026-10-27', '')[7]).toBe('999');
+    const general = personalListCells(employee({ rankCode: -6, vos: '999097' }), '2026-10-27', '');
+    expect([general[2], general[7]]).toEqual(['генерал-полковник', '999097']);
+    const other = personalListCells(
+      employee({
+        rankCode: -99,
+        rankCustom: 'капітан медичної служби',
+        rankCustomComposition: 'JUNIOR_OFFICER',
+        vos: '999097',
+      }),
+      '2026-10-27',
+      '',
+    );
+    expect([other[2], other[7]]).toEqual(['капітан медичної служби', '999097']);
+  });
+
   it('leaves rank, specialty, service and mobilization columns empty for conscripts', () => {
     const cells = personalListCells(employee({ rankCode: 0, vos: '' }), '2026-10-27', '');
     expect(cells[1]).toBe('призовник');

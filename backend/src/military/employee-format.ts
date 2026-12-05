@@ -5,7 +5,8 @@
 import { formatUa } from '../common/utils/dates.utils.js';
 import { FAMILY_RELATION_LABELS, maritalStatusLabel } from './dictionaries.js';
 import { compositionText, isConscript, isOfficer } from './military-logic.js';
-import { rankTitle } from './ranks.js';
+import { rankTitleOf } from './ranks.js';
+import { vosForRank } from './utils/vos.utils.js';
 import type { EmployeeFields, MilitaryDocumentFields } from '../shared/interfaces/employee.interface.js';
 
 const join = (parts: Array<string | null | undefined | false>, sep = ', ') =>
@@ -19,8 +20,14 @@ export function fullName(e: Pick<EmployeeFields, 'lastName' | 'firstName' | 'mid
   return join([e.lastName, e.firstName, e.middleName], ' ');
 }
 
-export function rankText(e: Pick<EmployeeFields, 'rankCode' | 'navy'>): string {
-  return rankTitle(e.rankCode, e.navy);
+/** The rank as printed: an old title as chosen, «Інше звання» — the title typed in the card. */
+export function rankText(e: Pick<EmployeeFields, 'rankCode' | 'navy' | 'rankCustom'>): string {
+  return rankTitleOf(e);
+}
+
+/** The VOS as printed: officers — 6 digits, the others — the first 3, conscripts — none. */
+export function vosText(e: Pick<EmployeeFields, 'vos' | 'rankCode' | 'rankCustomComposition'>): string {
+  return vosForRank(e.vos, e);
 }
 
 /** Column 5: register number / RNOKPP. */

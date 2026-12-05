@@ -8,6 +8,7 @@ import {
   missingSellerFields,
   nextPeriod,
   paidUntilAfter,
+  paymentStatus,
   subscriptionState,
   vatSplit,
 } from './subscription.utils.js';
@@ -75,5 +76,32 @@ describe('підписка', () => {
   it('номер рахунку', () => {
     expect(invoiceNumber('ВО', 2026, 7)).toBe('ВО-2026-0007');
     expect(invoiceNumber('', 2026, 12)).toBe('2026-0012');
+  });
+});
+
+describe('paymentStatus — оплачено / очікує оплати / прострочено', () => {
+  const issued = { status: 'ISSUED' as const, overdue: false };
+  const late = { status: 'ISSUED' as const, overdue: true };
+  const paid = { status: 'PAID' as const, overdue: false };
+  const cancelled = { status: 'CANCELLED' as const, overdue: false };
+
+  it('оплачений доступ без рахунку, що чекає, — оплачено', () => {
+    expect(paymentStatus('ACTIVE', [paid, cancelled])).toBe('PAID');
+  });
+
+  it('рахунок у строк — очікує оплати (навіть коли поточний період оплачено)', () => {
+    expect(paymentStatus('ACTIVE', [issued, paid])).toBe('PENDING');
+    expect(paymentStatus('TRIAL', [issued])).toBe('PENDING');
+  });
+
+  it('рахунок після строку або доступ закрито — прострочено', () => {
+    expect(paymentStatus('ACTIVE', [late, paid])).toBe('OVERDUE');
+    expect(paymentStatus('EXPIRED', [])).toBe('OVERDUE');
+    expect(paymentStatus('EXPIRED', [paid])).toBe('OVERDUE');
+  });
+
+  it('пробний період без рахунку чи тариф не обрано — нема чого платити', () => {
+    expect(paymentStatus('TRIAL', [])).toBe('NONE');
+    expect(paymentStatus('NONE', [cancelled])).toBe('NONE');
   });
 });

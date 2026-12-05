@@ -3,7 +3,12 @@ import { inject, PLATFORM_ID } from '@angular/core';
 import { type CanActivateChildFn, type CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { AccountService } from '../services/account.service';
-import { ENTITY_MANAGER_ROLES, MODULE_DENIED_URL } from '../constants/auth.constants';
+import {
+  ACCOUNTANT_HOME,
+  ACCOUNTANT_PROFILE,
+  ENTITY_MANAGER_ROLES,
+  MODULE_DENIED_URL,
+} from '../constants/auth.constants';
 import { hasOblik } from '../utils/modules.utils';
 
 /** Authenticated users only; otherwise — to sign-in with a return URL. */
@@ -88,13 +93,17 @@ export const guestGuard: CanActivateFn = async () => {
   return user ? router.createUrlTree(['/']) : true;
 };
 
-/** Until the temporary password is changed only the profile (password change) is available. */
+/**
+ * Until the temporary password is changed only the profile (password change) is available — the accountant's profile
+ * is in the account area (he never opens the menu of the registration).
+ */
 export const passwordChangeGuard: CanActivateChildFn = async (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const user = await auth.ensureLoaded();
-  if (!user?.mustChangePassword || state.url.startsWith('/profile')) return true;
-  return router.createUrlTree(['/profile']);
+  const profile = user?.role === 'ACCOUNTANT' ? ACCOUNTANT_PROFILE : '/profile';
+  if (!user?.mustChangePassword || state.url.startsWith(profile)) return true;
+  return router.createUrlTree([profile]);
 };
 
 /** The staff area (personal data) — not for the vendor account: it is sent to its payment page. */
@@ -103,6 +112,18 @@ export const staffGuard: CanActivateFn = async () => {
   const router = inject(Router);
   const user = await auth.ensureLoaded();
   return user?.role === 'VENDOR' ? router.createUrlTree(['/vendor']) : true;
+};
+
+/**
+ * The registration (the menu, the employees, the lists, the letters, the print pages) — not for the accountant: he
+ * works with the payments and the requisites in the account area. The server refuses him the rest anyway
+ * (PAYMENTS_ONLY); this keeps him off the pages that would only fail.
+ */
+export const accountantGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const user = await auth.ensureLoaded();
+  return user?.role === 'ACCOUNTANT' ? router.createUrlTree([ACCOUNTANT_HOME]) : true;
 };
 
 /** The payment page — only for the vendor account. */

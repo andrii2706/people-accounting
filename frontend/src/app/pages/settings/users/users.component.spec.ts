@@ -98,6 +98,7 @@ type State = {
   userModel: WritableSignal<Record<string, string>>;
   create: (e: Event) => Promise<void>;
   roleOptions: () => { value: string }[];
+  roleLabel: (role: string) => string;
   lockedIds: () => Set<string>;
   userActions: (u: ManagedUser) => { label: string; run: () => unknown }[];
   startModules: (u: ManagedUser) => void;
@@ -161,6 +162,25 @@ describe('UsersComponent — новий обліковий запис', () => {
       .map((o) => o.value);
     expect(all).toContain('ADMIN');
     expect(own).not.toContain('ADMIN');
+    // the accountant of the legal entity: issued by its director / administrator and by the main administrator
+    expect(own).toEqual(['HR', 'ACCOUNTANT', 'DIRECTOR']);
+    expect(all).toContain('ACCOUNTANT');
+  });
+
+  it('бухгалтер у таблиці — з назвою ролі; створення бухгалтера йде на сервер з роллю ACCOUNTANT', async () => {
+    const { fixture, el } = render();
+    const s = internals<State>(fixture.componentInstance);
+    expect(s.roleLabel('ACCOUNTANT')).toBe('Бухгалтер');
+    expect(el.querySelector('form')?.textContent).toContain('Роль');
+    s.userModel.set({
+      fullName: 'Бухгалтерка Вигадана',
+      email: 'buh@example.com',
+      password: 'Tmp-Pass-2026-q',
+      role: 'ACCOUNTANT',
+      legalEntityId: '',
+    });
+    await s.create(ev());
+    expect(users['create']).toHaveBeenCalledWith(expect.objectContaining({ role: 'ACCOUNTANT' }));
   });
 });
 

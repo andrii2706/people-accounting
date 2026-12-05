@@ -32,7 +32,7 @@ import {
   MARITAL_STATUSES,
   MILITARY_DOCUMENT_TYPES,
 } from '../military/dictionaries.js';
-import { COMPOSITION_LABELS, RANKS } from '../military/ranks.js';
+import { COMPOSITION_LABELS, CUSTOM_RANK_COMPOSITIONS, RANKS } from '../military/ranks.js';
 import { Tck } from './tck.entity.js';
 import { tckPlace, withPlace } from './utils/tck-place.utils.js';
 import { CreateTckDto } from './dictionaries.dto.js';
@@ -55,7 +55,14 @@ export class DictionariesController {
   @Get('dictionaries')
   all() {
     return {
-      ranks: RANKS.map((r) => ({ ...r, compositionLabel: COMPOSITION_LABELS[r.composition] })),
+      // the current ranks (0…22), then the old titles and «Інше звання» (legacy, equivalent, custom)
+      ranks: RANKS.map((r) => ({
+        ...r,
+        legacy: !!r.legacy,
+        compositionLabel: r.custom ? '' : COMPOSITION_LABELS[r.composition],
+      })),
+      /** The compositions «Інше звання» can be chosen with. */
+      rankCompositions: CUSTOM_RANK_COMPOSITIONS.map((value) => ({ value, label: COMPOSITION_LABELS[value] })),
       educationLevels: EDUCATION_LEVELS,
       maritalStatuses: MARITAL_STATUSES,
       militaryDocumentTypes: MILITARY_DOCUMENT_TYPES,

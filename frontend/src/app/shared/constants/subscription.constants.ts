@@ -1,3 +1,4 @@
+import type { NavItem } from '../interfaces/ui.interface';
 import type {
   SignupRejectReason,
   SignupStatementRequest,
@@ -5,6 +6,7 @@ import type {
 } from '../interfaces/auth.interface';
 import type {
   InvoiceStatus,
+  PaymentStatus,
   PlanCode,
   SellerDetails,
   SubscriptionState,
@@ -18,8 +20,41 @@ export const TERMS_REQUIRED = 'TERMS_REQUIRED';
 export const PLAN_REQUIRED = 'PLAN_REQUIRED';
 export const SUBSCRIPTION_EXPIRED = 'SUBSCRIPTION_EXPIRED';
 
-/** Who chooses the plan and pays — they see «Оплата» in the menu always. */
+/** Who chooses the plan and pays — they see «Мої оплати» in the menu always. */
 export const SUBSCRIPTION_MANAGER_ROLES: UserRole[] = ['ENTITY_ADMIN', 'DIRECTOR'];
+
+/**
+ * Who sees the invoices and the payment orders of the legal entity (the server checks the same): the heads and the
+ * accountant. HR sees only whether the access is open — no «Мої оплати» in the menu.
+ */
+export const PAYMENT_VIEWER_ROLES: UserRole[] = [...SUBSCRIPTION_MANAGER_ROLES, 'ACCOUNTANT'];
+
+/** The menu item and the title of the payment page. */
+export const PAYMENTS_PAGE_TITLE = 'Мої оплати';
+
+/** The sections of the accountant (tabs of the account area): he never opens the registration. */
+export const ACCOUNTANT_NAV: NavItem[] = [
+  { path: '/account/subscription', label: PAYMENTS_PAGE_TITLE, icon: 'file' },
+  { path: '/account/entity', label: 'Юридична особа', icon: 'building' },
+  { path: '/account/profile', label: 'Профіль', icon: 'user' },
+  { path: '/account/accessibility', label: 'Доступність', icon: 'accessibility' },
+];
+
+/** The payment of the legal entity in one word (the badge at the top of «Мої оплати»). */
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  PAID: 'оплачено',
+  PENDING: 'очікує оплати',
+  OVERDUE: 'прострочено',
+  NONE: 'нічого сплачувати',
+};
+
+/** What the status means, under the badge. */
+export const PAYMENT_STATUS_HINTS: Record<PaymentStatus, string> = {
+  PAID: 'Доступ оплачено, рахунків до сплати немає.',
+  PENDING: 'Є рахунок до сплати — строк оплати ще не минув.',
+  OVERDUE: 'Строк оплати минув або доступ призупинено — оплатіть рахунок.',
+  NONE: 'Рахунків до сплати немає.',
+};
 
 export const PLAN_LABELS: Record<PlanCode, string> = {
   MONTHLY: 'Місячний',

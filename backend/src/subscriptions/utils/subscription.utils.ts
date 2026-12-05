@@ -1,6 +1,8 @@
 import { addDays, addMonths, daysBetween } from '../../common/utils/dates.utils.js';
 import type { IsoDate } from '../../shared/interfaces/common.interface.js';
 import type {
+  InvoiceView,
+  PaymentStatus,
   SellerDetails,
   SubscriptionGate,
   SubscriptionState,
@@ -14,6 +16,21 @@ export function subscriptionState(terms: SubscriptionTerms | null, today: IsoDat
   if (terms.paidUntil && terms.paidUntil >= today) return 'ACTIVE';
   if (terms.trialUntil >= today) return 'TRIAL';
   return 'EXPIRED';
+}
+
+/**
+ * The payment of the legal entity in one word: an unpaid invoice past its term (or the access closed) — OVERDUE;
+ * an unpaid invoice in its term — PENDING; the access paid — PAID; otherwise (the free period without an invoice,
+ * no plan) — NONE.
+ */
+export function paymentStatus(
+  state: SubscriptionState,
+  invoices: readonly Pick<InvoiceView, 'status' | 'overdue'>[],
+): PaymentStatus {
+  const open = invoices.filter((i) => i.status === 'ISSUED');
+  if (state === 'EXPIRED' || open.some((i) => i.overdue)) return 'OVERDUE';
+  if (open.length) return 'PENDING';
+  return state === 'ACTIVE' ? 'PAID' : 'NONE';
 }
 
 /** What the guard lets through for a legal entity that works by subscription. */

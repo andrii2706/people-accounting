@@ -1,6 +1,7 @@
 import type { Gender, Warning } from './common.interface';
 import type {
   ChangeType,
+  CompositionKey,
   DutyCategory,
   FamilyRelation,
   ListGroup,
@@ -15,6 +16,8 @@ export interface EmployeeDerived {
   age: number | null;
   rankTitle: string;
   compositionLabel: string;
+  /** The VOS as printed for the rank (officers — 6 digits, the others — the first 3); older servers — missing. */
+  vosText?: string;
   dutyCategory: DutyCategory | null;
   listGroup: ListGroup | null;
   employed: boolean;
@@ -158,6 +161,10 @@ export interface Employee {
   militaryRegistered: boolean;
   registryNumber: string;
   rankCode: number | null;
+  /** «Інше звання»: the title as written in the document (null for any other rank). */
+  rankCustom?: string | null;
+  /** «Інше звання»: its composition (null for any other rank). */
+  rankCustomComposition?: CompositionKey | null;
   navy: boolean;
   vos: string;
   trainingProfile: string;

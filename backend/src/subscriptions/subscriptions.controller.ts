@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
+  AllowAccountant,
   AllowPendingTerms,
   AllowUnassigned,
   AllowUnpaid,
@@ -11,6 +12,7 @@ import {
 import { docxFile } from '../common/utils/file-response.utils.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import type {
+  InvoiceDetail,
   InvoiceView,
   OfferDocument,
   OfferStatus,
@@ -36,6 +38,7 @@ export class TermsController {
     return this.subscriptions.terms();
   }
 
+  @AllowAccountant()
   @AllowPendingTerms()
   @AllowUnassigned()
   @AllowUnpaid()
@@ -66,12 +69,16 @@ export class TermsController {
   }
 }
 
-/** The subscription of the user's legal entity: the plan, the free period, the invoices. */
+/**
+ * The subscription of the user's legal entity: the plan, the free period, the invoices, the payment orders. The
+ * accountant reads it and downloads the invoices; the plan and new invoices stay with the heads (SUBSCRIPTION_MANAGERS).
+ */
 @ApiTags('subscription')
 @Controller('subscription')
 export class SubscriptionsController {
   constructor(private readonly subscriptions: SubscriptionsService) {}
 
+  @AllowAccountant()
   @AllowUnassigned()
   @AllowUnpaid()
   @Get()
@@ -101,6 +108,15 @@ export class SubscriptionsController {
     return this.subscriptions.sendInvoice(id, dto.email, user);
   }
 
+  /** One invoice with its payment orders — the page to print or save as PDF. */
+  @AllowAccountant()
+  @AllowUnpaid()
+  @Get('invoices/:id')
+  invoice(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser): Promise<InvoiceDetail> {
+    return this.subscriptions.invoiceDetail(id, user);
+  }
+
+  @AllowAccountant()
   @AllowUnpaid()
   @AllowVendor()
   @Get('invoices/:id/docx')

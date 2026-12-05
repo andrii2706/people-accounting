@@ -64,4 +64,33 @@ describe('oblikAccess — what the portal shows on the tile', () => {
     expect(oblikAccess({ ...ok, role: 'ADMIN', legalEntityId: null, termsAccepted: false }).state).toBe('open');
     expect(oblikAccess({ ...ok, role: 'ADMIN', billing: 'blocked' }).state).toBe('payment');
   });
+
+  describe('the accountant', () => {
+    const accountant: AccessFacts = { ...ok, role: 'ACCOUNTANT', paysInvoices: true };
+
+    it('waits for the head with the offer like the other staff (after the password)', () => {
+      const a = oblikAccess({ ...accountant, termsAccepted: false });
+      expect(a.state).toBe('terms');
+      expect(a.action).toBeUndefined();
+      expect(a.message).toMatch(/керівник/);
+      expect(oblikAccess({ ...accountant, termsAccepted: false, mustChangePassword: true }).state).toBe('password');
+    });
+
+    it('no plan yet — the head chooses it; the accountant is told whom to ask', () => {
+      const a = oblikAccess({ ...accountant, subscription: 'PLAN_REQUIRED' });
+      expect(a.state).toBe('payment');
+      expect(a.action).toBeUndefined();
+      expect(a.message).toMatch(/керівник/);
+    });
+
+    it('the paid term is over — he is led to the payment page (he pays the invoices)', () => {
+      const a = oblikAccess({ ...accountant, subscription: 'EXPIRED' });
+      expect(a).toMatchObject({ state: 'payment', action: { path: '/oblik/account/subscription' } });
+      expect(a.message).toMatch(/оплатіть рахунок/);
+    });
+
+    it('paid — open', () => {
+      expect(oblikAccess(accountant).state).toBe('open');
+    });
+  });
 });

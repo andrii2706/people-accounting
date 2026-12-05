@@ -5,7 +5,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { addDays, daysBetween, formatUa, todayIso, yearOf } from '../common/utils/dates.utils.js';
 import { loadEnv } from '../config/env.js';
 import { bankSourceOf } from './bank/bank-sources.js';
-import { money } from './utils/amount-words.utils.js';
+import { amountInWords, money } from './utils/amount-words.utils.js';
 import { buildInvoice } from '../documents/invoice.builder.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -13,7 +13,9 @@ import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import type {
   BillingSettingsView,
   BuyerDetails,
+  InvoiceDetail,
   InvoiceView,
+  PaymentView,
   PlanCode,
   PlanOffer,
   SellerDetails,
@@ -23,11 +25,13 @@ import type {
   VendorSubscriptionRow,
 } from '../shared/interfaces/subscription.interface.js';
 import { User } from '../users/user.entity.js';
+import { BankTransaction } from './bank-transaction.entity.js';
 import { BillingSettings } from './billing-settings.entity.js';
 import { Invoice } from './invoice.entity.js';
 import { Subscription } from './subscription.entity.js';
 import { SubscriptionGateService } from './subscription-gate.service.js';
 import {
+  BILLING_RECIPIENTS,
   BILLING_SETTINGS_ID,
   DEFAULT_DUE_DAYS,
   DEFAULT_INVOICE_PREFIX,
@@ -37,6 +41,8 @@ import {
   PLAN_CODES,
   PLAN_DESCRIPTIONS,
   PLAN_LABELS,
+  PAYMENT_VIEWERS,
+  PAYMENTS_SHOWN,
   PLAN_MONTHS,
   RENEW_DAYS,
   PLAN_PERIODS,
@@ -50,6 +56,7 @@ import {
   missingSellerFields,
   nextPeriod,
   paidUntilAfter,
+  paymentStatus,
   subscriptionState,
   vatSplit,
 } from './utils/subscription.utils.js';
@@ -187,25 +194,61 @@ export class SubscriptionsService {
     };
   }
 
-  /** What the client sees on the payment page. */
+  /** The payment orders of the legal entity tied to its invoices (the statement of the bank), the newest first. */
+  private async paymentsOf(legalEntityId: string, invoiceId?: string): Promise<PaymentView[]> {
+    const rows = await this.dataSource.getRepository(BankTransaction).find({
+      where: { legalEntityId, status: 'MATCHED', ...(invoiceId ? { invoiceId } : {}) },
+      order: { bookedOn: 'DESC', createdAt: 'DESC' },
+      take: PAYMENTS_SHOWN,
+    });
+    const ids = [...new Set(rows.map((r) => r.invoiceId).filter((x): x is string => !!x))];
+    const numbers = new Map(
+      (ids.length ? await this.invoices.find({ where: { id: In(ids) }, select: { id: true, number: true } }) : []).map(
+        (i) => [i.id, i.number],
+      ),
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      bookedOn: r.bookedOn,
+      amount: r.amount,
+      docNumber: r.docNumber,
+      purpose: r.purpose,
+      invoiceId: r.invoiceId,
+      invoiceNumber: r.invoiceId ? (numbers.get(r.invoiceId) ?? null) : null,
+      source: r.source,
+    }));
+  }
+
+  /**
+   * What the client sees on the payment page. The invoices and the payment orders — to those who pay
+   * (PAYMENT_VIEWERS: the heads, the accountant); HR sees only the state of the access and whom to ask.
+   */
   async view(user: AuthUser): Promise<SubscriptionView> {
     const today = todayIso();
     const [entity, settings] = await Promise.all([this.entityOf(user), this.settings()]);
     const sub = entity ? await this.subs.findOneBy({ legalEntityId: entity.id }) : null;
-    const invoices = sub
-      ? await this.invoices.find({ where: { subscriptionId: sub.id }, order: { issuedAt: 'DESC', sequence: 'DESC' } })
-      : [];
+    const canSeePayments = !!entity && PAYMENT_VIEWERS.includes(user.role);
+    const invoices =
+      sub && canSeePayments
+        ? await this.invoices.find({ where: { subscriptionId: sub.id }, order: { issuedAt: 'DESC', sequence: 'DESC' } })
+        : [];
+    const state = subscriptionState(sub, today);
+    const views = invoices.map((i) => this.toInvoiceView(i));
     return {
       required: !!entity?.billingRequired,
-      state: subscriptionState(sub, today),
+      state,
       plan: sub?.plan ?? null,
       trialUntil: sub?.trialUntil ?? null,
       paidUntil: sub?.paidUntil ?? null,
       daysLeft: daysLeft(sub, today),
       enterpriseRequestedAt: sub?.enterpriseRequestedAt?.toISOString() ?? null,
-      plans: this.plans(settings),
-      invoices: invoices.map((i) => this.toInvoiceView(i)),
+      plans: canSeePayments ? this.plans(settings) : [],
+      invoices: views,
       canManage: SUBSCRIPTION_MANAGERS.includes(user.role) && !!entity?.billingRequired,
+      canSeePayments,
+      // HR is told only the state of the access (no invoices — no «очікує оплати» from them)
+      paymentStatus: canSeePayments ? paymentStatus(state, views) : state === 'EXPIRED' ? 'OVERDUE' : 'NONE',
+      payments: canSeePayments && entity ? await this.paymentsOf(entity.id) : [],
       sellerReady: settings.ready,
       bankAuto: !!bankSourceOf(this.env),
     };
@@ -300,14 +343,38 @@ export class SubscriptionsService {
     );
   }
 
-  /** The .docx of an invoice: the managers of its legal entity, the main administrator and the vendor. */
-  async invoiceFile(id: string, user: AuthUser) {
+  /**
+   * An invoice the user may see: of his own legal entity for those who pay (the heads, the accountant), any for the
+   * main administrator and the vendor; another one is «not found».
+   */
+  private async visibleInvoice(id: string, user: AuthUser): Promise<Invoice> {
     const inv = await this.invoices.findOneBy({ id });
-    const own = inv && user.legalEntityId === inv.legalEntityId && SUBSCRIPTION_MANAGERS.includes(user.role);
+    const own =
+      !!inv && !!user.legalEntityId && user.legalEntityId === inv.legalEntityId && PAYMENT_VIEWERS.includes(user.role);
     if (!inv || !(own || user.role === 'ADMIN' || user.role === 'VENDOR')) {
       throw new NotFoundException('Рахунок не знайдено');
     }
+    return inv;
+  }
+
+  /** The .docx of an invoice: those who pay in its legal entity, the main administrator and the vendor. */
+  async invoiceFile(id: string, user: AuthUser) {
+    const inv = await this.visibleInvoice(id, user);
     return { buffer: await buildInvoice(inv), filename: `Рахунок ${inv.number}.docx` };
+  }
+
+  /** One invoice to print / save as PDF, with the payment orders that paid it. */
+  async invoiceDetail(id: string, user: AuthUser): Promise<InvoiceDetail> {
+    const inv = await this.visibleInvoice(id, user);
+    return {
+      ...this.toInvoiceView(inv),
+      description: inv.description,
+      net: inv.net,
+      totalInWords: amountInWords(inv.total),
+      seller: { ...EMPTY_SELLER, ...inv.seller },
+      buyer: inv.buyer,
+      payments: inv.legalEntityId ? await this.paymentsOf(inv.legalEntityId, inv.id) : [],
+    };
   }
 
   // ───────────── the vendor ─────────────
@@ -601,16 +668,17 @@ export class SubscriptionsService {
     };
   }
 
+  /** Who gets the letters about the invoices: the heads and the accountant of the legal entity. */
   private async managerEmails(legalEntityId: string | null): Promise<string[]> {
     if (!legalEntityId) return [];
     const heads = await this.users.find({
-      where: { legalEntityId, isActive: true, role: In(SUBSCRIPTION_MANAGERS) },
+      where: { legalEntityId, isActive: true, role: In(BILLING_RECIPIENTS) },
       select: { email: true },
     });
     return heads.map((h) => h.email);
   }
 
-  /** The heads of the legal entity — they pay. true — the letter went. */
+  /** The heads and the accountant of the legal entity — they pay. true — the letter went. */
   private async toManagers(
     legalEntityId: string,
     subject: string,

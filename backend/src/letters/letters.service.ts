@@ -1023,7 +1023,7 @@ export class LettersService {
         },
       ];
     } else {
-      items = [{ name: `Лист ${ref}${letter.subject ? ` «${letter.subject}»` : ''}`, copies: 1 }];
+      items = [{ name: `Лист${letter.subject ? ` «${letter.subject}»` : ''} ${ref}`, copies: 1 }];
     }
     const buffer = await buildInventory({
       org,

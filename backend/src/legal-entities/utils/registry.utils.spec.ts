@@ -4,6 +4,7 @@ import {
   isTerminated,
   pickRegistryCompany,
   postalCodeFromAddress,
+  documentHeadName,
   signatureName,
   toRegistryCompany,
 } from './registry.utils.js';
@@ -72,5 +73,23 @@ describe('normalizePhone', () => {
     expect(normalizePhone('+48 600 000 000')).toBe('+48600000000');
     expect(normalizePhone('')).toBe('');
     expect(normalizePhone('немає')).toBe('немає');
+  });
+});
+
+describe('documentHeadName — прізвище керівника в листах великими літерами', () => {
+  it('«Ім’я Прізвище» → «Ім’я ПРІЗВИЩЕ»', () => {
+    expect(documentHeadName('Іван Прикладний')).toBe('Іван ПРИКЛАДНИЙ');
+    expect(documentHeadName('  Анна-Марія   Зразкова ')).toBe('Анна-Марія ЗРАЗКОВА');
+  });
+
+  it('повне ПІБ «Прізвище Ім’я По батькові» → «Ім’я ПРІЗВИЩЕ»', () => {
+    expect(documentHeadName('Прикладний Іван Іванович')).toBe('Іван ПРИКЛАДНИЙ');
+  });
+
+  it('вже з великими літерами — як написано; одне слово — прізвище; порожньо — порожньо', () => {
+    expect(documentHeadName('Іван ПРИКЛАДНИЙ')).toBe('Іван ПРИКЛАДНИЙ');
+    expect(documentHeadName('ПРИКЛАДНИЙ Іван Іванович')).toBe('Іван ПРИКЛАДНИЙ');
+    expect(documentHeadName('Прикладний')).toBe('ПРИКЛАДНИЙ');
+    expect(documentHeadName('')).toBe('');
   });
 });

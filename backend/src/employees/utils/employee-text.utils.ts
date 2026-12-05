@@ -136,6 +136,7 @@ export function quotaReason(before: Employee, after: Employee): string {
     'gender',
     'militaryRegistered',
     'rankCode',
+    'rankCustomComposition',
     'reserveTeamNumber',
     'reservedBy',
     'reservationUntil',

@@ -1,6 +1,6 @@
 import { isElectronicDocType } from '../../military/employee-rules.js';
 import { fullYears } from '../../common/utils/dates.utils.js';
-import { fullName } from '../../military/employee-format.js';
+import { fullName, vosText } from '../../military/employee-format.js';
 import {
   dutyCategory,
   isEmployedAt,
@@ -10,7 +10,7 @@ import {
   listGroup,
   recordWarnings,
 } from '../../military/military-logic.js';
-import { COMPOSITION_LABELS, findRank, rankTitle } from '../../military/ranks.js';
+import { rankCompositionLabel, rankTitleOf } from '../../military/ranks.js';
 import type { Employee } from '../entities/employee.entity.js';
 import type { IsoDate } from '../../shared/interfaces/common.interface.js';
 import type { MilitaryRecord, EmployeeDerived } from '../../shared/interfaces/employee.interface.js';
@@ -22,6 +22,7 @@ export function toMilitaryRecord(e: Employee): MilitaryRecord {
     gender: e.gender,
     birthDate: e.birthDate,
     rankCode: e.rankCode,
+    rankCustomComposition: e.rankCustomComposition ?? null,
     navy: e.navy,
     hireDate: e.hireDate,
     dismissalDate: e.dismissalDate,
@@ -47,12 +48,12 @@ export function toMilitaryRecord(e: Employee): MilitaryRecord {
 
 export function deriveEmployee(e: Employee, date: IsoDate, alertDays = 30): EmployeeDerived {
   const r = toMilitaryRecord(e);
-  const rank = findRank(e.rankCode);
   return {
     fullName: fullName(e),
     age: fullYears(e.birthDate, date),
-    rankTitle: rankTitle(e.rankCode, e.navy),
-    compositionLabel: rank ? COMPOSITION_LABELS[rank.composition] : '',
+    rankTitle: rankTitleOf(e),
+    compositionLabel: rankCompositionLabel(e),
+    vosText: vosText(e),
     dutyCategory: e.militaryRegistered ? dutyCategory(r) : null,
     listGroup: e.militaryRegistered ? listGroup(r) : null,
     employed: isEmployedAt(r, date),

@@ -8,6 +8,8 @@ import type {
   ReportableField,
 } from '../interfaces/employee-form.interface';
 import { DATE_FIELDS } from '../constants/employee-form.constants';
+import type { Rank } from '../interfaces/dictionary.interface';
+import { isConscriptCode, isCustomRank, vosForRank } from './rank.utils';
 
 /** Array fields — converted separately. */
 const LIST_FIELDS = new Set(['familyMembers', 'militaryDocuments', 'positions', 'educations']);
@@ -78,6 +80,8 @@ export function emptyEmployeeForm(today: string): EmployeeFormModel {
     militaryRegistered: true,
     registryNumber: '',
     rankCode: '',
+    rankCustom: '',
+    rankCustomComposition: '',
     navy: false,
     vos: '',
     trainingProfile: '',
@@ -243,9 +247,14 @@ export function hireIntoFirstPosition(m: EmployeeFormModel): EmployeeFormModel['
   ];
 }
 
+/**
+ * The DTO of the card. `ranks` (the dictionary) lets the VOS follow the rank: a soldier / sergeant keeps the
+ * first 3 characters (the server cuts it the same way).
+ */
 export function formToPayload(
   model: EmployeeFormModel,
   includeChangeMeta: boolean,
+  ranks: readonly Rank[] = [],
 ): EmployeePayload {
   const {
     changeEffectiveDate,
@@ -255,6 +264,8 @@ export function formToPayload(
     positions,
     educations,
     rankCode,
+    rankCustom,
+    rankCustomComposition,
     tckId,
     legalEntityId,
     maritalStatus,
@@ -267,7 +278,13 @@ export function formToPayload(
   payload['foreignPassportSeries'] = model.foreignPassportSeries.trim().toUpperCase();
   for (const key of DATE_FIELDS) payload[key] = model[key] || null;
   payload['rankCode'] = rankCode === '' ? null : Number(rankCode);
-  payload['vos'] = normalizeVos(model.vos);
+  // «Інше звання»: its title and composition; any other rank clears them
+  const custom = isCustomRank(rankCode);
+  payload['rankCustom'] = custom ? rankCustom.trim() : null;
+  payload['rankCustomComposition'] = custom ? rankCustomComposition || null : null;
+  payload['vos'] = isConscriptCode(rankCode)
+    ? normalizeVos(model.vos)
+    : vosForRank(model.vos, ranks, rankCode, rankCustomComposition);
   payload['tckId'] = tckId || null;
   // omitted when empty: the server takes the only legal entity (or asks to choose one)
   if (legalEntityId) payload['legalEntityId'] = legalEntityId;
@@ -297,7 +314,7 @@ export function formToPayload(
     .filter((p) => p.position.trim())
     .map((p) => ({ ...p, since: p.since || null, orderDate: p.orderDate || null }));
   // reservation data is sent only when "Заброньований" is chosen (never for conscripts)
-  if (!model.reserved || rankCode === '0') {
+  if (!model.reserved || isConscriptCode(rankCode)) {
     payload['reserved'] = false;
     payload['specialAccountingCertificate'] = '';
     payload['reservationUntil'] = null;
@@ -372,7 +389,13 @@ const REPORTABLE: ReportableField[] = [
   { label: 'фактичне місце проживання', key: (m) => m.actualAddress },
   { label: 'паспорт', key: (m) => [m.passportType, m.passportSeries, m.passportNumber].join('|') },
   { label: 'номер у реєстрі', key: (m) => m.registryNumber },
-  { label: 'військове звання', key: (m) => `${m.rankCode}|${m.navy}` },
+  {
+    label: 'військове звання',
+    key: (m) =>
+      isCustomRank(m.rankCode)
+        ? `${m.rankCode}|${m.rankCustom.trim()}|${m.rankCustomComposition}`
+        : `${m.rankCode}|${m.navy}`,
+  },
   { label: 'ВОС', key: (m) => m.vos },
   { label: 'військово-обліковий документ', key: docsKey },
   { label: 'ТЦК', key: (m) => m.tckId },

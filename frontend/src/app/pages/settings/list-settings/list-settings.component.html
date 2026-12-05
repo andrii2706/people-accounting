@@ -83,30 +83,41 @@
       </div>
     </section>
 
-    <section class="card p-5 sm:p-6">
-      <h2 class="mb-4 font-semibold">Порядок і групування</h2>
-      <div class="grid gap-4 sm:grid-cols-2">
-        <label class="text-sm">
+    <section class="card p-5 sm:p-6" aria-labelledby="order-heading">
+      <h2 id="order-heading" class="mb-4 font-semibold">Порядок і групування</h2>
+      <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+        <div class="min-w-0">
           <span class="label">Порядок осіб</span>
-          <ui-select
+          <p class="mb-2 text-xs text-muted">
+            Перший — головний, наступні — коли попередні збігаються
+          </p>
+          <app-priority-list
             ariaLabel="Порядок осіб"
-            [options]="sortOptions"
-            [value]="s.sort"
-            (valueChange)="setSort($event)"
+            [items]="sortItems()"
+            (reorder)="reorderSort($event)"
           />
-        </label>
-        <label class="text-sm">
+        </div>
+        <div class="min-w-0">
           <span class="label">Підзаголовки</span>
-          <ui-select
-            ariaLabel="Підзаголовки"
-            [options]="groupingOptions"
-            [value]="s.groupBy"
-            (valueChange)="setGrouping($event)"
+          <p class="mb-2 text-xs text-muted">
+            Увімкнені рівні вкладаються один в одного згори вниз
+          </p>
+          <app-priority-list
+            ariaLabel="Рівні підзаголовків"
+            [toggleable]="true"
+            [items]="groupingItems()"
+            (reorder)="reorderGrouping($event)"
+            (toggle)="toggleGrouping($event)"
           />
-        </label>
+        </div>
       </div>
-      <p class="mt-3 text-xs text-muted">
-        Нумерація наскрізна для всього списку. Групи без ТЦК чи підрозділу — у кінці, «не вказано».
+      <p class="mt-4 text-xs text-muted">
+        Перетягніть рядок за ручку або натисніть стрілки — що вище, те важливіше; осіб без звання чи
+        дати і групи «не вказано» поставимо в кінець, а нумерація наскрізна для всього списку.
+      </p>
+      <p class="mt-2 rounded-lg bg-sunken/60 px-3 py-2 text-xs" data-testid="order-example">
+        <span class="mr-1 font-medium text-ink">Приклад:</span>
+        <span class="text-muted">{{ orderExample() }}</span>
       </p>
     </section>
 

@@ -12,6 +12,14 @@ export const VENDOR_SUBSCRIPTIONS_HEADERS = {
 export const INVOICE_TABLE_HEADERS = {
   number: { short: '№ і дата', full: 'Номер і дата рахунку' },
   period: { short: 'Період', full: 'Період доступу, за який рахунок' },
+  paid: { short: 'Оплачено', full: 'Коли оплату зараховано і як (виписка банку чи постачальник)' },
+} as const;
+
+/** «Платіжки» on «Мої оплати»: the payment orders of the legal entity the bank statement showed. */
+export const PAYMENT_TABLE_HEADERS = {
+  date: { short: 'Дата', full: 'Дата платежу у виписці банку' },
+  doc: { short: '№ платіжки', full: 'Номер платіжного доручення в банку' },
+  invoice: { short: 'Рахунок', full: 'Рахунок, який оплачено цією платіжкою' },
 } as const;
 
 export const BANK_TABLE_HEADERS = {

@@ -238,7 +238,7 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
   return result;
 }
 
-const ALL_ROLES: UserRole[] = ['ADMIN', 'ENTITY_ADMIN', 'DIRECTOR', 'HR', 'VENDOR'];
+const ALL_ROLES: UserRole[] = ['ADMIN', 'ENTITY_ADMIN', 'DIRECTOR', 'HR', 'ACCOUNTANT', 'VENDOR'];
 
 function mfaRoles(value: string | undefined): UserRole[] {
   const v = (value ?? '').trim();
