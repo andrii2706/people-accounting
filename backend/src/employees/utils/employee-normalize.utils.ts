@@ -4,6 +4,7 @@ import { isConscript } from '../../military/military-logic.js';
 import { CUSTOM_RANK_COMPOSITIONS, isConscriptRank, isCustomRank } from '../../military/ranks.js';
 import { vosForRank } from '../../military/utils/vos.utils.js';
 import type { FieldError } from '../../shared/interfaces/common.interface.js';
+import type { EmployeePosition } from '../entities/employee-position.entity.js';
 import type { Employee } from '../entities/employee.entity.js';
 import { dateUa, joinParts } from './employee-text.utils.js';
 
@@ -107,11 +108,16 @@ export function applyPositions(e: Employee) {
   e.position = current.position;
   e.department = current.department ?? '';
   e.positionSince = current.since ?? null;
-  e.positionOrder = joinParts(
+  e.positionOrder = positionOrderText(current);
+}
+
+/** The order of an appointment as the card keeps it: «наказ № 6к від 29.06.2026 р.». */
+export function positionOrderText(p: Pick<EmployeePosition, 'orderDocName' | 'orderNumber' | 'orderDate'>): string {
+  return joinParts(
     [
-      current.orderDocName || current.orderNumber || current.orderDate ? current.orderDocName || 'наказ' : '',
-      current.orderNumber ? `№ ${current.orderNumber}` : '',
-      current.orderDate ? `від ${dateUa(current.orderDate)}` : '',
+      p.orderDocName || p.orderNumber || p.orderDate ? p.orderDocName || 'наказ' : '',
+      p.orderNumber ? `№ ${p.orderNumber}` : '',
+      p.orderDate ? `від ${dateUa(p.orderDate)}` : '',
     ],
     ' ',
   );
