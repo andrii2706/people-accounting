@@ -11,6 +11,7 @@ import { Employee } from '../employees/entities/employee.entity.js';
 import { Tck } from '../dictionaries/tck.entity.js';
 import { LIST_GROUPS, LIST_SECTIONS, listSection } from '../military/dictionaries.js';
 import { hasDeferralAt, listRowStatus, personalListCells } from '../military/personal-list.js';
+import { employeeAsOf } from '../military/utils/employee-as-of.utils.js';
 import { rankSeniority } from '../military/ranks.js';
 import {
   dutyCategory,
@@ -61,20 +62,25 @@ export class ReportsService {
   ) {}
 
   /**
-   * The cards as they were on a past date: each card that has a version saved by then is replaced by it
-   * (the earliest saved one when nothing is that early); a card without versions keeps its current data.
-   * Today and later — the current data, untouched.
+   * The cards as they read on the date. On a past date each card that has a version saved by then is replaced by
+   * it (the earliest saved one when nothing is that early); a card without versions keeps its current data.
+   * Then — on any date, today included — everything dated after the date is dropped (employeeAsOf): a version
+   * saved later, or one that already knew of a coming dismissal or transfer, never brings the future in.
    */
   private async asOf(employees: Employee[], date: IsoDate): Promise<Employee[]> {
-    if (!this.versions || date >= todayIso() || !employees.length) return employees;
-    const snapshots = await this.versions.snapshotsAsOf(
-      employees.map((e) => e.id),
-      date,
-    );
-    return employees.map((e) => {
-      const snapshot = snapshots.get(e.id);
-      return snapshot ? employeeFromSnapshot(e, snapshot) : e;
-    });
+    if (!employees.length) return employees;
+    let cards = employees;
+    if (this.versions && date < todayIso()) {
+      const snapshots = await this.versions.snapshotsAsOf(
+        employees.map((e) => e.id),
+        date,
+      );
+      cards = employees.map((e) => {
+        const snapshot = snapshots.get(e.id);
+        return snapshot ? employeeFromSnapshot(e, snapshot) : e;
+      });
+    }
+    return cards.map((e) => employeeAsOf(e, date));
   }
 
   /** Employees of one legal entity, or of all of them (null). */
@@ -86,8 +92,13 @@ export class ReportsService {
     });
   }
 
-  /** Column 18: details of notices sent to the TCK about appointment / transfer / dismissal. */
-  private async positionNotices(ids: string[]) {
+  /**
+   * Column 18: details of notices to the TCK about appointment / transfer / dismissal — every notice entered in the
+   * system about an event that happened on or before the date, whatever the date of the letter: a notice about the
+   * appointment of 01.07 sent on 02.07 is in the lists on 01.07. A notice about a later event (a dismissal still to
+   * come) is not.
+   */
+  private async positionNotices(ids: string[], date: IsoDate) {
     const texts = new Map<string, string>();
     const lastDates = new Map<string, IsoDate>();
     if (!ids.length) return { texts, lastDates };
@@ -116,7 +127,7 @@ export class ReportsService {
     const seen = new Set<string>();
     const map = new Map<string, string[]>();
     for (const c of items) {
-      if (!c.letter || !c.employeeId) continue;
+      if (!c.letter || !c.employeeId || c.date > date) continue;
       const key = `${c.employeeId}|${c.letter.id}|${c.type}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -132,15 +143,22 @@ export class ReportsService {
     return { texts, lastDates };
   }
 
-  /** Changes of each employee that are still waiting for a letter to the TCK. */
-  private async pendingNoticeCounts(ids: string[]) {
+  /**
+   * Changes of each employee that are still waiting for a letter to the TCK. On a past date — without the changes
+   * that happened after it.
+   */
+  private async pendingNoticeCounts(ids: string[], date: IsoDate) {
     const counts = new Map<string, number>();
     if (!ids.length) return counts;
+    const past = date < todayIso();
     const rows = await this.changes.find({
       where: { employeeId: In(ids), letterId: IsNull(), skipped: false },
-      select: { id: true, employeeId: true },
+      select: { id: true, employeeId: true, effectiveDate: true },
     });
-    for (const c of rows) counts.set(c.employeeId, (counts.get(c.employeeId) ?? 0) + 1);
+    for (const c of rows) {
+      if (past && c.effectiveDate > date) continue;
+      counts.set(c.employeeId, (counts.get(c.employeeId) ?? 0) + 1);
+    }
     return counts;
   }
 
@@ -163,8 +181,8 @@ export class ReportsService {
     );
     const ids = all.map((e) => e.id);
     const [notices, pending, org] = await Promise.all([
-      this.positionNotices(ids),
-      this.pendingNoticeCounts(ids),
+      this.positionNotices(ids, date),
+      this.pendingNoticeCounts(ids, date),
       this.org.get(),
     ]);
 
@@ -362,7 +380,8 @@ export class ReportsService {
 
   /** Operational registration report (Annex 12) — formulas OCL!D12:I16. */
   async operational(date: IsoDate = todayIso(), legalEntityId: string | null = null): Promise<OperationalReportData> {
-    const all = await this.loadAll(legalEntityId);
+    // the same cards as in the lists on the date: the data as they were then, nothing dated later
+    const all = await this.asOf(await this.loadAll(legalEntityId), date);
     const rows = new Map<string, OperationalRowData>(
       ['1.1', '1.2', '1.3', '2.'].map((code) => [
         code,
