@@ -3,22 +3,64 @@ export type HrSystem = 'ZUP' | 'BAS_ACCOUNTING' | 'OTHER';
 
 /**
  * How the data arrive:
- *  PUSH  — 1C (a scheduled task of the data processor from docs/1c) sends them to our endpoint with a key;
+ *  PUSH  — 1C (the data processor from docs/1c, started by hand) sends them to our endpoint with a key;
  *  ODATA — we read the published 1C base over its standard OData interface;
  *  FILE  — someone exports a file from 1C and imports it by hand (Працівники → Імпорт).
  */
 export type HrSyncMode = 'PUSH' | 'ODATA' | 'FILE';
 
 /**
- * How often: ONCE — a single initial load (after the first applied delivery the integration closes, the cards
- * are kept in the app from then on); ONGOING — daily and by hand.
+ * The data of 1C are taken ONCE per legal entity. What the next fetch needs:
+ *  FREE — nothing was taken yet, the first fetch is free;
+ *  LOCKED — the data were taken: a repeat needs a request approved by the director;
+ *  REQUESTED — a request waits for the director;
+ *  APPROVED — the director approved: exactly one fetch is allowed until the approval expires.
  */
-export type HrSyncFrequency = 'ONCE' | 'ONGOING';
+export type HrFetchState = 'FREE' | 'LOCKED' | 'REQUESTED' | 'APPROVED';
+
+/** A request for a repeat fetch as stored. */
+export type HrFetchRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'USED';
+/** …and as shown: an approval nobody used in time is EXPIRED. */
+export type HrFetchRequestShownStatus = HrFetchRequestStatus | 'EXPIRED';
+
+/** The fields the policy of a repeat fetch looks at. */
+export interface HrFetchRequestFacts {
+  status: HrFetchRequestStatus;
+  requestedById: string;
+  expiresAt: Date | null;
+}
+
+/** A request for a repeat fetch on the page (no e-mails — names only). */
+export interface HrFetchRequestView {
+  id: string;
+  status: HrFetchRequestShownStatus;
+  reason: string;
+  requestedById: string;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string;
+  decidedAt: string | null;
+  decisionComment: string;
+  /** APPROVED: the fetch must be done before this moment. */
+  expiresAt: string | null;
+  usedAt: string | null;
+  /** The signed-in user may approve / reject it. */
+  canDecide: boolean;
+}
+
+/** The answers of the API that carry a code (the page tells them apart). */
+export type HrFetchErrorCode =
+  | 'HR_FETCH_LOCKED'
+  | 'HR_FETCH_NOT_LOCKED'
+  | 'HR_FETCH_REQUEST_EXISTS'
+  | 'HR_FETCH_OWN_REQUEST'
+  | 'HR_FETCH_REQUEST_DECIDED';
 
 /** What to do with the military fields that come from 1C (ЗУП keeps «Військовий облік» too). */
 export type HrMilitaryPolicy = 'FILL_EMPTY' | 'OVERWRITE' | 'IGNORE';
 
 export type HrBatchStatus = 'PENDING' | 'APPLIED' | 'PARTIAL' | 'FAILED' | 'DISCARDED';
+/** ODATA_SCHEDULE — deliveries of the daily read that existed before (kept in the history until purged). */
 export type HrBatchSource = 'PUSH' | 'ODATA_MANUAL' | 'ODATA_SCHEDULE';
 export type HrItemAction = 'CREATE' | 'UPDATE' | 'DISMISS' | 'UNCHANGED' | 'SKIP' | 'ERROR' | 'CONFLICT';
 
@@ -88,19 +130,18 @@ export interface HrSyncSettingsView {
   configured: boolean;
   system: HrSystem;
   mode: HrSyncMode;
-  frequency: HrSyncFrequency;
-  /** ONCE: when the data of 1C were applied — after that nothing more is taken (until «Отримати ще раз»). */
-  completedAt: string | null;
-  /** ONCE + PUSH: until when 1C may still send the rest of its parts after the first one. */
+  /** When the data of 1C were taken (the latest fetch); null — never: the first fetch is free. */
+  fetchedAt: string | null;
+  fetchState: HrFetchState;
+  /** APPROVED: until when the approved fetch may be done. */
+  approvalExpiresAt: string | null;
+  /** PUSH: until when 1C may still send the rest of its parts after the first one. */
   pushWindowUntil: string | null;
   odataUrl: string;
   odataUser: string;
   hasOdataPassword: boolean;
   /** ЄДРПОУ of the organization in 1C whose employees are taken (defaults to the legal entity's code). */
   organizationCode: string;
-  scheduleEnabled: boolean;
-  /** Hour (Kyiv time) of the daily OData read. */
-  scheduleHour: number;
   /** Apply a received batch at once; otherwise it waits for a review. */
   autoApply: boolean;
   militaryPolicy: HrMilitaryPolicy;

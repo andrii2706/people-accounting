@@ -1,7 +1,7 @@
 import type { Warning } from './common.interface';
 
 /** Deadlines (deferral, reservation, ВЛК), TCK notices, card data (age, TCK, documents…). */
-export type InboxKind = 'QUOTA' | 'DEADLINE' | 'TCK' | 'CARD';
+export type InboxKind = 'QUOTA' | 'APPROVAL' | 'DEADLINE' | 'TCK' | 'CARD';
 
 /** One in-app notification about an employee. Computed from the data; only the «read» mark is stored. */
 export interface InboxItem {
@@ -13,8 +13,8 @@ export interface InboxItem {
   employeeName: string;
   message: string;
   /** Where to open it: the employee card or the page of TCK notices. */
-  link: 'EMPLOYEE' | 'NOTICES' | 'QUOTA';
-  /** The legal entity of a quota notification. */
+  link: 'EMPLOYEE' | 'NOTICES' | 'QUOTA' | 'HR_SYNC';
+  /** The legal entity of a quota notification or of a request waiting for the director. */
   legalEntityId?: string;
   read: boolean;
 }

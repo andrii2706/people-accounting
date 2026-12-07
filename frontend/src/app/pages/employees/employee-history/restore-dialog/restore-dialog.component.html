@@ -1,0 +1,110 @@
+<ui-modal [open]="open()" heading="Повернути попередні дані" [wide]="true" (closed)="closed.emit()">
+  <p modal-lead class="mt-1 text-sm text-muted">
+    @if (card(); as c) {
+      {{ c.fullName }} · версія № {{ c.version.number }}, діяла з
+      {{ c.version.effectiveDate | uaDate }}. Картку буде збережено як нову версію — нічого не
+      видаляється.
+    }
+  </p>
+  @if (card()) {
+    <form id="restore-form" class="flex flex-col gap-4 py-2" novalidate (submit)="save($event)">
+      <fieldset>
+        <legend class="mb-2 flex w-full flex-wrap items-center justify-between gap-2">
+          <span class="text-[13px] font-medium">Що повернути</span>
+          @if (restorable().length > 1) {
+            <ui-checkbox
+              [checked]="allSelected()"
+              [indeterminate]="selected().size > 0 && !allSelected()"
+              (checkedChange)="toggleAll($event)"
+              >Усі поля ({{ restorable().length }})</ui-checkbox
+            >
+          }
+        </legend>
+        <ul class="divide-y divide-line rounded-xl border border-line">
+          @for (r of rows(); track r.field) {
+            <li class="px-3.5 py-3" [class.bg-sunken]="!r.restorable">
+              <ui-checkbox
+                [checked]="selected().has(r.field)"
+                [disabled]="!r.restorable"
+                (checkedChange)="toggle(r.field, $event)"
+              >
+                <span class="font-medium">{{ r.label }}</span>
+                <span class="mt-1 grid gap-x-3 gap-y-1 text-xs sm:grid-cols-2">
+                  <span class="min-w-0">
+                    <span class="block text-muted">Зараз у картці</span>
+                    <span
+                      class="block whitespace-pre-line break-words text-muted line-through decoration-muted/50"
+                      >{{ r.current || 'не вказано' }}</span
+                    >
+                  </span>
+                  <span class="min-w-0">
+                    <span class="block text-muted">Буде повернуто</span>
+                    <span class="block whitespace-pre-line break-words font-medium text-ink">{{
+                      r.value || 'порожньо'
+                    }}</span>
+                  </span>
+                </span>
+                @if (!r.restorable && r.lockedReason) {
+                  <span class="mt-1 block text-xs text-muted">{{ r.lockedReason }}</span>
+                }
+              </ui-checkbox>
+            </li>
+          }
+        </ul>
+      </fieldset>
+
+      <ui-form-field
+        label="Причина повернення"
+        hint="Залишиться в історії змін картки, напр. «помилково змінили адресу»"
+        [required]="true"
+        [field]="form.reason"
+      >
+        <textarea class="input min-h-16" [formField]="form.reason"></textarea>
+      </ui-form-field>
+
+      @if (notice()) {
+        <section class="rounded-xl border border-warning/40 bg-warning/10 p-3.5">
+          <p class="mb-1 flex items-center gap-2 text-sm font-semibold text-warning">
+            <ui-icon name="bell" [size]="16" /> Зміна облікових даних — у чергу для ТЦК
+          </p>
+          <p class="mb-3 text-xs text-muted">
+            Серед обраних полів є дані, про зміну яких повідомляють ТЦК. Як і після звичайного
+            редагування, повідомлення додамо до черги — автоматично нічого не надсилається.
+          </p>
+          <div class="grid gap-3 sm:grid-cols-[220px_1fr]">
+            <ui-form-field label="Зміни діють з" [field]="form.effectiveDate">
+              <ui-date-input [formField]="form.effectiveDate" ariaLabel="Зміни діють з" />
+            </ui-form-field>
+            <ui-form-field
+              label="Підстава (документ, №, дата)"
+              hint="Необов’язково"
+              [field]="form.basis"
+            >
+              <input class="input" [formField]="form.basis" />
+            </ui-form-field>
+          </div>
+          <ui-checkbox class="mt-3" [formField]="form.notify"
+            >Додати повідомлення до черги ТЦК</ui-checkbox
+          >
+        </section>
+      }
+
+      @if (error()) {
+        <ui-alert heading="Дані не повернуто">{{ error() }}</ui-alert>
+      }
+    </form>
+  }
+  <div modal-footer>
+    <ui-button (click)="closed.emit()"> Скасувати </ui-button>
+    <ui-button
+      variant="primary"
+      type="submit"
+      form="restore-form"
+      icon="refresh"
+      [busy]="saving()"
+      [disabled]="saving() || !selected().size"
+    >
+      {{ allSelected() ? 'Повернути всі дані' : 'Повернути обрані поля' }}
+    </ui-button>
+  </div>
+</ui-modal>

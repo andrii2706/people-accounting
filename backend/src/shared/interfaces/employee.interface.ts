@@ -82,6 +82,9 @@ export interface HistoryEntry {
   userName: string;
   createdAt: Date;
   changes: { field: string; label: string; from: string; to: string }[];
+  /** The version of the card this entry produced (entries written before the versions have none). */
+  versionId?: string;
+  versionNumber?: number;
 }
 
 export interface EmployeeDerived {

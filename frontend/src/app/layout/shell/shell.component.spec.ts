@@ -195,15 +195,19 @@ describe('ShellComponent — оболонка «Військового облі�
     expect(logout).toHaveBeenCalled();
   });
 
-  it('сповіщення ведуть куди треба: черга ТЦК, квота юрософи, картка працівника', async () => {
+  it('сповіщення ведуть куди треба: черга ТЦК, квота юрософи, запит щодо 1С, картка працівника', async () => {
     const { fixture, navigate } = render();
     const s = internals<State>(fixture.componentInstance);
     await s.openItem(item({ link: 'NOTICES' }));
     expect(navigate).toHaveBeenLastCalledWith(['/notifications']);
     await s.openItem(item({ link: 'QUOTA', legalEntityId: 'le1' } as Partial<InboxItem>));
     expect(navigate).toHaveBeenLastCalledWith(['/settings/legal-entities', 'le1', 'quota']);
+    await s.openItem(
+      item({ kind: 'APPROVAL', link: 'HR_SYNC', legalEntityId: 'le1' } as Partial<InboxItem>),
+    );
+    expect(navigate).toHaveBeenLastCalledWith(['/settings/legal-entities', 'le1', '1c']);
     await s.openItem(item({ link: 'CARD' as never, employeeId: 'e7' }));
     expect(navigate).toHaveBeenLastCalledWith(['/employees', 'e7']);
-    expect(inbox['markRead']).toHaveBeenCalledTimes(3);
+    expect(inbox['markRead']).toHaveBeenCalledTimes(4);
   });
 });

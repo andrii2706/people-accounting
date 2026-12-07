@@ -20,10 +20,13 @@ import { INBOX_LEVEL_ORDER, INBOX_QUOTA_ENDS_DAYS } from './inbox.constants.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import { entityQuota, quotaStanding } from '../legal-entities/utils/quota.utils.js';
 import { addDays } from '../common/utils/dates.utils.js';
+import { HrSyncFetchRequest } from '../hr-sync/entities/hr-sync-fetch-request.entity.js';
+import { canDecide } from '../hr-sync/utils/hr-fetch.utils.js';
 
 /**
  * In-app notifications about employees: deadlines, unreported changes for the TCK, problems in the card —
- * and about the reservation quota of the legal entity (exceeded, the decision ends).
+ * about the reservation quota of the legal entity (exceeded, the decision ends) and — for the director and the
+ * main administrator — about the requests for a repeat fetch of 1C that wait for their decision.
  * They are computed from the current data (the same checks as the warnings in the card), so they disappear
  * by themselves once the data is fixed; only the «read» mark of each user is stored.
  */
@@ -35,6 +38,7 @@ export class InboxService {
     @InjectRepository(InboxRead) private readonly reads: Repository<InboxRead>,
     @InjectRepository(LegalEntity) private readonly entities: Repository<LegalEntity>,
     private readonly org: OrganizationService,
+    @InjectRepository(HrSyncFetchRequest) private readonly fetchRequests: Repository<HrSyncFetchRequest>,
   ) {}
 
   /** Notifications about the employees of the user's legal entity (the main administrator — of all). */
@@ -42,7 +46,7 @@ export class InboxService {
     const userId = user.id;
     // an account without a legal entity (a director who has not added his yet) has nothing to be notified about
     if (user.role !== 'ADMIN' && !user.legalEntityId) return { items: [], unread: 0, date };
-    const items = await this.compute(date, entityScope(user));
+    const items = await this.compute(date, entityScope(user), user);
     const read = new Set(
       (await this.reads.find({ where: { userId, key: In(items.map((i) => i.key)) }, select: { key: true } })).map(
         (r) => r.key,
@@ -74,12 +78,12 @@ export class InboxService {
   async markAllRead(user: AuthUser): Promise<void> {
     const userId = user.id;
     if (user.role !== 'ADMIN' && !user.legalEntityId) return;
-    const keys = (await this.compute(todayIso(), entityScope(user))).map((i) => i.key);
+    const keys = (await this.compute(todayIso(), entityScope(user), user)).map((i) => i.key);
     await this.reads.delete(keys.length ? { userId, key: Not(In(keys)) } : { userId });
     await this.markRead(userId, keys);
   }
 
-  private async compute(date: IsoDate, scope: Scope): Promise<InboxItem[]> {
+  private async compute(date: IsoDate, scope: Scope, user: AuthUser): Promise<InboxItem[]> {
     const [org, employees, pending, entities] = await Promise.all([
       this.org.get(),
       this.employees.find({ where: scope ? { legalEntityId: scope } : {}, relations: { militaryDocuments: true } }),
@@ -91,6 +95,7 @@ export class InboxService {
       this.entities.find({ where: scope ? { id: scope } : {} }),
     ]);
     const items: InboxItem[] = this.quotaItems(entities, employees, date);
+    items.push(...(await this.approvalItems(entities, scope, user)));
 
     for (const e of employees) {
       const d = deriveEmployee(e, date, org.alertDays);
@@ -130,6 +135,31 @@ export class InboxService {
       });
     }
     return items;
+  }
+
+  /**
+   * The requests for a repeat fetch of 1C that this user decides (the director; the main administrator — not
+   * his own). No reason and no names here — they are on the page of the integration.
+   */
+  private async approvalItems(entities: LegalEntity[], scope: Scope, user: AuthUser): Promise<InboxItem[]> {
+    if (user.role !== 'DIRECTOR' && user.role !== 'ADMIN') return [];
+    const pending = await this.fetchRequests.find({
+      where: { status: 'PENDING', ...(scope ? { legalEntityId: scope } : {}) },
+    });
+    const names = new Map(entities.map((e) => [e.id, e.shortName || e.fullName]));
+    return pending
+      .filter((r) => canDecide(user, r))
+      .map((r) => ({
+        key: `HR_FETCH:${r.legalEntityId}:${r.id}`,
+        kind: 'APPROVAL' as const,
+        level: 'warning' as const,
+        employeeId: '',
+        employeeName: names.get(r.legalEntityId) ?? '',
+        message: 'Є запит на повторне отримання даних з 1С — погодьте його або відхиліть.',
+        link: 'HR_SYNC' as const,
+        legalEntityId: r.legalEntityId,
+        read: false,
+      }));
   }
 
   /**

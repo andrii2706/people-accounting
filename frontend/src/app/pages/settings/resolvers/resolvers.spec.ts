@@ -112,6 +112,7 @@ describe('resolvers налаштувань — дані сторінки та н
     expect(await resolve(hrSyncResolver as ResolveFn<unknown>)).toMatchObject({
       settings: { from: 'get' },
       history: { from: 'history' },
+      requests: { from: 'fetchRequests' },
       edrpou: '12345678',
     });
     expect(await resolve(organizationSettingsResolver as ResolveFn<unknown>)).toMatchObject({

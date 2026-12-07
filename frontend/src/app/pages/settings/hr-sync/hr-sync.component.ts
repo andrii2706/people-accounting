@@ -12,6 +12,7 @@ import {
   disabled,
   form,
   FormField,
+  maxLength,
   pattern,
   readonly,
   required,
@@ -23,8 +24,9 @@ import {
   HR_1C_PROCESSOR_URLS,
   HR_ACTION_ORDER,
   HR_ACTION_TEXT,
-  HR_FREQUENCY_TEXT,
-  HR_HOUR_OPTIONS,
+  HR_FETCH_RULE,
+  HR_FETCH_STATUS_TEXT,
+  HR_FETCH_TEXT_MAX,
   HR_MODE_TEXT,
   HR_POLICY_OPTIONS,
   HR_SOURCE_LABELS,
@@ -36,11 +38,12 @@ import { HR_SYNC_TABLE_HEADERS } from '../../../shared/constants/settings-table.
 import type {
   HrBatchItem,
   HrBatchView,
+  HrFetchDecision,
+  HrFetchRequestView,
   HrItemAction,
   HrMilitaryPolicy,
   HrODataCheck,
   HrSyncForm,
-  HrSyncFrequency,
   HrSyncMode,
   HrSyncPageData,
   HrSystem,
@@ -50,21 +53,34 @@ import { HrSyncService } from '../../../shared/services/hr-sync.service';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
-import { hrBatchTime, hrCountsText } from '../../../shared/utils/hr-sync.utils';
 import {
+  hrBatchTime,
+  hrCountsText,
+  hrFetchDay,
+  hrFetchLocked,
+} from '../../../shared/utils/hr-sync.utils';
+import {
+  type MenuAction,
+  UiBadgeComponent,
   UiButtonComponent,
   UiButtonLinkDirective,
+  UiConfirmService,
   UiFormFieldComponent,
   UiIconComponent,
+  UiMenuComponent,
+  UiModalComponent,
   UiPageHeaderComponent,
   UiPasswordInputComponent,
   UiSelectComponent,
+  UiSkeletonListComponent,
   UiToastService,
 } from '@mr/ui';
 
 /**
  * «Налаштування → Юрособа → Інтеграція з 1С»: where the employees come from (1C sends them with a key, or we
  * read the published base), what is done with them, and the deliveries — with a review before applying.
+ * The data of 1C are taken ONCE: after the fetch the page shows the lock, the form of a request for a repeat
+ * fetch and the history of the requests; the director (or the main administrator) approves or rejects them.
  */
 @Component({
   selector: 'app-hr-sync',
@@ -80,12 +96,17 @@ import {
     UaDatePipe,
     UiButtonComponent,
     UiButtonLinkDirective,
+    UiBadgeComponent,
+    UiMenuComponent,
+    UiModalComponent,
+    UiSkeletonListComponent,
   ],
   templateUrl: './hr-sync.component.html',
 })
 export class HrSyncComponent {
   private readonly service = inject(HrSyncService);
   private readonly toast = inject(UiToastService);
+  private readonly confirm = inject(UiConfirmService);
   private readonly refresh = injectRouteRefresh();
   private readonly notifyError = (message: string) => this.toast.error(message);
   protected readonly auth = inject(AuthService);
@@ -95,17 +116,25 @@ export class HrSyncComponent {
 
   protected readonly systemOptions = HR_SYSTEM_OPTIONS;
   protected readonly policyOptions = HR_POLICY_OPTIONS;
-  protected readonly hourOptions = HR_HOUR_OPTIONS;
   protected readonly modeText = HR_MODE_TEXT;
   protected readonly modes: HrSyncMode[] = ['PUSH', 'ODATA', 'FILE'];
-  protected readonly frequencies: HrSyncFrequency[] = ['ONCE', 'ONGOING'];
-  protected readonly frequencyText = HR_FREQUENCY_TEXT;
   protected readonly nowIso = () => new Date().toISOString();
-  /** A single load that is done: 1C gives nothing more until «Отримати ще раз». */
-  protected readonly done = computed(() => {
-    const s = this.data().settings;
-    return s.frequency === 'ONCE' && !!s.completedAt;
-  });
+  protected readonly rule = HR_FETCH_RULE;
+  protected readonly reasonMax = HR_FETCH_TEXT_MAX;
+  protected readonly requestStatus = HR_FETCH_STATUS_TEXT;
+  protected readonly day = hrFetchDay;
+  /** What the next fetch needs: nothing (the first one), a request, the decision of the director, or it is approved. */
+  protected readonly fetchState = computed(() => this.data().settings.fetchState);
+  /** The data were taken: 1C gives nothing more without an approval of the director. */
+  protected readonly done = computed(() => this.fetchState() !== 'FREE');
+  /** 1C may send / we may read now: the first fetch or an approved repeat. */
+  protected readonly canFetch = computed(
+    () => this.fetchState() === 'FREE' || this.fetchState() === 'APPROVED',
+  );
+  /** The director starts a repeat fetch himself — after an explicit confirmation in the dialog. */
+  protected readonly isDirector = this.auth.isDirector;
+  /** Requests waiting for the decision of the signed-in user. */
+  protected readonly toDecide = computed(() => this.data().requests.filter((r) => r.canDecide));
   /** The key ends within 30 days — time to issue a new one and put it into 1C. */
   protected readonly tokenEndsSoon = computed(() => {
     const until = this.data().settings.tokenExpiresAt;
@@ -128,13 +157,10 @@ export class HrSyncComponent {
     return {
       system: s.system,
       mode: s.mode,
-      frequency: s.frequency,
       odataUrl: s.odataUrl,
       odataUser: s.odataUser,
       odataPassword: '',
       organizationCode: s.organizationCode,
-      scheduleEnabled: s.scheduleEnabled,
-      scheduleHour: s.scheduleHour,
       autoApply: s.autoApply,
       militaryPolicy: s.militaryPolicy,
       importDismissed: s.importDismissed,
@@ -166,9 +192,30 @@ export class HrSyncComponent {
       p.pushAllowedIps,
     ])
       readonly(field, locked);
-    for (const field of [p.scheduleEnabled, p.autoApply, p.importDismissed])
-      disabled(field, locked);
+    for (const field of [p.autoApply, p.importDismissed]) disabled(field, locked);
   });
+
+  /** «Запросити повторне отримання»: the reason is required. */
+  protected readonly requestModel = signal({ reason: '' });
+  protected readonly requestForm = form(this.requestModel, (p) => {
+    required(p.reason, { message: 'Вкажіть причину повторного отримання' });
+    pattern(p.reason, /\S/, { message: 'Вкажіть причину повторного отримання' });
+    maxLength(p.reason, HR_FETCH_TEXT_MAX, {
+      message: `Не більше ${HR_FETCH_TEXT_MAX} символів`,
+    });
+  });
+  /** The director confirms his own repeat fetch in this dialog. */
+  protected readonly confirmSelf = signal(false);
+  /** The request the director is deciding in the dialog, with an optional comment. */
+  protected readonly decision = signal<HrFetchDecision | null>(null);
+  protected readonly decisionModel = signal({ comment: '' });
+  protected readonly decisionForm = form(this.decisionModel, (p) => {
+    maxLength(p.comment, HR_FETCH_TEXT_MAX, {
+      message: `Не більше ${HR_FETCH_TEXT_MAX} символів`,
+    });
+  });
+  /** The table of the requests is being reloaded after a request or a decision. */
+  protected readonly requestsLoading = signal(false);
 
   /** How long the next key works (days; 0 — until revoked). */
   protected readonly tokenDays = signal('365');
@@ -180,7 +227,16 @@ export class HrSyncComponent {
   protected readonly pushUrl = signal('');
   protected readonly checkResult = signal<HrODataCheck | null>(null);
   protected readonly busy = signal<
-    '' | 'check' | 'pull' | 'token' | 'revoke' | 'remove' | 'apply' | 'discard' | 'reopen'
+    | ''
+    | 'check'
+    | 'pull'
+    | 'token'
+    | 'revoke'
+    | 'remove'
+    | 'apply'
+    | 'discard'
+    | 'request'
+    | 'decide'
   >('');
   protected readonly confirmRevoke = signal(false);
   protected readonly confirmRemove = signal(false);
@@ -212,17 +268,11 @@ export class HrSyncComponent {
   protected setMode(mode: HrSyncMode) {
     if (this.canConfigure()) this.model.update((m) => ({ ...m, mode }));
   }
-  protected setFrequency(frequency: HrSyncFrequency) {
-    if (this.canConfigure()) this.model.update((m) => ({ ...m, frequency }));
-  }
   protected setSystem(value: string) {
     if (value) this.model.update((m) => ({ ...m, system: value as HrSystem }));
   }
   protected setPolicy(value: string) {
     if (value) this.model.update((m) => ({ ...m, militaryPolicy: value as HrMilitaryPolicy }));
-  }
-  protected setHour(value: string) {
-    if (value) this.model.update((m) => ({ ...m, scheduleHour: Number(value) }));
   }
 
   protected async save(event: Event) {
@@ -253,16 +303,106 @@ export class HrSyncComponent {
     });
   }
 
-  protected async reopen() {
-    this.busy.set('reopen');
+  /** The row menu of a request: the director (the main administrator) approves or rejects. */
+  protected requestActions(request: HrFetchRequestView): MenuAction[] {
+    return [
+      {
+        label: 'Погодити',
+        icon: 'check',
+        hint: 'Одне отримання протягом 7 днів',
+        run: () => this.openDecision(request, 'approve'),
+      },
+      {
+        label: 'Відхилити',
+        icon: 'x',
+        danger: true,
+        run: () => this.openDecision(request, 'reject'),
+      },
+    ];
+  }
+
+  protected openDecision(request: HrFetchRequestView, action: HrFetchDecision['action']) {
+    this.decisionModel.set({ comment: '' });
+    this.decision.set({ request, action });
+  }
+
+  /** «Запросити повторне отримання»; the director first confirms in the dialog (see confirmOwn). */
+  protected async request(event: Event) {
+    event.preventDefault();
+    await submit(this.requestForm, async () => {
+      if (this.isDirector()) {
+        this.confirmSelf.set(true);
+        return undefined;
+      }
+      return this.sendRequest(false);
+    });
+  }
+
+  /** The director confirmed: the request is recorded as approved by him, and the data are read at once (OData). */
+  protected async confirmOwn() {
+    const failed = await this.sendRequest(true);
+    this.confirmSelf.set(false);
+    if (!failed && this.data().settings.mode === 'ODATA') await this.pull(true);
+  }
+
+  private async sendRequest(confirmed: boolean) {
+    this.busy.set('request');
     try {
-      await this.service.reopen(this.data().entityId);
-      this.toast.success('Можна отримати дані з 1С ще раз');
-      await this.refresh();
+      const reason = this.requestModel().reason.trim();
+      const created = await this.service.requestFetch(
+        this.data().entityId,
+        confirmed ? { reason, confirmed } : { reason },
+      );
+      this.requestModel.set({ reason: '' });
+      this.requestForm().reset();
+      this.toast.success(
+        created.status === 'APPROVED'
+          ? 'Повторне отримання погоджено вами — діє 7 днів, одне отримання'
+          : 'Запит надіслано директору — отримаєте дані після його погодження',
+      );
+      await this.reloadRequests();
+      return undefined;
     } catch (err) {
-      this.toast.error(apiErrorMessage(err, 'Не вдалося'));
+      return formSubmitErrors(err, this.requestForm, this.notifyError);
     } finally {
       this.busy.set('');
+    }
+  }
+
+  protected async decide() {
+    const d = this.decision();
+    if (!d) return;
+    await submit(this.decisionForm, async () => {
+      this.busy.set('decide');
+      try {
+        await this.service.decideFetch(
+          this.data().entityId,
+          d.request.id,
+          d.action,
+          this.decisionModel().comment.trim(),
+        );
+        this.decision.set(null);
+        this.toast.success(
+          d.action === 'approve'
+            ? 'Погоджено: одне отримання протягом 7 днів'
+            : 'Запит відхилено — дані з 1С не отримуватимуться',
+        );
+        await this.reloadRequests();
+        return undefined;
+      } catch (err) {
+        return formSubmitErrors(err, this.decisionForm, this.notifyError);
+      } finally {
+        this.busy.set('');
+      }
+    });
+  }
+
+  private async reloadRequests() {
+    this.requestsLoading.set(true);
+    try {
+      await this.refresh();
+    } finally {
+      this.requestsLoading.set(false);
     }
   }
 
@@ -325,7 +465,22 @@ export class HrSyncComponent {
     }
   }
 
-  protected async pull() {
+  /** «Отримати»: asks first — the fetch is the only one (or spends the approval of the director). */
+  protected async pull(confirmed = false) {
+    const approved = this.fetchState() === 'APPROVED';
+    if (
+      !confirmed &&
+      !(await this.confirm.confirm({
+        title: approved ? 'Отримати дані з 1С за погодженням?' : 'Отримати дані з 1С?',
+        text: approved
+          ? 'Погодження директора дозволяє одне отримання — після нього знову знадобиться новий запит.'
+          : 'Це єдине отримання без погодження. Після нього дані з 1С можна буде взяти повторно лише з погодження директора.',
+        confirmLabel: 'Отримати дані',
+        icon: 'alert',
+        tone: 'warning',
+      }))
+    )
+      return;
     this.busy.set('pull');
     try {
       const batch = await this.service.pull(this.data().entityId);
@@ -335,6 +490,8 @@ export class HrSyncComponent {
       await this.refresh();
     } catch (err) {
       this.toast.error(apiErrorMessage(err, 'Не вдалося отримати дані з 1С'));
+      // somebody has just used the fetch (or the approval expired): show the lock as it is now
+      if (hrFetchLocked(err)) await this.refresh();
     } finally {
       this.busy.set('');
     }
@@ -396,7 +553,11 @@ export class HrSyncComponent {
       this.issuedToken.set('');
       this.batch.set(null);
       this.confirmRemove.set(false);
-      this.toast.success('Інтеграцію вимкнено, ключ і історію видалено');
+      this.toast.success(
+        this.done()
+          ? 'Інтеграцію вимкнено, ключ і історію видалено. Повторне отримання — як і раніше, лише з погодження директора'
+          : 'Інтеграцію вимкнено, ключ і історію видалено',
+      );
       await this.refresh();
     } catch (err) {
       this.toast.error(apiErrorMessage(err, 'Не вдалося вимкнути'));

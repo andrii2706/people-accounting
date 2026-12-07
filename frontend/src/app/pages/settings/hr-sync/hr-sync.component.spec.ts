@@ -1,5 +1,11 @@
 import type { WritableSignal } from '@angular/core';
-import type { HrBatchView, HrSyncPageData } from '../../../shared/interfaces/hr-sync.interface';
+import { HttpErrorResponse } from '@angular/common/http';
+import type {
+  HrBatchView,
+  HrFetchDecision,
+  HrFetchRequestView,
+  HrSyncPageData,
+} from '../../../shared/interfaces/hr-sync.interface';
 import { HrSyncService } from '../../../shared/services/hr-sync.service';
 import { renderPage, submitEvent } from '../../../testing/page.testing';
 import { HrSyncComponent } from './hr-sync.component';
@@ -8,15 +14,14 @@ const SETTINGS = {
   configured: true,
   system: 'ZUP',
   mode: 'PUSH',
-  frequency: 'ONGOING',
-  completedAt: null,
+  fetchedAt: null,
+  fetchState: 'FREE',
+  approvalExpiresAt: null,
   pushWindowUntil: null,
   odataUrl: '',
   odataUser: '',
   hasOdataPassword: false,
   organizationCode: '',
-  scheduleEnabled: false,
-  scheduleHour: 6,
   autoApply: true,
   militaryPolicy: 'FILL_EMPTY',
   importDismissed: false,
@@ -30,13 +35,32 @@ const SETTINGS = {
   pushUrl: '/api/integrations/1c/employees',
   allowPrivateHosts: false,
 };
-const DATA = (over: Record<string, unknown> = {}) =>
+const LOCKED = { fetchedAt: '2026-12-01T10:00:00Z', fetchState: 'LOCKED' };
+
+/** A request of a fictional responsible person waiting for the director. */
+const REQUEST: HrFetchRequestView = {
+  id: 'r1',
+  status: 'PENDING',
+  reason: 'Прийняли новий підрозділ',
+  requestedById: 'u-hr',
+  requestedBy: 'Ольга ОБЛІКОВА',
+  requestedAt: '2026-12-05T09:00:00Z',
+  decidedBy: '',
+  decidedAt: null,
+  decisionComment: '',
+  expiresAt: null,
+  usedAt: null,
+  canDecide: false,
+};
+
+const DATA = (over: Record<string, unknown> = {}, requests: HrFetchRequestView[] = []) =>
   ({
     entityId: 'le1',
     entityName: 'Вигадана компанія',
     edrpou: '12345678',
     settings: { ...SETTINGS, ...over },
     history: [],
+    requests,
   }) as unknown as HrSyncPageData;
 
 /** A delivery from 1C about fictional people. */
@@ -54,14 +78,21 @@ const BATCH = {
 type State = {
   model: WritableSignal<Record<string, unknown>>;
   done: () => boolean;
+  canFetch: () => boolean;
   tokenEndsSoon: () => boolean;
   setMode: (m: string) => void;
-  setFrequency: (f: string) => void;
   setSystem: (v: string) => void;
   setPolicy: (v: string) => void;
-  setHour: (v: string) => void;
   save: (e: Event) => Promise<void>;
-  reopen: () => Promise<void>;
+  requestModel: WritableSignal<{ reason: string }>;
+  request: (e: Event) => Promise<void>;
+  confirmSelf: WritableSignal<boolean>;
+  confirmOwn: () => Promise<void>;
+  requestActions: (r: HrFetchRequestView) => { label: string; run?: () => unknown }[];
+  decision: () => HrFetchDecision | null;
+  decisionModel: WritableSignal<{ comment: string }>;
+  decide: () => Promise<void>;
+  toDecide: () => HrFetchRequestView[];
   tokenDays: WritableSignal<string>;
   issueToken: () => Promise<void>;
   issuedToken: () => string;
@@ -82,10 +113,19 @@ type State = {
   copy: (t: string, w: string) => Promise<void>;
 };
 
-function render(over: Record<string, unknown> = {}, auth: Record<string, unknown> = {}) {
+function render(
+  over: Record<string, unknown> = {},
+  auth: Record<string, unknown> = {},
+  requests: HrFetchRequestView[] = [],
+  confirm = true,
+) {
   const service = {
     save: vi.fn(async () => ({})),
-    reopen: vi.fn(async () => ({})),
+    requestFetch: vi.fn(async (_id: string, body: { confirmed?: boolean }) => ({
+      ...REQUEST,
+      status: body.confirmed ? 'APPROVED' : 'PENDING',
+    })),
+    decideFetch: vi.fn(async () => ({ ...REQUEST, status: 'APPROVED' })),
     issueToken: vi.fn(async () => ({ token: 'mr1c_0000_secret' })),
     revokeToken: vi.fn(async () => ({})),
     check: vi.fn(async () => ({ ok: true, message: 'З’єднання є' })),
@@ -96,28 +136,33 @@ function render(over: Record<string, unknown> = {}, auth: Record<string, unknown
     remove: vi.fn(async () => undefined),
   };
   const page = renderPage<HrSyncComponent, State>(HrSyncComponent, {
-    inputs: { data: DATA(over) },
+    inputs: { data: DATA(over, requests) },
     providers: [{ provide: HrSyncService, useValue: service }],
     auth,
+    confirm,
   });
   return { ...page, service };
 }
 
 describe('HrSyncComponent — інтеграція з 1С', () => {
-  it('спосіб, частота, система, політика, година; збереження з підказкою «видайте ключ»', async () => {
-    const { s, service, toast } = render();
+  it('спосіб, система, політика; збереження з підказкою «видайте ключ»; жодної частоти чи розкладу', async () => {
+    const { s, service, toast, el } = render();
     s.setMode('ODATA');
-    s.setFrequency('ONCE');
     s.setSystem('BAS');
     s.setPolicy('OVERWRITE');
-    s.setHour('7');
-    expect(s.model()).toMatchObject({
-      mode: 'ODATA',
-      frequency: 'ONCE',
-      system: 'BAS',
-      militaryPolicy: 'OVERWRITE',
-      scheduleHour: 7,
-    });
+    expect(s.model()).toMatchObject({ mode: 'ODATA', system: 'BAS', militaryPolicy: 'OVERWRITE' });
+    for (const gone of ['frequency', 'scheduleEnabled', 'scheduleHour']) {
+      expect(s.model()).not.toHaveProperty(gone);
+    }
+    for (const gone of [
+      'Постійно',
+      'Як часто',
+      'Читати щодня',
+      'Отримати зараз',
+      'Отримати ще раз',
+    ]) {
+      expect(el.textContent).not.toContain(gone);
+    }
     s.setMode('PUSH');
     s.model.update((m) => ({ ...m, pushAllowedIps: ' 10.0.0.1 ' }));
     await s.save(submitEvent());
@@ -167,18 +212,179 @@ describe('HrSyncComponent — інтеграція з 1С', () => {
     expect(s.issuedToken()).toBe('');
   });
 
-  it('разове завантаження виконано — «Отримати ще раз»', async () => {
-    const { s, service, toast } = render({
-      frequency: 'ONCE',
-      completedAt: '2026-11-01T10:00:00Z',
-    });
-    expect(s.done()).toBe(true);
-    await s.reopen();
-    expect(service.reopen).toHaveBeenCalledWith('le1');
-    expect(toast.success).toHaveBeenCalledWith('Можна отримати дані з 1С ще раз');
+  it('перше отримання: стан «ще не отримували», кнопка «Отримати» з підтвердженням', async () => {
+    const { s, service, el, confirm } = render({ mode: 'ODATA' });
+    expect(s.done()).toBe(false);
+    expect(el.querySelector('[data-state="FREE"]')?.textContent).toContain('ще не отримували');
+    expect(el.textContent).toContain('Повторне отримання — лише з погодження директора');
+    expect(el.querySelector('textarea')).toBeNull();
+    await s.pull();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ confirmLabel: 'Отримати дані' }),
+    );
+    expect(service.pull).toHaveBeenCalledWith('le1');
   });
 
-  it('перевірити з’єднання й отримати зараз; помилки — повідомлення', async () => {
+  it('«Отримати» без підтвердження в діалозі — нічого не читає', async () => {
+    const refused = render({ mode: 'ODATA' }, {}, [], false);
+    await refused.s.pull();
+    expect(refused.service.pull).not.toHaveBeenCalled();
+  });
+
+  it('заблоковано: банер з датою, форма запиту з обов’язковою причиною; кнопки «Отримати» немає', async () => {
+    const { s, service, toast, el } = render(
+      { mode: 'ODATA', ...LOCKED },
+      { isDirector: () => false },
+    );
+    expect(s.done()).toBe(true);
+    expect(s.canFetch()).toBe(false);
+    expect(el.querySelector('[data-state="LOCKED"]')?.textContent).toContain(
+      'Дані з 1С отримано 01.12.2026. Повторне отримання — лише з погодження директора',
+    );
+    const buttons = [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(buttons).toContain('Запросити повторне отримання');
+    expect(buttons).not.toContain('Отримати');
+
+    await s.request(submitEvent());
+    expect(service.requestFetch).not.toHaveBeenCalled();
+    s.requestModel.set({ reason: 'я'.repeat(301) });
+    await s.request(submitEvent());
+    expect(service.requestFetch).not.toHaveBeenCalled();
+    s.requestModel.set({ reason: '  Прийняли новий підрозділ  ' });
+    await s.request(submitEvent());
+    expect(service.requestFetch).toHaveBeenCalledWith('le1', {
+      reason: 'Прийняли новий підрозділ',
+    });
+    expect(toast.success).toHaveBeenCalledWith(
+      'Запит надіслано директору — отримаєте дані після його погодження',
+    );
+    expect(s.requestModel().reason).toBe('');
+    expect(service.pull).not.toHaveBeenCalled();
+  });
+
+  it('директор: «Отримати повторно» — лише після явного підтвердження в діалозі; записується як погоджений запит', async () => {
+    const { s, service, update, el } = render(
+      { mode: 'ODATA', ...LOCKED },
+      { isDirector: () => true },
+    );
+    s.requestModel.set({ reason: 'Оновили штатний розпис' });
+    await s.request(submitEvent());
+    expect(s.confirmSelf()).toBe(true);
+    expect(service.requestFetch).not.toHaveBeenCalled();
+    update();
+    expect(el.textContent).toContain('погоджений вами запит');
+    await s.confirmOwn();
+    expect(service.requestFetch).toHaveBeenCalledWith('le1', {
+      reason: 'Оновили штатний розпис',
+      confirmed: true,
+    });
+    expect(s.confirmSelf()).toBe(false);
+    // OData: the data are read at once, without a second question
+    expect(service.pull).toHaveBeenCalledWith('le1');
+  });
+
+  it('директор, надсилання з 1С: підтвердження лише погоджує — читати нема чого', async () => {
+    const { s, service } = render({ mode: 'PUSH', ...LOCKED }, { isDirector: () => true });
+    s.requestModel.set({ reason: 'Оновили штатний розпис' });
+    await s.request(submitEvent());
+    await s.confirmOwn();
+    expect(service.requestFetch).toHaveBeenCalled();
+    expect(service.pull).not.toHaveBeenCalled();
+  });
+
+  it('запит очікує: форми немає; директор бачить запит і погоджує або відхиляє через меню рядка', async () => {
+    const pending = { ...REQUEST, canDecide: true };
+    const { s, service, toast, el, update } = render(
+      { mode: 'ODATA', ...LOCKED, fetchState: 'REQUESTED' },
+      { isDirector: () => true },
+      [pending],
+    );
+    expect(el.querySelector('textarea')).toBeNull();
+    expect(el.textContent).toContain('очікує рішення директора');
+    expect(el.textContent).toContain('Очікує вашого рішення: 1');
+    expect(el.textContent).toContain('Прийняли новий підрозділ');
+    expect(el.querySelector('ui-menu')).not.toBeNull();
+    expect(s.toDecide()).toHaveLength(1);
+
+    const [approve, reject] = s.requestActions(pending);
+    expect([approve.label, reject.label]).toEqual(['Погодити', 'Відхилити']);
+    approve.run?.();
+    expect(s.decision()).toMatchObject({ action: 'approve' });
+    update();
+    expect(el.textContent).toContain('рівно одне отримання');
+    s.decisionModel.set({ comment: ' Гаразд ' });
+    await s.decide();
+    expect(service.decideFetch).toHaveBeenCalledWith('le1', 'r1', 'approve', 'Гаразд');
+    expect(toast.success).toHaveBeenCalledWith('Погоджено: одне отримання протягом 7 днів');
+    expect(s.decision()).toBeNull();
+
+    reject.run?.();
+    await s.decide();
+    expect(service.decideFetch).toHaveBeenLastCalledWith('le1', 'r1', 'reject', '');
+    await s.decide();
+    expect(service.decideFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('відповідальний за облік бачить історію запитів, але рішень не приймає', () => {
+    const { el } = render({ mode: 'ODATA', ...LOCKED }, { isDirector: () => false }, [
+      {
+        ...REQUEST,
+        status: 'REJECTED',
+        decidedBy: 'Іван ДИРЕКТОРСЬКИЙ',
+        decidedAt: '2026-12-06T09:00:00Z',
+        decisionComment: 'Не зараз',
+      },
+      { ...REQUEST, id: 'r0', status: 'USED', usedAt: '2026-12-02T09:00:00Z' },
+      { ...REQUEST, id: 'r00', status: 'EXPIRED' },
+    ]);
+    expect(el.querySelector('ui-menu')).toBeNull();
+    for (const text of ['Відхилено', '«Не зараз»', 'Використано', 'Строк погодження минув']) {
+      expect(el.textContent).toContain(text);
+    }
+  });
+
+  it('погоджено: банер зі строком і «Отримати за погодженням»; відмова сервера HR_FETCH_LOCKED оновлює стан', async () => {
+    const { s, service, el, toast, confirm } = render({
+      mode: 'ODATA',
+      ...LOCKED,
+      fetchState: 'APPROVED',
+      approvalExpiresAt: '2026-12-12T10:00:00Z',
+    });
+    expect(s.canFetch()).toBe(true);
+    expect(el.querySelector('[data-state="APPROVED"]')?.textContent).toContain('до 12.12.2026');
+    expect([...el.querySelectorAll('button')].map((b) => b.textContent?.trim())).toContain(
+      'Отримати за погодженням',
+    );
+    service.pull.mockRejectedValueOnce(
+      new HttpErrorResponse({
+        status: 409,
+        error: { code: 'HR_FETCH_LOCKED', message: 'Дані з 1С уже отримано 01.12.2026' },
+      }),
+    );
+    await s.pull();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Отримати дані з 1С за погодженням?' }),
+    );
+    expect(toast.error).toHaveBeenCalledWith('Дані з 1С уже отримано 01.12.2026');
+  });
+
+  it('помилки запиту й рішення — повідомлення, діалог лишається', async () => {
+    const { s, service, toast } = render(
+      { mode: 'ODATA', ...LOCKED },
+      { isDirector: () => false },
+      [{ ...REQUEST, canDecide: true }],
+    );
+    service.requestFetch.mockRejectedValueOnce(new Error('x'));
+    s.requestModel.set({ reason: 'Причина' });
+    await s.request(submitEvent());
+    service.decideFetch.mockRejectedValueOnce(new Error('x'));
+    s.requestActions(REQUEST)[1].run?.();
+    await s.decide();
+    expect(s.decision()).not.toBeNull();
+    expect(toast.error).toHaveBeenCalledTimes(2);
+  });
+
+  it('перевірити з’єднання й отримати; помилки — повідомлення', async () => {
     const { s, service, toast } = render({ mode: 'ODATA' });
     await s.check();
     expect(toast.success).toHaveBeenCalledWith('З’єднання є');
@@ -253,8 +459,6 @@ describe('HrSyncComponent — інтеграція з 1С', () => {
     const { s, service, toast } = render();
     service.issueToken.mockRejectedValueOnce(new Error('x'));
     await s.issueToken();
-    service.reopen.mockRejectedValueOnce(new Error('x'));
-    await s.reopen();
     service.batch.mockRejectedValueOnce(new Error('x'));
     await s.open('b9');
     await s.open('b1');
@@ -268,6 +472,6 @@ describe('HrSyncComponent — інтеграція з 1С', () => {
     await s.remove();
     service.remove.mockRejectedValueOnce(new Error('x'));
     await s.remove();
-    expect(toast.error).toHaveBeenCalledTimes(7);
+    expect(toast.error).toHaveBeenCalledTimes(6);
   });
 });

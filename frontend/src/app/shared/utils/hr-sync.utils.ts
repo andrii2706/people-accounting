@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import type { HrBatchCounts } from '../interfaces/hr-sync.interface';
 
 /** «нових 3 · змін 5 · звільнень 1» — what a delivery brings (or brought). */
@@ -26,4 +27,17 @@ export function hrBatchTime(iso: string | null): string {
   }).formatToParts(new Date(iso));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return `${get('day')}.${get('month')}.${get('year')} ${get('hour')}:${get('minute')}`;
+}
+
+/** ISO time → «18.11.2026» in Kyiv time — the day of the fetch in the banner. */
+export function hrFetchDay(iso: string | null): string {
+  return iso ? hrBatchTime(iso).slice(0, 10) : '—';
+}
+
+/** The API refused a fetch because the data were already taken and nobody approved a repeat. */
+export function hrFetchLocked(error: unknown): boolean {
+  return (
+    error instanceof HttpErrorResponse &&
+    (error.error as { code?: string } | null)?.code === 'HR_FETCH_LOCKED'
+  );
 }

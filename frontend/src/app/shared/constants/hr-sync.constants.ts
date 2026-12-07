@@ -2,10 +2,10 @@ import type { SelectOption } from '../interfaces/ui.interface';
 import type {
   HrBatchSource,
   HrBatchStatus,
+  HrFetchRequestStatus,
   HrItemAction,
   HrMilitaryPolicy,
   HrSyncForm,
-  HrSyncFrequency,
   HrSyncMode,
   HrSystem,
 } from '../interfaces/hr-sync.interface';
@@ -23,11 +23,11 @@ export const HR_SYSTEM_OPTIONS: SelectOption<HrSystem>[] = [
 export const HR_MODE_TEXT: Record<HrSyncMode, { label: string; hint: string }> = {
   PUSH: {
     label: '1С надсилає дані сама',
-    hint: 'Обробка в 1С щодня надсилає працівників за ключем. Нічого не треба відкривати в інтернет — найнадійніше.',
+    hint: 'Обробка в 1С один раз надсилає працівників за ключем. Нічого не треба відкривати в інтернет — найнадійніше.',
   },
   ODATA: {
     label: 'Ми читаємо з 1С (OData)',
-    hint: 'База 1С опублікована на веб-сервері з HTTPS; ми читаємо її щодня в обрану годину.',
+    hint: 'База 1С опублікована на веб-сервері з HTTPS; ми читаємо її один раз, коли ви натиснете «Отримати».',
   },
   FILE: {
     label: 'Файл вручну',
@@ -35,16 +35,23 @@ export const HR_MODE_TEXT: Record<HrSyncMode, { label: string; hint: string }> =
   },
 };
 
-export const HR_FREQUENCY_TEXT: Record<HrSyncFrequency, { label: string; hint: string }> = {
-  ONCE: {
-    label: 'Один раз',
-    hint: 'Початкове завантаження: після застосування дані з 1С більше не беруться — працівники ведуться тут.',
-  },
-  ONGOING: {
-    label: 'Постійно',
-    hint: 'Зміни з 1С приходять щодня (і вручну): нові працівники, ПІБ, посади, звільнення.',
-  },
+/** The reason of a request and the comment of the decision — at most this long (the same on the server). */
+export const HR_FETCH_TEXT_MAX = 300;
+
+export const HR_FETCH_STATUS_TEXT: Record<
+  HrFetchRequestStatus,
+  { label: string; tone: 'ok' | 'warning' | 'danger' | 'neutral' | 'info' }
+> = {
+  PENDING: { label: 'Очікує рішення', tone: 'warning' },
+  APPROVED: { label: 'Погоджено', tone: 'ok' },
+  REJECTED: { label: 'Відхилено', tone: 'danger' },
+  USED: { label: 'Використано', tone: 'neutral' },
+  EXPIRED: { label: 'Строк погодження минув', tone: 'neutral' },
 };
+
+/** The rule of the page in one line (the banner, the hints, the dialogs). */
+export const HR_FETCH_RULE =
+  'Дані з 1С беруться один раз. Повторне отримання — лише з погодження директора.';
 
 export const HR_POLICY_OPTIONS: SelectOption<HrMilitaryPolicy>[] = [
   {
@@ -60,11 +67,6 @@ export const HR_POLICY_OPTIONS: SelectOption<HrMilitaryPolicy>[] = [
   { value: 'IGNORE', label: 'Не брати з 1С', hint: 'військові дані ведуться лише тут' },
 ];
 
-export const HR_HOUR_OPTIONS: SelectOption[] = Array.from({ length: 24 }, (_, h) => ({
-  value: String(h),
-  label: `${String(h).padStart(2, '0')}:00`,
-}));
-
 export const HR_STATUS_TEXT: Record<
   HrBatchStatus,
   { label: string; tone: 'ok' | 'warn' | 'danger' | 'muted' }
@@ -79,7 +81,7 @@ export const HR_STATUS_TEXT: Record<
 export const HR_SOURCE_LABELS: Record<HrBatchSource, string> = {
   PUSH: 'Надіслала 1С',
   ODATA_MANUAL: 'Отримано вручну',
-  ODATA_SCHEDULE: 'Щоденне читання',
+  ODATA_SCHEDULE: 'Щоденне читання (раніше)',
 };
 
 export const HR_ACTION_TEXT: Record<
@@ -109,14 +111,11 @@ export const HR_ACTION_ORDER: HrItemAction[] = [
 export const EMPTY_HR_FORM: HrSyncForm = {
   system: 'ZUP',
   mode: 'PUSH',
-  frequency: 'ONCE',
   odataUrl: '',
   odataUser: '',
   odataPassword: '',
   organizationCode: '',
-  scheduleEnabled: true,
-  scheduleHour: 6,
-  autoApply: true,
+  autoApply: false,
   militaryPolicy: 'FILL_EMPTY',
   importDismissed: false,
   pushAllowedIps: '',

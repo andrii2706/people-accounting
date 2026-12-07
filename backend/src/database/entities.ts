@@ -26,6 +26,7 @@ import { Invoice } from '../subscriptions/invoice.entity.js';
 import { Subscription } from '../subscriptions/subscription.entity.js';
 import { EntityDatabase } from '../entity-databases/entity-database.entity.js';
 import { HrSyncBatch } from '../hr-sync/entities/hr-sync-batch.entity.js';
+import { HrSyncFetchRequest } from '../hr-sync/entities/hr-sync-fetch-request.entity.js';
 import { HrSyncSettings } from '../hr-sync/entities/hr-sync-settings.entity.js';
 import { SignupRequest } from '../signup/signup-request.entity.js';
 import { OfferSignature } from '../subscriptions/offer-signature.entity.js';
@@ -37,6 +38,7 @@ import { ExportUsage } from '../security/entities/export-usage.entity.js';
 /** Explicit list of entities — no glob patterns, so it works correctly in ESM. */
 import { EmployeeFieldHistory } from '../employees/entities/employee-field-history.entity.js';
 import { QuotaRecalculation } from '../legal-entities/quota-recalculation.entity.js';
+import { EmployeeVersion } from '../employees/entities/employee-version.entity.js';
 
 export const ENTITIES = [
   User,
@@ -68,6 +70,7 @@ export const ENTITIES = [
   EntityDatabase,
   HrSyncSettings,
   HrSyncBatch,
+  HrSyncFetchRequest,
   SignupRequest,
   OfferSignature,
   ListSnapshot,
@@ -76,4 +79,5 @@ export const ENTITIES = [
   ExportUsage,
   EmployeeFieldHistory,
   QuotaRecalculation,
+  EmployeeVersion,
 ];

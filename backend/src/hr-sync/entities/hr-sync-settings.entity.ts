@@ -3,7 +3,6 @@ import { encrypted } from '../../common/crypto/field-encryption.js';
 import type {
   HrBatchStatus,
   HrMilitaryPolicy,
-  HrSyncFrequency,
   HrSyncMode,
   HrSystem,
 } from '../../shared/interfaces/hr-sync.interface.js';
@@ -23,17 +22,20 @@ export class HrSyncSettings {
   @Column({ type: 'varchar', length: 10, default: 'PUSH' })
   mode: HrSyncMode;
 
-  /** ONCE — a single initial load; ONGOING — daily and by hand. */
-  @Column({ type: 'varchar', length: 10, default: 'ONGOING' })
-  frequency: HrSyncFrequency;
-
-  /** ONCE: when the data were applied — then the integration takes nothing more. */
+  /**
+   * When the data of 1C were taken (the latest fetch). Set — further fetches are locked: each needs a request
+   * approved by the director (HrSyncFetchRequest). Changing the connection never clears it.
+   */
   @Column({ type: 'timestamptz', nullable: true })
-  completedAt: Date | null;
+  fetchedAt: Date | null;
 
-  /** ONCE + PUSH: the first push — the parts of a big company are accepted for HR_ONCE_PUSH_WINDOW_MS after it. */
+  /** PUSH: the first push of a fetch — the parts of a big company are accepted for HR_PUSH_WINDOW_MS after it. */
   @Column({ type: 'timestamptz', nullable: true })
   firstPushAt: Date | null;
+
+  /** The integration was switched off after a fetch: the connection is wiped, the row stays to keep the lock. */
+  @Column({ type: 'boolean', default: false })
+  disconnected: boolean;
 
   @Column({ type: 'varchar', length: 500, default: '' })
   odataUrl: string;
@@ -46,12 +48,6 @@ export class HrSyncSettings {
 
   @Column({ type: 'varchar', length: 10, default: '' })
   organizationCode: string;
-
-  @Column({ type: 'boolean', default: false })
-  scheduleEnabled: boolean;
-
-  @Column({ type: 'int', default: 6 })
-  scheduleHour: number;
 
   @Column({ type: 'boolean', default: true })
   autoApply: boolean;
@@ -81,7 +77,7 @@ export class HrSyncSettings {
   @Column({ type: 'varchar', length: 500, default: '' })
   pushAllowedIps: string;
 
-  /** Whose name the automatic runs carry in the journal and the TCK queue. */
+  /** Whose name the deliveries applied at once carry in the journal and the TCK queue. */
   @Column({ type: 'uuid', nullable: true })
   configuredById: string | null;
 

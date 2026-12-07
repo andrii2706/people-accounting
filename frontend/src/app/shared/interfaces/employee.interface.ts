@@ -270,6 +270,9 @@ export interface AuditEntry {
   userName: string;
   createdAt: string;
   changes: { field: string; label: string; from: string; to: string }[];
+  /** The saved version of the card this entry produced (older entries have none). */
+  versionId?: string;
+  versionNumber?: number;
 }
 
 export type EmployeePayload = Partial<Omit<Employee, 'id' | 'tck' | 'createdAt' | 'updatedAt'>> & {

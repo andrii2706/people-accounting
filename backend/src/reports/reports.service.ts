@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { formatUa, todayIso } from '../common/utils/dates.utils.js';
@@ -43,6 +43,8 @@ import { OPERATIONAL_REPORT_SINCE } from './reports.constants.js';
 import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
 import { ChangeNotice } from '../letters/entities/change-notice.entity.js';
 import { OPERATIONAL_REPORT_TITLES } from './reports.constants.js';
+import { EmployeeVersionStore } from '../employees/versions/employee-version-store.service.js';
+import { employeeFromSnapshot } from '../employees/versions/utils/employee-version.utils.js';
 import type { OperationalReportData } from '../shared/interfaces/document.interface.js';
 
 @Injectable()
@@ -54,7 +56,26 @@ export class ReportsService {
     private readonly org: OrganizationService,
     private readonly legalEntities: LegalEntitiesService,
     private readonly listDocuments: ListDocumentsService,
+    // the saved versions of the cards — the lists on a past date show the data as they were then
+    @Optional() private readonly versions?: EmployeeVersionStore,
   ) {}
+
+  /**
+   * The cards as they were on a past date: each card that has a version saved by then is replaced by it
+   * (the earliest saved one when nothing is that early); a card without versions keeps its current data.
+   * Today and later — the current data, untouched.
+   */
+  private async asOf(employees: Employee[], date: IsoDate): Promise<Employee[]> {
+    if (!this.versions || date >= todayIso() || !employees.length) return employees;
+    const snapshots = await this.versions.snapshotsAsOf(
+      employees.map((e) => e.id),
+      date,
+    );
+    return employees.map((e) => {
+      const snapshot = snapshots.get(e.id);
+      return snapshot ? employeeFromSnapshot(e, snapshot) : e;
+    });
+  }
 
   /** Employees of one legal entity, or of all of them (null). */
   private loadAll(legalEntityId: string | null = null) {
@@ -134,7 +155,7 @@ export class ReportsService {
     // an extract (for a TCK, or of chosen people) — only those who still work: no dismissed people in it
     const extract = filter.extract || !!onlyIds?.length || !!tckId;
     const included = extract ? isInExtractAt : isOnPersonalListsAt;
-    const all = (await this.loadAll(legalEntityId)).filter(
+    const all = (await this.asOf(await this.loadAll(legalEntityId), date)).filter(
       (e) =>
         (!onlyIds?.length || onlyIds.includes(e.id)) &&
         (!tckId || e.tckId === tckId) &&

@@ -1,14 +1,9 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Rule } from '../common/validators/validators.js';
-import type {
-  HrMilitaryPolicy,
-  HrSyncFrequency,
-  HrSyncMode,
-  HrSystem,
-} from '../shared/interfaces/hr-sync.interface.js';
+import type { HrMilitaryPolicy, HrSyncMode, HrSystem } from '../shared/interfaces/hr-sync.interface.js';
 import {
   HR_ALLOWED_IPS_MAX,
-  HR_FREQUENCIES,
+  HR_FETCH_TEXT_MAX,
   HR_MILITARY_POLICIES,
   HR_MODES,
   HR_SYSTEMS,
@@ -31,11 +26,6 @@ export class HrSyncSettingsDto {
 
   @IsIn(HR_MODES, { message: 'Оберіть спосіб: 1С надсилає дані, ми читаємо OData або файл' }) mode: HrSyncMode;
 
-  /** Once (initial load) or daily; missing — as before (daily), for older pages. */
-  @IsOptional()
-  @IsIn(HR_FREQUENCIES, { message: 'Оберіть: один раз або постійно' })
-  frequency?: HrSyncFrequency;
-
   /** The address of the publication («https://1c.company.ua/zup»); required for ODATA. */
   @IsOptional()
   @IsString()
@@ -53,13 +43,6 @@ export class HrSyncSettingsDto {
   @IsString()
   @Rule((v: string) => /^\d{8}(\d{2})?$/.test(v.trim()), 'Код ЄДРПОУ — 8 цифр (або 10 для ФОП)')
   organizationCode?: string;
-
-  @IsBoolean() scheduleEnabled: boolean;
-
-  @IsInt({ message: 'Година — ціле число' })
-  @Min(0, { message: 'Година — від 0' })
-  @Max(23, { message: 'Година — до 23' })
-  scheduleHour: number;
 
   @IsBoolean() autoApply: boolean;
 
@@ -81,4 +64,23 @@ export class HrIssueTokenDto {
   @IsOptional()
   @IsIn(HR_TOKEN_VALID_DAYS, { message: 'Строк ключа: 30, 90, 180, 365 днів або безстроково' })
   validDays?: number;
+}
+
+/** «Запросити повторне отримання»: why the data of 1C are needed once more. */
+export class HrFetchRequestDto {
+  @IsString({ message: 'Вкажіть причину повторного отримання' })
+  @MaxLength(HR_FETCH_TEXT_MAX, { message: `Причина — не більше ${HR_FETCH_TEXT_MAX} символів` })
+  @Rule((v: string) => v.trim().length > 0, 'Вкажіть причину повторного отримання')
+  reason: string;
+
+  /** The director confirmed in the dialog that he approves his own request at once. */
+  @IsOptional() @IsBoolean() confirmed?: boolean;
+}
+
+/** The decision about a request: an optional comment. */
+export class HrFetchDecisionDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(HR_FETCH_TEXT_MAX, { message: `Коментар — не більше ${HR_FETCH_TEXT_MAX} символів` })
+  comment?: string;
 }

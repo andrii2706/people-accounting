@@ -23,6 +23,8 @@ import { UserModules1793380000000 } from './1793380000000-UserModules.js';
 import { HrSync1793390000000 } from './1793390000000-HrSync.js';
 import { TckPlace1793400000000 } from './1793400000000-TckPlace.js';
 import { HrSyncOnce1793410000000 } from './1793410000000-HrSyncOnce.js';
+import { HrSyncSingleFetch1793520000000 } from './1793520000000-HrSyncSingleFetch.js';
+import { EmployeeVersions1793530000000 } from './1793530000000-EmployeeVersions.js';
 import { Security1793420000000 } from './1793420000000-Security.js';
 import { NoticeGrounds1793430000000 } from './1793430000000-NoticeGrounds.js';
 import { Letterhead1793440000000 } from './1793440000000-Letterhead.js';
@@ -79,4 +81,6 @@ export const MIGRATIONS: Function[] = [
   LetterDelivery1793490000000,
   ApostropheEverywhere1793500000000,
   LegacyRanks1793510000000,
+  HrSyncSingleFetch1793520000000,
+  EmployeeVersions1793530000000,
 ];

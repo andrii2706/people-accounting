@@ -27,7 +27,6 @@
     "password:reset": "tsx --env-file-if-exists=.env src/database/reset-password.ts",
     "dev:sign": "tsx scripts/dev-sign.ts",
     "job:daily": "nest build && node --env-file-if-exists=.env dist/jobs/daily.js",
-    "job:hr-sync": "nest build && node --env-file-if-exists=.env dist/jobs/hr-sync.js",
     "billing": "nest build && node --env-file-if-exists=.env dist/jobs/billing.js",
     "tck:export": "tsx --env-file-if-exists=.env scripts/tck-export.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -136,12 +136,15 @@ export const FIELD_LABELS: Record<string, string> = {
   readmissionOrder: 'Наказ про допуск до роботи',
   notes: 'Примітки',
   dismissalBasis: 'Підстава звільнення',
+  restoredFrom: 'Повернуто дані',
+  restoreReason: 'Причина повернення',
 };
 
 export const ACTION_LABELS: Record<string, string> = {
   CREATE: 'Створено картку',
   UPDATE: 'Змінено дані',
   DISMISS: 'Звільнено',
+  RESTORE: 'Повернуто попередні дані',
   DELETE: 'Видалено',
   VIEW: 'Переглянуто',
   EXPORT: 'Вивантажено',

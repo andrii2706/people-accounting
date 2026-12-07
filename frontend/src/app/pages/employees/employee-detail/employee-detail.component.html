@@ -51,6 +51,12 @@
           ><ui-icon name="download" /> Витяг зі списків</a
         >
       }
+      <a
+        uiButton="secondary"
+        [routerLink]="['/employees', e.id, 'history']"
+        title="Якими були дані картки на обрану дату; повернення попередніх даних"
+        ><ui-icon name="clock" /> Дані на дату</a
+      >
       @if (auth.canEdit()) {
         <a
           uiButton="secondary"
@@ -417,6 +423,15 @@
                   </li>
                 }
               </ul>
+            }
+            @if (a.versionId) {
+              <a
+                class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"
+                [routerLink]="['/employees', e.id, 'history']"
+                [queryParams]="{ version: a.versionId }"
+                ><ui-icon name="eye" [size]="14" /> Версія № {{ a.versionNumber }}: відкрити,
+                порівняти{{ auth.canEdit() ? ', повернути' : '' }}</a
+              >
             }
           </div>
         } @empty {

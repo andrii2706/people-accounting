@@ -8,7 +8,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
+import { IsNull, LessThan, Repository } from 'typeorm';
+import { AuditService } from '../audit/audit.service.js';
 import { blindIndex } from '../common/crypto/field-encryption.js';
 import { NIL_UUID } from '../common/constants/common.constants.js';
 import { addDays, todayIso } from '../common/utils/dates.utils.js';
@@ -36,19 +37,23 @@ import type {
 } from '../shared/interfaces/hr-sync.interface.js';
 import type { ImportValues } from '../shared/interfaces/import.interface.js';
 import { HrSyncBatch } from './entities/hr-sync-batch.entity.js';
+import type { HrSyncFetchRequest } from './entities/hr-sync-fetch-request.entity.js';
 import { HrSyncSettings } from './entities/hr-sync-settings.entity.js';
+import { HrFetchRequestsService } from './hr-fetch-requests.service.js';
 import {
   HR_ACTOR_NAME,
   HR_ALLOWED_IPS_MAX,
   HR_BATCH_KEEP_DAYS,
+  HR_FETCH_LOCKED,
   HR_HISTORY_ROWS,
-  HR_ONCE_PUSH_WINDOW_MS,
+  HR_PUSH_WINDOW_MS,
   HR_PUSH_PATH,
   HR_SYSTEM_LABELS,
   HR_TOKEN_DEFAULT_DAYS,
 } from './hr-sync.constants.js';
 import type { HrSyncSettingsDto } from './hr-sync.dto.js';
 import { ODataError, OneCODataClient } from './odata/one-c-odata.client.js';
+import { fetchState, lockedMessage } from './utils/hr-fetch.utils.js';
 import { countItems, planBatch, publicItem } from './utils/hr-records.utils.js';
 import {
   ipAllowed,
@@ -64,14 +69,12 @@ import { SecurityService } from '../security/security.service.js';
 const SETTINGS_NOT_FOUND = 'Інтеграцію з 1С ще не налаштовано';
 const BATCH_NOT_FOUND = 'Отримання не знайдено';
 
-/** The hour in Kyiv — the daily OData read runs at the hour chosen in the settings. */
-export const kyivHour = (at = new Date()) =>
-  Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hourCycle: 'h23' }).format(at));
-
 /**
  * Employees from 1C / BAS: 1C sends them (PUSH, a key per legal entity) or we read the published base (OData).
- * Every delivery becomes a batch: the comparison with our cards, applied at once (autoApply) or after a review.
- * Applying goes through the employees service — the same journal and the same TCK queue as by hand.
+ * The data are taken ONCE per legal entity: after the first fetch every further one is refused unless the
+ * director approved a request for it (one approval — one fetch, see HrFetchRequestsService). Nothing runs
+ * by a schedule. Every delivery becomes a batch: the comparison with our cards, applied at once (autoApply)
+ * or after a review. Applying goes through the employees service — the same journal and TCK queue as by hand.
  */
 @Injectable()
 export class HrSyncService {
@@ -87,13 +90,15 @@ export class HrSyncService {
     private readonly employees: EmployeesService,
     private readonly gate: SubscriptionGateService,
     private readonly security: SecurityService,
+    private readonly requests: HrFetchRequestsService,
+    private readonly audit: AuditService,
   ) {}
 
   // ───────────── settings ─────────────
 
   async view(legalEntityId: string): Promise<HrSyncSettingsView> {
     await this.entity(legalEntityId);
-    return this.toView(await this.settings.findOneBy({ legalEntityId }));
+    return this.viewOf(await this.settings.findOneBy({ legalEntityId }));
   }
 
   async save(legalEntityId: string, dto: HrSyncSettingsDto, by: AuthUser): Promise<HrSyncSettingsView> {
@@ -117,20 +122,17 @@ export class HrSyncService {
         throw new BadRequestException(err instanceof Error ? err.message : 'Невірна адреса публікації');
       }
     }
-    const frequency = dto.frequency ?? existing?.frequency ?? 'ONGOING';
+    // the lock of the single fetch (fetchedAt) is carried over: changing the connection never resets it
     const row = this.settings.create({
       ...(existing ?? {}),
       legalEntityId,
+      disconnected: false,
       system: dto.system,
       mode: dto.mode,
-      frequency,
       odataUrl: dto.odataUrl?.trim() ?? '',
       odataUser: dto.odataUser?.trim() ?? '',
       odataPassword,
       organizationCode: dto.organizationCode?.trim() ?? '',
-      // a single load has no schedule
-      scheduleEnabled: dto.mode === 'ODATA' && frequency === 'ONGOING' && dto.scheduleEnabled,
-      scheduleHour: dto.scheduleHour,
       autoApply: dto.autoApply,
       militaryPolicy: dto.militaryPolicy,
       importDismissed: dto.importDismissed,
@@ -141,20 +143,39 @@ export class HrSyncService {
       configuredById: by.id,
       configuredBy: by.fullName,
     });
-    return this.toView(await this.settings.save(row));
+    return this.viewOf(await this.settings.save(row));
   }
 
-  /** Switches the integration off: the settings, the key and the history are deleted. */
+  /**
+   * Switches the integration off: the connection, the key and the history are deleted. Once the data of 1C
+   * were taken the row itself stays (empty) — a new connection must not get a free fetch again.
+   */
   async remove(legalEntityId: string): Promise<void> {
     await this.batches.delete({ legalEntityId });
-    await this.settings.delete({ legalEntityId });
-  }
-
-  /** «Отримати ще раз»: a single load that is done may take the data of 1C once more. */
-  async reopen(legalEntityId: string): Promise<HrSyncSettingsView> {
-    const row = await this.mustSettings(legalEntityId);
-    Object.assign(row, { completedAt: null, firstPushAt: null });
-    return this.toView(await this.settings.save(row));
+    const row = await this.settings.findOneBy({ legalEntityId });
+    if (!row?.fetchedAt) {
+      await this.settings.delete({ legalEntityId });
+      return;
+    }
+    await this.settings.update(
+      { legalEntityId },
+      {
+        disconnected: true,
+        odataUrl: '',
+        odataUser: '',
+        odataPassword: '',
+        organizationCode: '',
+        tokenHash: '',
+        tokenPrefix: '',
+        tokenIssuedAt: null,
+        tokenExpiresAt: null,
+        pushAllowedIps: '',
+        firstPushAt: null,
+        lastRunAt: null,
+        lastStatus: null,
+        lastMessage: '',
+      },
+    );
   }
 
   /** A new push key (the old one stops working at once). The key is returned once and never again. */
@@ -173,13 +194,13 @@ export class HrSyncService {
       configuredById: by.id,
       configuredBy: by.fullName,
     });
-    return { token, settings: this.toView(await this.settings.save(row)) };
+    return { token, settings: await this.viewOf(await this.settings.save(row)) };
   }
 
   async revokeToken(legalEntityId: string): Promise<HrSyncSettingsView> {
     const row = await this.mustSettings(legalEntityId);
     Object.assign(row, { tokenPrefix: '', tokenHash: '', tokenIssuedAt: null, tokenExpiresAt: null });
-    return this.toView(await this.settings.save(row));
+    return this.viewOf(await this.settings.save(row));
   }
 
   // ───────────── OData ─────────────
@@ -206,11 +227,14 @@ export class HrSyncService {
     return result;
   }
 
-  /** «Отримати зараз» (and the daily run): reads 1C and makes a batch. */
-  async pull(legalEntityId: string, source: HrBatchSource, by?: AuthUser): Promise<HrBatchView> {
+  /**
+   * «Отримати»: reads 1C and makes a batch. The first fetch of a legal entity is free; every further one needs
+   * a valid approval of the director, which this fetch spends (409 HR_FETCH_LOCKED without one).
+   */
+  async pull(legalEntityId: string, by: AuthUser): Promise<HrBatchView> {
     const row = await this.mustSettings(legalEntityId);
     if (row.mode !== 'ODATA') throw new BadRequestException('Читання з 1С не увімкнено — оберіть спосіб «OData»');
-    if (row.frequency === 'ONCE' && row.completedAt) throw new ConflictException(this.doneMessage(row.completedAt));
+    const approval = await this.permit(row);
     const entity = await this.entity(legalEntityId);
     let records: HrRecord[];
     try {
@@ -233,14 +257,56 @@ export class HrSyncService {
       );
       throw new BadRequestException(message);
     }
-    return this.receive(row, records, source, by);
+    // a failed read spends nothing; the fetch is counted only once the data are here
+    await this.take(row, approval, by);
+    return this.receive(row, records, 'ODATA_MANUAL', by);
+  }
+
+  /** The approval a fetch will spend: null — the first (free) fetch; locked without an approval — 409. */
+  private async permit(row: HrSyncSettings): Promise<HrSyncFetchRequest | null> {
+    if (!row.fetchedAt) return null;
+    const approval = await this.requests.validApproval(row.legalEntityId);
+    if (!approval) throw this.locked(row.fetchedAt);
+    return approval;
+  }
+
+  /**
+   * Counts the fetch: the free one is claimed atomically (two clicks or two instances — only one wins),
+   * an approval becomes USED. From now on the legal entity is locked again.
+   */
+  private async take(row: HrSyncSettings, approval: HrSyncFetchRequest | null, by?: AuthUser): Promise<void> {
+    const now = new Date();
+    const before = row.fetchedAt;
+    if (approval) {
+      if (!(await this.requests.consume(approval, by, now))) throw this.locked(before ?? now);
+      await this.settings.update({ legalEntityId: row.legalEntityId }, { fetchedAt: now });
+    } else {
+      const { affected } = await this.settings.update(
+        { legalEntityId: row.legalEntityId, fetchedAt: IsNull() },
+        { fetchedAt: now },
+      );
+      if (!affected) throw this.locked(before ?? now);
+    }
+    row.fetchedAt = now;
+    await this.audit.log(
+      'legal-entity',
+      row.legalEntityId,
+      'UPDATE',
+      { HR_SYNC_FETCH: [null, approval ? `за погодженням ${approval.id}` : 'перше отримання'] },
+      by ?? null,
+    );
+    this.log.log(`fetch of ${row.legalEntityId}: ${approval ? `approval ${approval.id}` : 'first'}`);
+  }
+
+  private locked(fetchedAt: Date) {
+    return new ConflictException({ message: lockedMessage(fetchedAt), code: HR_FETCH_LOCKED });
   }
 
   // ───────────── push ─────────────
 
   /** POST /integrations/1c/employees from the data processor of 1C, with the key of the legal entity. */
   async receivePush(authorization: string | undefined, ip: string, body: unknown): Promise<HrPushResult> {
-    const row = await this.byKey(authorization, ip, true);
+    const row = await this.byKey(authorization, ip);
     let records: HrRecord[];
     try {
       records = readPushBody(body);
@@ -248,6 +314,8 @@ export class HrSyncService {
       if (err instanceof PushFormatError) throw new BadRequestException(err.message);
       throw err;
     }
+    // a malformed body spends nothing
+    await this.takePush(row);
     const batch = await this.receive(row, records, 'PUSH');
     return { batchId: batch.id, received: records.length, status: batch.status, counts: batch.counts };
   }
@@ -262,7 +330,7 @@ export class HrSyncService {
     return { ok: true, legalEntity: entity.shortName || entity.fullName, edrpou: entity.edrpou };
   }
 
-  private async byKey(authorization: string | undefined, ip: string, push = false): Promise<HrSyncSettings> {
+  private async byKey(authorization: string | undefined, ip: string): Promise<HrSyncSettings> {
     const parsed = parseToken(authorization);
     const row = parsed ? await this.settings.findOneBy({ tokenPrefix: parsed.prefix }) : null;
     if (!parsed || !row || !tokenMatches(parsed.secret, row.tokenHash)) {
@@ -292,28 +360,35 @@ export class HrSyncService {
     if ((await this.gate.gate(row.legalEntityId)) !== 'OK') {
       throw new ForbiddenException('Підписка юрособи неактивна — дані не прийнято');
     }
-    if (row.frequency === 'ONCE') {
-      const windowOpen = !!row.firstPushAt && Date.now() - row.firstPushAt.getTime() < HR_ONCE_PUSH_WINDOW_MS;
-      if (row.completedAt && !windowOpen) {
-        // the single load is done: the key is not needed any more
-        await this.settings.update(
-          { legalEntityId: row.legalEntityId },
-          { tokenHash: '', tokenPrefix: '', tokenIssuedAt: null },
-        );
-        throw new ForbiddenException(this.doneMessage(row.completedAt));
-      }
-      // a real push (not the check of the key) opens the window for the parts
-      if (push && (!row.firstPushAt || (!windowOpen && !row.completedAt))) {
-        row.firstPushAt = new Date();
-        await this.settings.update({ legalEntityId: row.legalEntityId }, { firstPushAt: row.firstPushAt });
-      }
+    // a fetch by push is one delivery in parts: all of them come within the window after the first one
+    if (row.fetchedAt && !this.pushWindowOpen(row) && !(await this.requests.validApproval(row.legalEntityId))) {
+      // the data were taken and nobody approved a repeat: the key is not needed any more
+      await this.settings.update(
+        { legalEntityId: row.legalEntityId },
+        { tokenHash: '', tokenPrefix: '', tokenIssuedAt: null, tokenExpiresAt: null },
+      );
+      throw new ForbiddenException({ message: lockedMessage(row.fetchedAt), code: HR_FETCH_LOCKED });
     }
     return row;
   }
 
-  private doneMessage(at: Date) {
-    const date = new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv' }).format(at);
-    return `Дані з 1С уже отримано ${date} (разове завантаження) — далі працівники ведуться в застосунку. Щоб отримати ще раз, натисніть «Отримати ще раз» у налаштуваннях інтеграції`;
+  private pushWindowOpen(row: HrSyncSettings): boolean {
+    return !!row.firstPushAt && Date.now() - row.firstPushAt.getTime() < HR_PUSH_WINDOW_MS;
+  }
+
+  /**
+   * A real push (not the check of the key) outside the window is a fetch: the free one or the approved one —
+   * it is counted and opens the window for the rest of the parts.
+   */
+  private async takePush(row: HrSyncSettings): Promise<void> {
+    if (row.fetchedAt && this.pushWindowOpen(row)) return;
+    try {
+      await this.take(row, await this.permit(row));
+    } catch {
+      throw new ForbiddenException({ message: lockedMessage(row.fetchedAt ?? new Date()), code: HR_FETCH_LOCKED });
+    }
+    row.firstPushAt = row.fetchedAt;
+    await this.settings.update({ legalEntityId: row.legalEntityId }, { firstPushAt: row.firstPushAt });
   }
 
   // ───────────── batches ─────────────
@@ -362,29 +437,6 @@ export class HrSyncService {
 
   // ───────────── jobs ─────────────
 
-  /**
-   * The scheduled OData reads. With `hour` — the legal entities whose hour it is (hourly job);
-   * without — those not read for more than a day (a safety net in the daily job).
-   */
-  async runScheduled(hour?: number): Promise<{ read: number; failed: number }> {
-    const rows = await this.settings.find({ where: { mode: 'ODATA', scheduleEnabled: true, frequency: 'ONGOING' } });
-    const dayAgo = Date.now() - 26 * 3600_000;
-    let read = 0;
-    let failed = 0;
-    for (const row of rows) {
-      if (hour !== undefined ? row.scheduleHour !== hour : (row.lastRunAt?.getTime() ?? 0) > dayAgo) continue;
-      if ((await this.gate.gate(row.legalEntityId)) !== 'OK') continue;
-      try {
-        await this.pull(row.legalEntityId, 'ODATA_SCHEDULE');
-        read++;
-      } catch (err) {
-        failed++;
-        this.log.warn(`scheduled ${row.legalEntityId}: ${(err as Error).message}`);
-      }
-    }
-    return { read, failed };
-  }
-
   /** Deliveries older than HR_BATCH_KEEP_DAYS days are deleted (personal data are not kept longer than needed). */
   async purge(): Promise<number> {
     const before = new Date(`${addDays(todayIso(), -HR_BATCH_KEEP_DAYS)}T00:00:00Z`);
@@ -426,7 +478,6 @@ export class HrSyncService {
       // an unchanged card that has no link to 1C yet gets it silently
       await this.linkOnly(items);
       await this.batches.save(batch);
-      await this.completeOnce(row);
     }
     await this.remember(row.legalEntityId, batch.status, this.describe(counts, batch.status));
     return this.toBatchView(batch);
@@ -459,7 +510,9 @@ export class HrSyncService {
         }
       } else if ((item.action === 'UPDATE' || item.action === 'DISMISS') && item.update && item.employeeId) {
         try {
-          await this.employees.update(item.employeeId, item.update as unknown as UpdateEmployeeDto, by);
+          await this.employees.update(item.employeeId, item.update as unknown as UpdateEmployeeDto, by, {
+            source: 'IMPORT',
+          });
           item.result = 'OK';
           ok++;
         } catch (err) {
@@ -481,15 +534,7 @@ export class HrSyncService {
     batch.message = this.describe(counts, status, failed);
     await this.batches.save(batch);
     await this.remember(row.legalEntityId, status, batch.message);
-    if (ok > 0) await this.completeOnce(row);
     return this.toBatchView(batch);
-  }
-
-  /** A single load is done once something of 1C got into the cards. */
-  private async completeOnce(row: HrSyncSettings) {
-    if (row.frequency !== 'ONCE' || row.completedAt) return;
-    row.completedAt = new Date();
-    await this.settings.update({ legalEntityId: row.legalEntityId }, { completedAt: row.completedAt });
   }
 
   /** «UNCHANGED» cards that only get the link to 1C — written directly, not a change of the card. */
@@ -576,7 +621,7 @@ export class HrSyncService {
 
   private async mustSettings(legalEntityId: string): Promise<HrSyncSettings> {
     const row = await this.settings.findOneBy({ legalEntityId });
-    if (!row) throw new NotFoundException(SETTINGS_NOT_FOUND);
+    if (!row || row.disconnected) throw new NotFoundException(SETTINGS_NOT_FOUND);
     return row;
   }
 
@@ -604,23 +649,24 @@ export class HrSyncService {
     return { ...this.summary(b), items: JSON.parse(b.items) as HrBatchItem[] };
   }
 
-  private toView(row: HrSyncSettings | null): HrSyncSettingsView {
+  /** The settings with the state of the single fetch: free, locked, requested or approved. */
+  private async viewOf(row: HrSyncSettings | null): Promise<HrSyncSettingsView> {
+    const now = new Date();
+    const open = row?.fetchedAt ? await this.requests.open(row.legalEntityId) : [];
+    const state = fetchState(row?.fetchedAt ?? null, open, now);
+    const approval = state === 'APPROVED' ? open.find((r) => r.status === 'APPROVED' && r.expiresAt! > now) : null;
     return {
-      configured: !!row,
+      configured: !!row && !row.disconnected,
       system: row?.system ?? 'ZUP',
       mode: row?.mode ?? 'PUSH',
-      frequency: row?.frequency ?? 'ONCE',
-      completedAt: row?.completedAt?.toISOString() ?? null,
-      pushWindowUntil:
-        row?.frequency === 'ONCE' && row.firstPushAt
-          ? new Date(row.firstPushAt.getTime() + HR_ONCE_PUSH_WINDOW_MS).toISOString()
-          : null,
+      fetchedAt: row?.fetchedAt?.toISOString() ?? null,
+      fetchState: state,
+      approvalExpiresAt: approval?.expiresAt?.toISOString() ?? null,
+      pushWindowUntil: row?.firstPushAt ? new Date(row.firstPushAt.getTime() + HR_PUSH_WINDOW_MS).toISOString() : null,
       odataUrl: row?.odataUrl ?? '',
       odataUser: row?.odataUser ?? '',
       hasOdataPassword: !!row?.odataPassword,
       organizationCode: row?.organizationCode ?? '',
-      scheduleEnabled: row?.scheduleEnabled ?? false,
-      scheduleHour: row?.scheduleHour ?? 6,
       autoApply: row?.autoApply ?? true,
       militaryPolicy: row?.militaryPolicy ?? 'FILL_EMPTY',
       importDismissed: row?.importDismissed ?? false,
@@ -637,8 +683,8 @@ export class HrSyncService {
   }
 
   /** For the audit journal: «1С / BAS: ЗУП, OData». */
-  label(view: Pick<HrSyncSettingsView, 'system' | 'mode' | 'frequency'>): string {
+  label(view: Pick<HrSyncSettingsView, 'system' | 'mode'>): string {
     const how = view.mode === 'PUSH' ? 'надсилання з 1С' : view.mode === 'ODATA' ? 'читання OData' : 'файл';
-    return `${HR_SYSTEM_LABELS[view.system]}, ${how}, ${view.frequency === 'ONCE' ? 'один раз' : 'постійно'}`;
+    return `${HR_SYSTEM_LABELS[view.system]}, ${how}, один раз`;
   }
 }

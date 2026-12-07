@@ -88,7 +88,10 @@ export const entityDatabaseResolver: ResolveFn<EntityDatabasePageData> = (route)
   ) as never;
 };
 
-/** «Інтеграція з 1С»: the settings (without the password and the key), the latest deliveries, the legal entity. */
+/**
+ * «Інтеграція з 1С»: the settings (without the password and the key), the latest deliveries, the requests for a
+ * repeat fetch, the legal entity.
+ */
 export const hrSyncResolver: ResolveFn<HrSyncPageData> = (route) => {
   const id = route.paramMap.get('id')!;
   const sync = inject(HrSyncService);
@@ -96,11 +99,13 @@ export const hrSyncResolver: ResolveFn<HrSyncPageData> = (route) => {
     forkJoin({
       settings: sync.get(id),
       history: sync.history(id),
+      requests: sync.fetchRequests(id),
       entity: inject(LegalEntitiesService).get(id),
     }).pipe(
-      map(({ settings, history, entity }) => ({
+      map(({ settings, history, requests, entity }) => ({
         settings,
         history,
+        requests,
         entityId: entity.id,
         entityName: entity.shortName || entity.fullName,
         edrpou: entity.edrpou,

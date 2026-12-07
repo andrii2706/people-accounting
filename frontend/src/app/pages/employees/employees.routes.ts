@@ -43,6 +43,14 @@ export const EMPLOYEES_ROUTES: Routes = [
       import('./employee-detail/employee-detail.component').then((m) => m.EmployeeDetailComponent),
   },
   {
+    path: ':id/history',
+    title: 'Дані станом на дату · Військовий облік',
+    loadComponent: () =>
+      import('./employee-history/employee-history.component').then(
+        (m) => m.EmployeeHistoryComponent,
+      ),
+  },
+  {
     path: ':id/edit',
     canActivate: [editorGuard],
     title: 'Редагування · Військовий облік',

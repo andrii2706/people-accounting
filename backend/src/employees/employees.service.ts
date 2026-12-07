@@ -56,6 +56,8 @@ import { assertInScope, inScope } from '../common/utils/entity-scope.utils.js';
 import type { ChangeType } from '../shared/interfaces/dictionary.interface.js';
 import type { EmployeeCountRow } from '../shared/interfaces/letter.interface.js';
 import { SecurityService } from '../security/security.service.js';
+import { EmployeeVersionStore } from './versions/employee-version-store.service.js';
+import type { UpdateEmployeeOptions } from '../shared/interfaces/employee-version.interface.js';
 
 const NO_NOTICE: DismissalNoticeView = { status: 'NONE', letterNumber: null, deadline: null };
 
@@ -71,6 +73,8 @@ export class EmployeesService {
     private readonly entities: LegalEntitiesService,
     @Optional() private readonly security?: SecurityService,
     @Optional() private readonly quota?: QuotaWatchService,
+    // every save of a card leaves a full version («Дані станом на дату», «Повернути попередні дані»)
+    @Optional() private readonly versions?: EmployeeVersionStore,
   ) {}
 
   async list(query: EmployeeQueryDto) {
@@ -211,7 +215,16 @@ export class EmployeesService {
       ...tcks.map((t): [string, string] => [t.id, t.name]),
       ...entities.map((e): [string, string] => [e.id, e.shortName || e.fullName]),
     ]);
-    return historyEntries(rows, names, employee?.gender ?? 'M');
+    const entries = historyEntries(rows, names, employee?.gender ?? 'M');
+    // the version each entry produced — the card opens it from «Історія змін»
+    const versions = await this.versions?.byAuditEntries(
+      id,
+      entries.map((e) => e.id),
+    );
+    return entries.map((e) => {
+      const version = versions?.get(e.id);
+      return version ? { ...e, versionId: version.id, versionNumber: version.number } : e;
+    });
   }
 
   async create(dto: CreateEmployeeDto, user: AuthUser) {
@@ -332,17 +345,29 @@ export class EmployeesService {
     }
     const diff: Record<string, [unknown, unknown]> = { fullName: [null, `${saved.lastName} ${saved.firstName}`] };
     if (opts.source) diff.source = [null, opts.source];
-    await this.log(m, saved.id, 'CREATE', diff, user);
+    const entry = await this.log(m, saved.id, 'CREATE', diff, user);
+    if (this.versions) {
+      await this.versions.capture(m, await this.findEntity(saved.id, m), user, {
+        source: opts.source ? 'IMPORT' : 'CREATE',
+        auditLogId: entry.id,
+      });
+    }
     return { id: saved.id, notices };
   }
 
-  async update(id: string, dto: UpdateEmployeeDto, user: AuthUser) {
+  /**
+   * Saves the changes of a card. `opts` — when the save is not a plain edit (a restore from a version): it is
+   * journalled and versioned as such, everything else (checks, TCK notices, history, quota) is the same.
+   */
+  async update(id: string, dto: UpdateEmployeeDto, user: AuthUser, opts: UpdateEmployeeOptions = {}) {
     const { changeMeta, familyMembers, militaryDocuments, positions, educations, ...data } = dto;
     let quotaWhy = '';
     let quotaEntities: (string | null)[] = [];
     await this.dataSource.transaction(async (m) => {
       const employee = await this.findEntity(id, m);
       const before = structuredClone(employee);
+      // a card saved before the versions appeared: keep what it was before this change
+      await this.versions?.ensureBaseline(before, m);
       const beforeFamily = familyText(employee);
       const beforeDocs = militaryDocText(employee);
       const beforePositions = positionsText(employee);
@@ -451,7 +476,20 @@ export class EmployeesService {
         );
       }
 
-      if (Object.keys(diff).length) await this.log(m, id, 'UPDATE', diff, user);
+      const restore = opts.source === 'RESTORE';
+      if (restore && Object.keys(diff).length) {
+        diff.restoredFrom = [null, opts.restoredFromLabel ?? ''];
+        diff.restoreReason = [null, opts.reason ?? ''];
+      }
+      const entry = Object.keys(diff).length ? await this.log(m, id, restore ? 'RESTORE' : 'UPDATE', diff, user) : null;
+      await this.versions?.capture(m, after, user, {
+        source: opts.source ?? 'UPDATE',
+        effectiveDate,
+        basis: changeMeta?.basis ?? '',
+        reason: opts.reason,
+        restoredFromId: opts.restoredFromId,
+        auditLogId: entry?.id ?? null,
+      });
     });
     if (quotaWhy) await this.quota?.recalc(quotaEntities, quotaWhy);
     return this.get(id);
@@ -464,6 +502,7 @@ export class EmployeesService {
       if (employee.hireDate && dto.dismissalDate < employee.hireDate) {
         throw new BadRequestException('Дата звільнення раніша за дату прийняття');
       }
+      await this.versions?.ensureBaseline(employee, m);
       employee.dismissalDate = dto.dismissalDate;
       employee.dismissalOrderNumber = dto.dismissalOrderNumber ?? '';
       employee.dismissalOrderDocName = dto.dismissalOrderDocName ?? '';
@@ -479,7 +518,15 @@ export class EmployeesService {
         dto.basis || this.dismissalBasis(employee),
         user,
       );
-      await this.log(m, id, 'DISMISS', { dismissalDate: [null, dto.dismissalDate] }, user);
+      const entry = await this.log(m, id, 'DISMISS', { dismissalDate: [null, dto.dismissalDate] }, user);
+      if (this.versions) {
+        await this.versions.capture(m, await this.findEntity(id, m), user, {
+          source: 'DISMISS',
+          effectiveDate: dto.dismissalDate,
+          basis: dto.basis ?? '',
+          auditLogId: entry.id,
+        });
+      }
     });
     const dismissed = await this.get(id);
     await this.quota?.recalc([dismissed.legalEntityId], `Звільнено: ${shortName(dismissed)}`);

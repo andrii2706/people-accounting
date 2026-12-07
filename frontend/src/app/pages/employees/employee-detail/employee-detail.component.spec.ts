@@ -23,6 +23,12 @@ let toast: ReturnType<typeof toastStub>;
 let letters: Record<string, ReturnType<typeof vi.fn> | ((...a: never[]) => string)>;
 let employees: Record<string, ReturnType<typeof vi.fn>>;
 let download: ReturnType<typeof vi.fn>;
+/** What «Історія змін» of the card answers. */
+let auditEntries: unknown[] = [];
+
+afterEach(() => {
+  auditEntries = [];
+});
 
 function render(over: Partial<EmployeeDetails> = {}, auth = authStub()) {
   toast = toastStub();
@@ -34,7 +40,11 @@ function render(over: Partial<EmployeeDetails> = {}, auth = authStub()) {
   };
   employees = {
     updateChange: vi.fn(async () => ({})),
-    auditResource: vi.fn(() => ({ value: () => [], isLoading: () => false, error: () => null })),
+    auditResource: vi.fn(() => ({
+      value: () => auditEntries,
+      isLoading: () => false,
+      error: () => null,
+    })),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -266,5 +276,42 @@ describe('EmployeeDetailComponent — картка працівника', () => 
     const { fixture } = render();
     await internals<State>(fixture.componentInstance).skipChange('c1');
     expect(employees['updateChange']).toHaveBeenCalledWith('c1', { skipped: true });
+  });
+
+  it('шапка веде до «Дані на дату»; запис історії змін — до своєї версії', () => {
+    auditEntries = [
+      {
+        id: 'a2',
+        action: 'UPDATE',
+        actionLabel: 'Змінено дані',
+        userName: 'Кадровик Вигаданий',
+        createdAt: '2026-11-01T09:30:00Z',
+        changes: [{ field: 'lastName', label: 'Прізвище', from: 'Вигаданий', to: 'Тестовий' }],
+        versionId: 'v2',
+        versionNumber: 2,
+      },
+      {
+        id: 'a1',
+        action: 'UPDATE',
+        actionLabel: 'Змінено дані',
+        userName: 'Кадровик Вигаданий',
+        createdAt: '2026-09-01T09:30:00Z',
+        changes: [],
+      },
+    ];
+    const { fixture, el } = render();
+    const links = () =>
+      [...el.querySelectorAll<HTMLAnchorElement>('a')].map(
+        (a) => `${a.textContent?.replace(/\s+/g, ' ').trim()} → ${a.getAttribute('href')}`,
+      );
+    expect(links()).toContain('Дані на дату → /employees/e1/history');
+    internals<{ showAudit: { set(v: boolean): void } }>(fixture.componentInstance).showAudit.set(
+      true,
+    );
+    fixture.detectChanges();
+    const versionLinks = links().filter((l) => l.includes('Версія №'));
+    expect(versionLinks).toEqual([
+      'Версія № 2: відкрити, порівняти, повернути → /employees/e1/history?version=v2',
+    ]);
   });
 });

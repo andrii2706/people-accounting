@@ -36,7 +36,12 @@ const employee = {
   militaryDocuments: [{ type: 'військовий квиток', number: '000001', series: 'АА' }],
 };
 
-function setup(readKeys: string[] = [], entities: unknown[] = [], staff: unknown[] = [employee]) {
+function setup(
+  readKeys: string[] = [],
+  entities: unknown[] = [],
+  staff: unknown[] = [employee],
+  fetchRequests: unknown[] = [],
+) {
   const repo = (rows: unknown[]) => ({ find: () => Promise.resolve(rows) });
   const pending = [
     { id: 'c1', type: 'ADDRESS', effectiveDate: '2026-09-10', employee, letterId: null, skipped: false },
@@ -51,6 +56,7 @@ function setup(readKeys: string[] = [], entities: unknown[] = [], staff: unknown
     reads as never,
     repo(entities) as never,
     org as never,
+    repo(fetchRequests) as never,
   );
 }
 
@@ -126,5 +132,31 @@ describe('InboxService — the reservation quota', () => {
       [{ ...reserved, reserved: false }],
     ).list(ADMIN, TODAY);
     expect(view.items.some((i) => i.kind === 'QUOTA')).toBe(false);
+  });
+});
+
+describe('InboxService: запити на повторне отримання з 1С', () => {
+  const entity = { id: 'le1', shortName: 'ТОВ «Вигадана»', fullName: '', reservationQuotaPercent: null };
+  const request = { id: 'r1', legalEntityId: 'le1', status: 'PENDING', requestedById: 'u-hr', expiresAt: null };
+  const as = (role: string, id = 'u-x') => ({ ...ADMIN, id, role, legalEntityId: role === 'ADMIN' ? null : 'le1' });
+
+  it('директор і головний адміністратор бачать завдання — без причини й без імен', async () => {
+    for (const role of ['DIRECTOR', 'ADMIN']) {
+      const view = await setup([], [entity], [], [request]).list(as(role) as never, TODAY);
+      const item = view.items.find((i) => i.kind === 'APPROVAL');
+      expect(item).toMatchObject({ key: 'HR_FETCH:le1:r1', link: 'HR_SYNC', legalEntityId: 'le1' });
+      expect(item?.employeeName).toBe('ТОВ «Вигадана»');
+      expect(item?.message).toContain('повторне отримання даних з 1С');
+    }
+  });
+
+  it('відповідальний за облік не бачить; адміністратор не бачить власного запиту', async () => {
+    const hr = await setup([], [entity], [], [request]).list(as('HR') as never, TODAY);
+    expect(hr.items.some((i) => i.kind === 'APPROVAL')).toBe(false);
+    const own = await setup([], [entity], [], [{ ...request, requestedById: 'u-a' }]).list(
+      as('ADMIN', 'u-a') as never,
+      TODAY,
+    );
+    expect(own.items.some((i) => i.kind === 'APPROVAL')).toBe(false);
   });
 });

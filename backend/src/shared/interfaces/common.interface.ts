@@ -14,6 +14,7 @@ export type AuditAction =
   | 'UPDATE'
   | 'DELETE'
   | 'DISMISS'
+  | 'RESTORE'
   | 'VIEW'
   | 'EXPORT'
   | 'SEND'

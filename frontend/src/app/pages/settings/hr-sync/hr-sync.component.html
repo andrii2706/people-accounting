@@ -3,7 +3,7 @@
 <ui-page-header
   [eyebrow]="data().entityName"
   title="Інтеграція з 1С"
-  subtitle="Нові працівники, зміни ПІБ і посади, звільнення приходять з 1С / BAS. Зміни, про які треба повідомити ТЦК, стають у чергу повідомлень."
+  subtitle="Працівники з 1С / BAS завантажуються один раз — далі їх ведуть тут. Повторне отримання — лише з погодження директора."
 >
   <a uiButton="ghost" [routerLink]="['/settings/legal-entities', data().entityId]"
     ><ui-icon name="arrowLeft" /> До юрособи</a
@@ -14,8 +14,8 @@
   <form class="grid min-w-0 content-start gap-6" (submit)="save($event)" novalidate>
     @if (!canConfigure()) {
       <p class="rounded-lg bg-sunken px-4 py-3 text-sm text-muted">
-        Підключення налаштовує керівник або адміністратор юрособи. Ви можете отримувати дані,
-        переглядати й застосовувати їх.
+        Підключення налаштовує керівник або адміністратор юрособи. Ви можете один раз отримати дані,
+        переглянути й застосувати їх, а для повторного отримання — надіслати запит директору.
       </p>
     }
 
@@ -53,32 +53,17 @@
         </div>
       </fieldset>
       @if (m.mode !== 'FILE') {
-        <fieldset class="space-y-2">
-          <legend class="mb-2 text-sm font-medium">Як часто брати дані з 1С</legend>
-          <div class="grid gap-2 sm:grid-cols-2">
-            @for (fr of frequencies; track fr) {
-              <button
-                type="button"
-                class="flex min-w-0 cursor-pointer flex-col items-start gap-1 rounded-xl border p-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-60"
-                [class.border-brand-600]="m.frequency === fr"
-                [class.bg-brand-50]="m.frequency === fr"
-                [class.border-line]="m.frequency !== fr"
-                [attr.aria-pressed]="m.frequency === fr"
-                [disabled]="!canConfigure()"
-                (click)="setFrequency(fr)"
-              >
-                <span class="font-medium">{{ frequencyText[fr].label }}</span>
-                <span class="text-xs text-muted">{{ frequencyText[fr].hint }}</span>
-              </button>
-            }
-          </div>
-          @if (m.frequency === 'ONCE' && m.mode === 'PUSH') {
-            <p class="text-xs text-muted">
+        <p class="flex items-start gap-2 rounded-lg bg-sunken px-3 py-2.5 text-xs text-muted">
+          <ui-icon class="mt-px shrink-0" name="lock" [size]="14" />
+          <span>
+            {{ rule }}
+            @if (m.mode === 'PUSH') {
               Після першого надсилання ключ приймає дані ще годину (велика компанія надсилає
               частинами), потім відкликається сам.
-            </p>
-          }
-        </fieldset>
+            }
+            Зміна налаштувань підключення цього правила не скасовує.
+          </span>
+        </p>
       }
     </section>
 
@@ -160,27 +145,6 @@
             [formField]="f.organizationCode"
           />
         </ui-form-field>
-        <div class="flex flex-wrap items-center gap-x-6 gap-y-3" [hidden]="m.frequency === 'ONCE'">
-          <label class="flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              class="size-4 accent-brand-600"
-              [formField]="f.scheduleEnabled"
-            />
-            Читати щодня о
-          </label>
-          <div class="w-28">
-            <ui-select
-              ariaLabel="Година щоденного читання"
-              [searchable]="false"
-              [disabled]="!canConfigure() || !m.scheduleEnabled"
-              [options]="hourOptions"
-              [value]="'' + m.scheduleHour"
-              (valueChange)="setHour($event)"
-            />
-          </div>
-          <span class="text-xs text-muted">за Києвом</span>
-        </div>
         @if (s.configured && s.mode === 'ODATA') {
           <div class="flex flex-wrap gap-2 pt-1">
             @if (canConfigure()) {
@@ -246,8 +210,8 @@
           <span>
             <span class="font-medium">Застосовувати одразу</span>
             <span class="block text-xs text-muted"
-              >Інакше кожне отримання чекає на перегляд і кнопку «Застосувати». Розбіжності й
-              помилки ніколи не застосовуються самі.</span
+              >Без перегляду. Радимо не вмикати: тоді отримані дані чекають на перегляд і кнопку
+              «Застосувати». Розбіжності й помилки ніколи не застосовуються самі.</span
             >
           </span>
         </label>
@@ -332,9 +296,9 @@
         } @else {
           <p class="text-muted">
             {{
-              done()
+              !canFetch()
                 ? 'Ключ не потрібен: дані з 1С уже отримано.'
-                : 'Ключ ще не видано — 1С не зможе надсилати дані.'
+                : 'Ключ ще не видано — 1С не зможе надіслати дані.'
             }}
           </p>
         }
@@ -368,7 +332,7 @@
             </ui-button>
           </div>
         </div>
-        @if (canConfigure() && !done()) {
+        @if (canConfigure() && canFetch()) {
           <div class="flex flex-wrap items-center gap-2">
             <div class="w-40">
               <ui-select
@@ -412,48 +376,129 @@
             програміст 1С за 15 хвилин).
           </li>
           <li>Вставте в неї адресу й ключ, натисніть «Перевірити підключення».</li>
-          @if (s.frequency === 'ONCE') {
-            <li>Натисніть «Надіслати зараз» один раз — розклад у 1С не потрібен.</li>
-          } @else {
-            <li>Увімкніть регламентне завдання — 1С надсилатиме працівників щодня.</li>
-          }
+          <li>
+            Натисніть «Надіслати зараз» один раз. Регламентне завдання (розклад) у 1С не вмикайте:
+            повторні надсилання не приймаються.
+          </li>
         </ol>
       </section>
     }
 
     <section class="card min-w-0 space-y-3 p-5 text-sm sm:p-6" aria-live="polite">
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="mr-auto font-semibold">Отримання</h2>
-        @if (s.configured && s.mode === 'ODATA' && !done()) {
-          <ui-button [disabled]="busy() !== ''" (click)="pull()" icon="download">
-            {{ busy() === 'pull' ? 'Отримуємо…' : 'Отримати зараз' }}
+        <h2 class="mr-auto font-semibold">Отримання даних</h2>
+        @if (s.configured && s.mode === 'ODATA' && canFetch()) {
+          <ui-button
+            variant="primary"
+            icon="download"
+            [busy]="busy() === 'pull'"
+            [disabled]="busy() !== ''"
+            (click)="pull()"
+          >
+            {{ fetchState() === 'APPROVED' ? 'Отримати за погодженням' : 'Отримати' }}
           </ui-button>
         }
       </div>
-      @if (done()) {
-        <div class="space-y-2 rounded-lg bg-ok/10 px-3 py-2.5">
-          <p class="font-medium text-ok">
-            <ui-icon name="check" [size]="14" /> Дані з 1С отримано {{ time(s.completedAt) }}
-          </p>
-          <p class="text-xs text-muted">
-            Разове завантаження завершено: 1С більше нічого не змінює, працівники ведуться в
-            застосунку.
-            @if (s.pushWindowUntil && s.pushWindowUntil > nowIso()) {
-              Решту частин 1С може надіслати до {{ time(s.pushWindowUntil) }}.
-            }
-          </p>
-          @if (canConfigure()) {
-            <ui-button
-              variant="ghost"
-              size="sm"
-              [disabled]="busy() !== ''"
-              (click)="reopen()"
-              icon="download"
-            >
-              Отримати ще раз
-            </ui-button>
+
+      @switch (fetchState()) {
+        @case ('FREE') {
+          <div class="space-y-1 rounded-lg bg-info/10 px-3 py-2.5" data-state="FREE">
+            <p class="font-medium text-info">
+              <ui-icon name="info" [size]="14" /> Дані з 1С ще не отримували
+            </p>
+            <p class="text-xs text-muted">
+              {{ rule }}
+              @if (s.configured && s.mode === 'ODATA') {
+                Перевірте з’єднання й натисніть «Отримати» — ви побачите всіх працівників перед
+                застосуванням.
+              } @else if (s.configured && s.mode === 'PUSH') {
+                Видайте ключ і один раз надішліть дані з обробки в 1С.
+              }
+            </p>
+          </div>
+        }
+        @case ('APPROVED') {
+          <div class="space-y-1 rounded-lg bg-ok/10 px-3 py-2.5" data-state="APPROVED">
+            <p class="font-medium text-ok">
+              <ui-icon name="check" [size]="14" /> Повторне отримання погоджено директором
+            </p>
+            <p class="text-xs text-muted">
+              Дозволено одне отримання до {{ time(s.approvalExpiresAt) }}. Попереднє —
+              {{ day(s.fetchedAt) }}.
+              @if (s.mode === 'PUSH') {
+                Надішліть дані з обробки в 1С один раз
+                @if (!s.tokenPrefix) {
+                  (спершу видайте новий ключ)
+                }
+                .
+              }
+            </p>
+          </div>
+        }
+        @default {
+          <div
+            class="space-y-1 rounded-lg bg-warning/10 px-3 py-2.5"
+            [attr.data-state]="fetchState()"
+          >
+            <p class="font-medium">
+              <ui-icon class="text-warning" name="lock" [size]="14" />
+              Дані з 1С отримано {{ day(s.fetchedAt) }}. Повторне отримання — лише з погодження
+              директора
+            </p>
+            <p class="text-xs text-muted">
+              Працівники ведуться в застосунку; 1С більше нічого не змінює.
+              @if (s.pushWindowUntil && s.pushWindowUntil > nowIso()) {
+                Решту частин 1С може надіслати до {{ time(s.pushWindowUntil) }}.
+              }
+            </p>
+          </div>
+          @if (fetchState() === 'REQUESTED') {
+            <p class="flex items-start gap-2 text-sm">
+              <ui-icon class="mt-0.5 shrink-0 text-warning" name="clock" [size]="14" />
+              <span>
+                Запит на повторне отримання очікує рішення директора.
+                @if (toDecide().length) {
+                  Погодьте або відхиліть його в таблиці запитів нижче.
+                }
+              </span>
+            </p>
+          } @else if (s.configured) {
+            <form class="space-y-2 border-t border-line pt-3" novalidate (submit)="request($event)">
+              <ui-form-field
+                label="Причина повторного отримання"
+                [required]="true"
+                [hint]="
+                  'Її побачить директор на цій сторінці (у листі причини немає). ' +
+                  requestModel().reason.length +
+                  ' / ' +
+                  reasonMax
+                "
+                [field]="requestForm.reason"
+              >
+                <textarea
+                  class="input min-h-20"
+                  rows="3"
+                  placeholder="Напр.: прийняли новий підрозділ, у 1С виправили дати прийняття"
+                  [formField]="requestForm.reason"
+                ></textarea>
+              </ui-form-field>
+              <ui-button
+                variant="primary"
+                type="submit"
+                icon="send"
+                [busy]="busy() === 'request'"
+                [disabled]="busy() !== ''"
+              >
+                {{ isDirector() ? 'Отримати повторно' : 'Запросити повторне отримання' }}
+              </ui-button>
+              @if (isDirector()) {
+                <p class="text-xs text-muted">
+                  Ви директор: після підтвердження це запишеться як погоджений вами запит.
+                </p>
+              }
+            </form>
           }
-        </div>
+        }
       }
       @if (!s.configured) {
         <p class="text-muted">Інтеграцію не налаштовано.</p>
@@ -513,6 +558,162 @@
     </section>
   </div>
 </div>
+
+@if (data().requests.length || requestsLoading()) {
+  <section class="card mt-6 overflow-hidden" aria-label="Запити на повторне отримання">
+    <div class="flex flex-wrap items-center gap-2 border-b border-line p-4 sm:px-6">
+      <h2 class="mr-auto font-semibold">Запити на повторне отримання</h2>
+      @if (toDecide().length) {
+        <ui-badge tone="warning">Очікує вашого рішення: {{ toDecide().length }}</ui-badge>
+      }
+    </div>
+    @if (requestsLoading()) {
+      <div class="p-4 sm:px-6"><ui-skeleton-list [rows]="2" /></div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="table-base text-sm">
+          <thead>
+            <tr>
+              <th class="w-36">Запит</th>
+              <th>Причина</th>
+              <th class="w-44">Стан</th>
+              <th>Рішення</th>
+              <th class="w-12"><span class="sr-only">Дії</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of data().requests; track r.id) {
+              <tr [class.bg-warning/5]="r.canDecide">
+                <td class="align-top">
+                  <span class="block font-medium tabular-nums">{{ time(r.requestedAt) }}</span>
+                  <span class="block text-xs text-muted">{{ r.requestedBy }}</span>
+                </td>
+                <td class="min-w-48 align-top break-words whitespace-pre-line">{{ r.reason }}</td>
+                <td class="align-top">
+                  <ui-badge [tone]="requestStatus[r.status].tone">{{
+                    requestStatus[r.status].label
+                  }}</ui-badge>
+                  @if (r.status === 'APPROVED' && r.expiresAt) {
+                    <span class="mt-1 block text-xs text-muted">до {{ time(r.expiresAt) }}</span>
+                  } @else if (r.status === 'USED' && r.usedAt) {
+                    <span class="mt-1 block text-xs text-muted">{{ time(r.usedAt) }}</span>
+                  }
+                </td>
+                <td class="min-w-40 align-top">
+                  @if (r.decidedAt) {
+                    <span class="block">{{ r.decidedBy }}</span>
+                    <span class="block text-xs text-muted tabular-nums">{{
+                      time(r.decidedAt)
+                    }}</span>
+                    @if (r.decisionComment) {
+                      <span class="mt-1 block break-words text-xs">«{{ r.decisionComment }}»</span>
+                    }
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
+                <td class="text-right align-top">
+                  @if (r.canDecide) {
+                    @let actions = requestActions(r);
+                    <ui-menu
+                      [actions]="actions"
+                      [label]="'Дії: запит від ' + time(r.requestedAt)"
+                    />
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<ui-modal
+  [open]="confirmSelf()"
+  heading="Отримати дані з 1С повторно?"
+  tone="warning"
+  icon="alert"
+  (closed)="confirmSelf.set(false)"
+>
+  <p modal-lead class="mt-1 text-sm text-muted">
+    Дані з 1С уже отримано {{ day(s.fetchedAt) }}. Як директор ви погоджуєте повторне отримання самі
+    — це буде записано як погоджений вами запит.
+  </p>
+  <div class="space-y-2 py-2 text-sm">
+    <p class="rounded-lg bg-sunken px-3 py-2 break-words whitespace-pre-line">
+      {{ requestModel().reason }}
+    </p>
+    <p class="text-muted">
+      Погодження дозволяє одне отримання протягом 7 днів.
+      @if (s.mode === 'ODATA') {
+        Дані буде прочитано з 1С одразу; перед застосуванням ви їх переглянете.
+      } @else {
+        Після цього один раз надішліть дані з обробки в 1С.
+      }
+    </p>
+  </div>
+  <div modal-footer>
+    <ui-button (click)="confirmSelf.set(false)"> Скасувати </ui-button>
+    <ui-button
+      variant="primary"
+      [busy]="busy() === 'request' || busy() === 'pull'"
+      [disabled]="busy() !== ''"
+      (click)="confirmOwn()"
+    >
+      Так, отримати повторно
+    </ui-button>
+  </div>
+</ui-modal>
+
+@let d = decision();
+<ui-modal
+  [open]="!!d"
+  [heading]="d?.action === 'reject' ? 'Відхилити запит?' : 'Погодити повторне отримання?'"
+  [tone]="d?.action === 'reject' ? 'danger' : 'brand'"
+  [icon]="d?.action === 'reject' ? 'alert' : 'info'"
+  (closed)="decision.set(null)"
+>
+  <p modal-lead class="mt-1 text-sm text-muted">
+    {{ d?.request?.requestedBy }} · {{ time(d?.request?.requestedAt ?? null) }}
+  </p>
+  @if (d) {
+    <form
+      id="decision-form"
+      class="space-y-3 py-2 text-sm"
+      novalidate
+      (submit)="$event.preventDefault(); decide()"
+    >
+      <p class="rounded-lg bg-sunken px-3 py-2 break-words whitespace-pre-line">
+        {{ d.request.reason }}
+      </p>
+      <p class="text-muted">
+        @if (d.action === 'approve') {
+          Погодження дозволяє рівно одне отримання даних з 1С і діє 7 днів. Після отримання знову
+          знадобиться новий запит.
+        } @else {
+          Дані з 1С не отримуватимуться. За потреби відповідальний надішле новий запит.
+        }
+      </p>
+      <ui-form-field label="Коментар" hint="Необов’язково" [field]="decisionForm.comment">
+        <textarea class="input min-h-16" rows="2" [formField]="decisionForm.comment"></textarea>
+      </ui-form-field>
+    </form>
+  }
+  <div modal-footer>
+    <ui-button (click)="decision.set(null)"> Скасувати </ui-button>
+    <ui-button
+      [variant]="d?.action === 'reject' ? 'danger' : 'primary'"
+      type="submit"
+      form="decision-form"
+      [busy]="busy() === 'decide'"
+      [disabled]="busy() !== ''"
+    >
+      {{ d?.action === 'reject' ? 'Відхилити запит' : 'Погодити одне отримання' }}
+    </ui-button>
+  </div>
+</ui-modal>
 
 @if (batch(); as b) {
   <section class="card mt-6 overflow-hidden" aria-label="Перегляд отримання">

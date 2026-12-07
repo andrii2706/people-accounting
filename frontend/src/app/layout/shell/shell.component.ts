@@ -230,7 +230,9 @@ export class ShellComponent {
         ? ['/notifications']
         : item.link === 'QUOTA'
           ? ['/settings/legal-entities', item.legalEntityId, 'quota']
-          : ['/employees', item.employeeId],
+          : item.link === 'HR_SYNC'
+            ? ['/settings/legal-entities', item.legalEntityId, '1c']
+            : ['/employees', item.employeeId],
     );
   }
 
