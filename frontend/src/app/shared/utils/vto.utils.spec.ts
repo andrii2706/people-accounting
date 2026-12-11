@@ -14,8 +14,10 @@ import {
   emptyVehicleForm,
   equipmentToInput,
   formatThousands,
+  joinOwnershipForm,
   parseDecimal,
   requisitesToInput,
+  splitOwnershipForm,
   vehicleFormToInput,
   vehicleToForm,
 } from './vto.utils';
@@ -120,7 +122,8 @@ describe('збереження реквізитів і тари — кожна �
   it('«Реквізити»: ТЦК, форма власності, гараж, керівники, телефон — без тари й ремонту', () => {
     const f: VtoRequisitesForm = {
       tckId: '',
-      ownershipForm: ' приватна ',
+      ownership: 'приватна',
+      industry: ' торгівля ',
       garageLocation: '',
       alertPhone: '',
       contacts: [
@@ -138,8 +141,30 @@ describe('збереження реквізитів і тари — кожна �
     expect(Object.keys(body).sort()).toEqual(
       ['alertPhone', 'contacts', 'garageLocation', 'ownershipForm', 'tckId'].sort(),
     );
-    expect(body).toMatchObject({ tckId: null, ownershipForm: 'приватна' });
+    expect(body).toMatchObject({ tckId: null, ownershipForm: 'приватна власність, торгівля' });
     expect(body.contacts[0]).toMatchObject({ position: 'Директор', fullName: 'Вигаданий' });
+  });
+
+  it('пункт 2: форма власності й галузь — з одного рядка і назад', () => {
+    expect(splitOwnershipForm('приватна власність, оптова торгівля')).toEqual({
+      ownership: 'приватна',
+      industry: 'оптова торгівля',
+    });
+    expect(splitOwnershipForm('Державна власність')).toEqual({
+      ownership: 'державна',
+      industry: '',
+    });
+    expect(splitOwnershipForm('комунальна, освіта')).toEqual({
+      ownership: 'комунальна',
+      industry: 'освіта',
+    });
+    // typed before the choice existed: kept whole as the branch, the form is to be chosen
+    expect(splitOwnershipForm('ТОВ, ІТ')).toEqual({ ownership: '', industry: 'ТОВ, ІТ' });
+    expect(splitOwnershipForm('')).toEqual({ ownership: '', industry: '' });
+    expect(joinOwnershipForm('колективна', ' сільське господарство ')).toBe(
+      'колективна власність, сільське господарство',
+    );
+    expect(joinOwnershipForm('приватна', '')).toBe('приватна власність');
   });
 
   it('«Тара та ремонт»: лише containers і repairs (ТЦК і директор, підставлені сервером, не надсилаються)', () => {

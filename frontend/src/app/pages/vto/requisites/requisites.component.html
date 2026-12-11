@@ -45,12 +45,25 @@
         </p>
       }
     </ui-form-field>
-    <ui-form-field label="Форма власності та галузева належність" [field]="form.ownershipForm">
+    <ui-form-field
+      label="Форма власності"
+      hint="Пункт 2 відомості: «приватна власність, галузь»"
+      [required]="true"
+      [field]="form.ownership"
+    >
+      <ui-select
+        [formField]="form.ownership"
+        [options]="ownershipOptions"
+        placeholder="— оберіть —"
+        ariaLabel="Форма власності"
+      />
+    </ui-form-field>
+    <ui-form-field label="Галузева належність" [field]="form.industry">
       <input
         class="input"
         autocomplete="off"
-        placeholder="приватна власність, інформаційні технології"
-        [formField]="form.ownershipForm"
+        placeholder="інформаційні технології"
+        [formField]="form.industry"
       />
     </ui-form-field>
     <ui-form-field

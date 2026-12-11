@@ -32,6 +32,17 @@ export const VTO_CONDITIONS: string[] = [
   'непридатний',
 ];
 
+/** Forms of ownership of point 2: the statement prints «<форма> власність, <галузь>». */
+export const VTO_OWNERSHIP_FORMS: { value: string; label: string }[] = [
+  { value: 'приватна', label: 'Приватна власність' },
+  { value: 'державна', label: 'Державна власність' },
+  { value: 'комунальна', label: 'Комунальна власність' },
+  { value: 'колективна', label: 'Колективна власність' },
+];
+
+/** The longest branch of point 2: with «колективна власність, » in front it stays within the 300 the API accepts. */
+export const VTO_INDUSTRY_MAX_LENGTH = 270;
+
 /** The heads of section 4 in the order of the form: its label and the position offered by default. */
 export const VTO_CONTACT_ROLES: { role: VtoContactRole; label: string; position: string }[] = [
   { role: 'HEAD', label: 'Директор', position: 'Директор' },

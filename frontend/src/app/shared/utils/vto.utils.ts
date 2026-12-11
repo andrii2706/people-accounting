@@ -1,4 +1,4 @@
-import { VTO_CONTACT_ROLES, VTO_MAX_COUNT } from '../constants/vto.constants';
+import { VTO_CONTACT_ROLES, VTO_MAX_COUNT, VTO_OWNERSHIP_FORMS } from '../constants/vto.constants';
 import type {
   VtoContact,
   VtoContainerCounts,
@@ -211,10 +211,32 @@ export function withAllContacts(contacts: VtoContact[]): VtoContact[] {
   );
 }
 
+const OWNERSHIP_TEXT = new RegExp(
+  `^(${VTO_OWNERSHIP_FORMS.map((f) => f.value).join('|')})(?:\\s+власність)?\\s*(?:,\\s*(.*))?$`,
+  'iu',
+);
+
+/**
+ * Point 2 as stored («приватна власність, оптова торгівля») → the form of ownership and the branch. A text that does
+ * not start with a known form (typed before the choice existed) is kept whole as the branch, the form left to choose.
+ */
+export function splitOwnershipForm(text: string): { ownership: string; industry: string } {
+  const t = text.trim();
+  const m = OWNERSHIP_TEXT.exec(t);
+  return m
+    ? { ownership: m[1].toLowerCase(), industry: (m[2] ?? '').trim() }
+    : { ownership: '', industry: t };
+}
+
+/** «приватна» + «оптова торгівля» → «приватна власність, оптова торгівля» — what the statement prints in point 2. */
+export function joinOwnershipForm(ownership: string, industry: string): string {
+  return [ownership ? `${ownership} власність` : '', industry.trim()].filter(Boolean).join(', ');
+}
+
 export function settingsToRequisitesForm(s: VtoSettingsView): VtoRequisitesForm {
   return {
     tckId: s.tckId ?? '',
-    ownershipForm: s.ownershipForm,
+    ...splitOwnershipForm(s.ownershipForm),
     garageLocation: s.garageLocation,
     alertPhone: s.alertPhone,
     contacts: withAllContacts(s.contacts),
@@ -225,7 +247,7 @@ export function settingsToRequisitesForm(s: VtoSettingsView): VtoRequisitesForm 
 export function requisitesToInput(f: VtoRequisitesForm): VtoRequisitesInput {
   return {
     tckId: f.tckId || null,
-    ownershipForm: f.ownershipForm.trim(),
+    ownershipForm: joinOwnershipForm(f.ownership, f.industry),
     garageLocation: f.garageLocation.trim(),
     alertPhone: f.alertPhone,
     // explicit fields: the form model objects carry the forms library's bookkeeping

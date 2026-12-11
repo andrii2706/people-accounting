@@ -150,6 +150,15 @@ describe('RequisitesComponent — «Реквізити відомості»', ()
     await vi.waitFor(() => http.expectOne(url).flush(loaded));
   });
 
+  it('без форми власності не зберігається: пункт 2 відомості не лишається порожнім', async () => {
+    const { fixture, el, http } = await render('le1', settings({ ownershipForm: '' }));
+    el.querySelector('form')?.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectNone((r) => r.method === 'PUT');
+    expect(el.textContent).toContain('Оберіть форму власності');
+  });
+
   it('помилка поля з сервера лягає під поле, форма не закривається', async () => {
     const { fixture, el, http } = await render();
     el.querySelector('form')?.dispatchEvent(new Event('submit'));

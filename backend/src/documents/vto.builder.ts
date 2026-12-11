@@ -49,6 +49,7 @@ import {
   dash,
   formatUaLongPadded,
   initialsAndSurname,
+  orgLocation,
   orgShortForm,
   residualValue,
   vtoDateParts,
@@ -85,11 +86,23 @@ export interface VtoDocumentInput {
   responsible?: ResponsibleInfo | null;
 }
 
-// The statement: A4 portrait with narrow margins, so that the 12 columns of section 5 fit at 9 pt
+// The statement: A4 with narrow margins — sections 1–4 on portrait pages, sections 5–7 and the signature on landscape
+// ones, so that the 12 columns of section 5 have room
 
 const STATEMENT_MARGINS = { top: 850, bottom: 850, left: 1134, right: 567 };
-const STATEMENT_WIDTH = A4.width - STATEMENT_MARGINS.left - STATEMENT_MARGINS.right;
-const STATEMENT_PAGE_HEIGHT = A4.height - STATEMENT_MARGINS.top - STATEMENT_MARGINS.bottom;
+/** The content area of a page of the statement (twips). */
+interface StatementPage {
+  width: number;
+  height: number;
+}
+const PORTRAIT: StatementPage = {
+  width: A4.width - STATEMENT_MARGINS.left - STATEMENT_MARGINS.right,
+  height: A4.height - STATEMENT_MARGINS.top - STATEMENT_MARGINS.bottom,
+};
+const LANDSCAPE: StatementPage = {
+  width: A4.height - STATEMENT_MARGINS.left - STATEMENT_MARGINS.right,
+  height: A4.width - STATEMENT_MARGINS.top - STATEMENT_MARGINS.bottom,
+};
 /** Points: the text, the tables, the captions under the fields. */
 const TEXT_SIZE = 12;
 const TABLE_SIZE = 9;
@@ -100,7 +113,7 @@ type Block = { node: Paragraph | Table; height: number; keepNext?: boolean } | {
 
 const textHeight = (text: string, size: number, width: number) => textLines(text, size, width) * lineHeight(size);
 
-function line(text: string, opts: TextOpts = {}, width = STATEMENT_WIDTH): Block {
+function line(text: string, opts: TextOpts = {}, width = PORTRAIT.width): Block {
   const size = opts.size ?? TEXT_SIZE;
   const spacing = (opts.spacingBefore ?? 0) + (opts.spacingAfter ?? 0);
   return {
@@ -115,7 +128,7 @@ function field(label: string, value: string): Block {
   const text = `${label} ${value}`;
   return {
     node: p([run(`${label} `), run(value, { underline: true })], { spacingAfter: 60 }),
-    height: textHeight(text, TEXT_SIZE, STATEMENT_WIDTH) + 60,
+    height: textHeight(text, TEXT_SIZE, PORTRAIT.width) + 60,
   };
 }
 
@@ -180,11 +193,11 @@ function gridTable(grid: Grid): Table {
   });
 }
 
-/** Relative widths → twips over the statement width (the last column takes the rest). */
-function widthsOf(relative: number[]): number[] {
+/** Relative widths → twips over the width of the page (the last column takes the rest). */
+function widthsOf(relative: number[], page: StatementPage): number[] {
   const total = relative.reduce((a, b) => a + b, 0);
-  const widths = relative.map((w) => Math.floor((STATEMENT_WIDTH * w) / total));
-  widths[widths.length - 1] += STATEMENT_WIDTH - widths.reduce((a, b) => a + b, 0);
+  const widths = relative.map((w) => Math.floor((page.width * w) / total));
+  widths[widths.length - 1] += page.width - widths.reduce((a, b) => a + b, 0);
   return widths;
 }
 
@@ -192,7 +205,7 @@ const center = (text: string): GridCell => ({ text, align: 'center' });
 
 function contactsGrid(s: VtoStatementSnapshot): Grid {
   return {
-    widths: widthsOf([2350, 2300, 1500, 2550, 1500]),
+    widths: widthsOf([2350, 2300, 1500, 2550, 1500], PORTRAIT),
     headerSize: TABLE_SIZE,
     size: TABLE_SIZE,
     header: [VTO_CONTACT_HEADERS.map((text) => ({ text }))],
@@ -235,7 +248,7 @@ function vehiclesGrid(s: VtoStatementSnapshot): Grid {
     Array.from({ length: columns }, () => center(VTO_DASH)),
   );
   return {
-    widths: widthsOf([400, 1000, 1000, 1060, 950, 500, 640, 1250, 500, 680, 930, 1295]),
+    widths: widthsOf([400, 1000, 1000, 1060, 950, 500, 640, 1250, 500, 680, 930, 1295], LANDSCAPE),
     headerSize: TABLE_SIZE,
     size: TABLE_SIZE,
     header: [
@@ -263,7 +276,7 @@ function containerRow(label: string, c: VtoContainerCounts): GridCell[] {
 function containersGrid(s: VtoStatementSnapshot): Grid {
   const h = VTO_CONTAINER_HEADERS;
   return {
-    widths: widthsOf([1800, 1000, 1000, 1000, 1000, 1000, 1400, 2005]),
+    widths: widthsOf([1800, 1000, 1000, 1000, 1000, 1000, 1400, 2005], LANDSCAPE),
     headerSize: TABLE_SIZE,
     size: TABLE_SIZE,
     header: [
@@ -288,7 +301,7 @@ function repairsGrid(s: VtoStatementSnapshot): Grid {
   const h = VTO_REPAIR_HEADERS;
   const rows = s.repairs.filter(isRepairRow);
   return {
-    widths: widthsOf([2205, 1200, 1200, 1100, 1100, 1100, 2300]),
+    widths: widthsOf([2205, 1200, 1200, 1100, 1100, 1100, 2300], LANDSCAPE),
     headerSize: TABLE_SIZE,
     size: TABLE_SIZE,
     header: [
@@ -316,16 +329,9 @@ function repairsGrid(s: VtoStatementSnapshot): Grid {
   };
 }
 
-/** «індекс, адреса» — the postal code in front unless the address already has it. */
-function orgLocation(org: VtoStatementSnapshot['org']): string {
-  const address = org.address.trim();
-  const code = org.postalCode.trim();
-  return code && !address.includes(code) ? [code, address].filter(Boolean).join(', ') : address;
-}
-
 /** The signature of the head under the statement: position — (signature) — initials and surname, captions under. */
-function statementSignature(s: VtoStatementSnapshot): Block {
-  const w = STATEMENT_WIDTH;
+function statementSignature(s: VtoStatementSnapshot, page: StatementPage): Block {
+  const w = page.width;
   const widths = [Math.round(w * 0.42), Math.round(w * 0.24)];
   widths.push(w - widths[0] - widths[1]);
   const position = s.org.headPosition.trim();
@@ -364,13 +370,29 @@ function statementSignature(s: VtoStatementSnapshot): Block {
   return { node, height };
 }
 
-/** The statement (Annex 1) as blocks: the .docx is made of them, and its pages are counted from them. */
-function statementBlocks(s: VtoStatementSnapshot, signedOn: IsoDate): Block[] {
-  const w = STATEMENT_WIDTH;
+/** A part of the statement on pages of one orientation. */
+interface StatementPart {
+  page: StatementPage;
+  landscape: boolean;
+  blocks: Block[];
+}
+
+/**
+ * The statement (Annex 1) as blocks: the .docx is made of them, and its pages are counted from them. Sections 1–4
+ * go on portrait pages; sections 5–7, the drivers and the signature — on landscape ones.
+ */
+function statementParts(s: VtoStatementSnapshot, signedOn: IsoDate): StatementPart[] {
+  return [
+    { page: PORTRAIT, landscape: false, blocks: headBlocks(s) },
+    { page: LANDSCAPE, landscape: true, blocks: tableBlocks(s, signedOn) },
+  ];
+}
+
+/** The header of the form, sections 1–4 and the alert phone. */
+function headBlocks(s: VtoStatementSnapshot): Block[] {
+  const w = PORTRAIT.width;
   const annexWidth = 2600;
   const half = Math.round(w / 2);
-  const liable = s.driversTotal ? countOrDash(s.driversLiable) : VTO_DASH;
-  const total = s.driversTotal ? String(s.driversTotal) : VTO_NO_DRIVERS;
   return [
     {
       node: twoColumns(
@@ -400,13 +422,22 @@ function statementBlocks(s: VtoStatementSnapshot, signedOn: IsoDate): Block[] {
     { grid: contactsGrid(s) },
     line(dash(s.alertPhone), { align: 'center', underline: true, spacingBefore: 120 }),
     line(VTO_ALERT_PHONE_HINT, { size: HINT_SIZE, italics: true, align: 'center', spacingAfter: 120 }),
-    line(VTO_SECTIONS.vehicles, { spacingAfter: 60, keepNext: true }),
+  ];
+}
+
+/** Sections 5–7, the drivers, the signature and the date. */
+function tableBlocks(s: VtoStatementSnapshot, signedOn: IsoDate): Block[] {
+  const w = LANDSCAPE.width;
+  const liable = s.driversTotal ? countOrDash(s.driversLiable) : VTO_DASH;
+  const total = s.driversTotal ? String(s.driversTotal) : VTO_NO_DRIVERS;
+  return [
+    line(VTO_SECTIONS.vehicles, { spacingAfter: 60, keepNext: true }, w),
     { grid: vehiclesGrid(s) },
-    line(VTO_SECTIONS.containers, { spacingBefore: 160, spacingAfter: 60, keepNext: true }),
+    line(VTO_SECTIONS.containers, { spacingBefore: 160, spacingAfter: 60, keepNext: true }, w),
     { grid: containersGrid(s) },
-    line(VTO_SECTIONS.repairs, { spacingBefore: 160, spacingAfter: 60, keepNext: true }),
+    line(VTO_SECTIONS.repairs, { spacingBefore: 160, spacingAfter: 60, keepNext: true }, w),
     { grid: repairsGrid(s) },
-    line(VTO_SECTIONS.drivers, { spacingBefore: 160 }),
+    line(VTO_SECTIONS.drivers, { spacingBefore: 160 }, w),
     {
       node: p([
         run('усього '),
@@ -417,34 +448,39 @@ function statementBlocks(s: VtoStatementSnapshot, signedOn: IsoDate): Block[] {
       ]),
       height: lineHeight(TEXT_SIZE),
     },
-    line(''),
-    line(''),
-    statementSignature(s),
-    line(''),
-    line('М.П.'),
-    line(''),
+    line('', {}, w),
+    line('', {}, w),
+    statementSignature(s, LANDSCAPE),
+    line('', {}, w),
+    line('М.П.', {}, w),
+    line('', {}, w),
     { node: p(dateRuns(signedOn)), height: lineHeight(TEXT_SIZE) },
   ];
 }
 
 const isGrid = (b: Block): b is { grid: Grid } => 'grid' in b;
 
-function statementSection(s: VtoStatementSnapshot, signedOn: IsoDate): ISectionOptions {
-  const nodes = statementBlocks(s, signedOn).flatMap((b) =>
-    // Word needs a paragraph between two tables; a table is followed by a 1 pt one
-    isGrid(b) ? [gridTable(b.grid), p('', { size: 1 })] : [b.node],
-  );
-  return section(nodes, false, STATEMENT_MARGINS);
+/** The statement as .docx sections: each part from a new page of its own orientation. */
+function statementSections(s: VtoStatementSnapshot, signedOn: IsoDate): ISectionOptions[] {
+  return statementParts(s, signedOn).map((part) => {
+    const nodes = part.blocks.flatMap((b) =>
+      // Word needs a paragraph between two tables; a table is followed by a 1 pt one
+      isGrid(b) ? [gridTable(b.grid), p('', { size: 1 })] : [b.node],
+    );
+    return section(nodes, part.landscape, STATEMENT_MARGINS);
+  });
 }
 
-/** The sheets the statement takes (one-sided printing) — counted like Word lays it out. */
+/** The sheets the statement takes (one-sided printing) — counted like Word lays it out, each part from a new page. */
 export function vtoStatementSheets(snapshot: VtoStatementSnapshot, signedOn: IsoDate = snapshot.reportDate): number {
-  const flow: FlowBlock[] = statementBlocks(snapshot, signedOn).map((b) =>
-    isGrid(b)
-      ? { header: headerHeights(b.grid), rows: bodyHeights(b.grid) }
-      : { height: b.height, keepNext: b.keepNext },
-  );
-  return flowPages(flow, STATEMENT_PAGE_HEIGHT);
+  return statementParts(snapshot, signedOn).reduce((sheets, part) => {
+    const flow: FlowBlock[] = part.blocks.map((b) =>
+      isGrid(b)
+        ? { header: headerHeights(b.grid), rows: bodyHeights(b.grid) }
+        : { height: b.height, keepNext: b.keepNext },
+    );
+    return sheets + flowPages(flow, part.page.height);
+  }, 0);
 }
 
 // The cover letter
@@ -557,7 +593,7 @@ export function vtoCoverSheets(input: VtoDocumentInput): number {
  */
 export async function buildVtoDocument(input: VtoDocumentInput): Promise<Buffer> {
   return render(
-    [section(coverNodes(input)), statementSection(input.snapshot, input.letter.date)],
+    [section(coverNodes(input)), ...statementSections(input.snapshot, input.letter.date)],
     `Відомість ВТО ${input.letter.number}`,
   );
 }
@@ -565,7 +601,7 @@ export async function buildVtoDocument(input: VtoDocumentInput): Promise<Buffer>
 /** The statement alone (Annex 1) — for printing / preview. */
 export async function buildVtoStatement(input: VtoDocumentInput): Promise<Buffer> {
   return render(
-    [statementSection(input.snapshot, input.letter.date)],
+    statementSections(input.snapshot, input.letter.date),
     `Відомість ВТО станом на ${formatUa(input.snapshot.reportDate)}`,
   );
 }

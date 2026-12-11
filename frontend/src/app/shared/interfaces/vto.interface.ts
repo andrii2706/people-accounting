@@ -246,7 +246,10 @@ export type VtoCountsForm = Record<keyof VtoContainerCounts, string>;
 /** «Реквізити відомості» form: every field as typed. */
 export interface VtoRequisitesForm {
   tckId: string;
-  ownershipForm: string;
+  /** Point 2: the form of ownership («приватна», «державна»…; one of VTO_OWNERSHIP_FORMS). */
+  ownership: string;
+  /** Point 2: the branch («оптова торгівля»); saved together with the form as «приватна власність, оптова торгівля». */
+  industry: string;
   garageLocation: string;
   alertPhone: string;
   contacts: VtoContact[];

@@ -15,6 +15,13 @@ export function vtoDateParts(date: IsoDate): { day: string; month: string; year2
   return { day, month, year2: year.slice(-2) };
 }
 
+/** «індекс, адреса» — the postal code in front unless the address already has it. */
+export function orgLocation(org: { address: string; postalCode: string }): string {
+  const address = org.address.trim();
+  const code = org.postalCode.trim();
+  return code && !address.includes(code) ? [code, address].filter(Boolean).join(', ') : address;
+}
+
 /** A text of a table cell; empty — a dash. */
 export const dash = (value: string | null | undefined): string => (value && value.trim() ? value.trim() : VTO_DASH);
 

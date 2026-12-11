@@ -131,6 +131,11 @@ export interface VtoStatementSnapshot {
     edrpou: string;
     address: string;
     postalCode: string;
+    /**
+     * The phone of the requisites: what section 4 falls back to when a phone of a head or the alert phone is not
+     * filled in. Absent in the statements frozen before it was added.
+     */
+    phone?: string;
     headPosition: string;
     /** «Ірина ПАСЛАВСЬКА» style is made by the builder; here the full name as stored. */
     headName: string;

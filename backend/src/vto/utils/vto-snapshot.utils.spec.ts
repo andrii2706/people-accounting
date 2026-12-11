@@ -154,6 +154,38 @@ describe('транспорт у відомості на дату', () => {
     expect(s.driversLiable).toBe(1);
   });
 
+  it('розділ 4: не заповнені телефони й адреса керівника — з реквізитів юридичної особи', () => {
+    const org = { ...input().org, phone: '+380320000099' };
+    const s = buildVtoSnapshot(input({ org }));
+    // HR has no address and no contact phone; its office phone is kept
+    expect(s.contacts.find((c) => c.role === 'HR')).toMatchObject({
+      officePhone: '+380320000001',
+      address: '01001, м. Тестове, вул. Уявна, 1',
+      mobilePhone: '+380320000099',
+    });
+    // the director has everything filled in — nothing replaced
+    expect(s.contacts.find((c) => c.role === 'HEAD')).toEqual(SETTINGS.contacts[1]);
+  });
+
+  it('розділ 4: рядок без особи не заповнюється з реквізитів', () => {
+    const org = { ...input().org, phone: '+380320000099' };
+    const empty = { ...SETTINGS.contacts[0], role: 'DEPUTY' as const, fullName: '', officePhone: '' };
+    const s = buildVtoSnapshot(input({ org, settings: { ...SETTINGS, contacts: [empty] } }));
+    expect(s.contacts[0]).toMatchObject({ officePhone: '', address: '', mobilePhone: '' });
+  });
+
+  it('телефон для оповіщення: не вказано — контактний директора, службовий директора, телефон юридичної особи', () => {
+    const org = { ...input().org, phone: '+380320000099' };
+    const [hr, head] = SETTINGS.contacts;
+    const phoneWith = (contacts: VtoSettingsView['contacts']) =>
+      buildVtoSnapshot(input({ org, settings: { ...SETTINGS, alertPhone: '', contacts } })).alertPhone;
+    expect(buildVtoSnapshot(input({ org })).alertPhone).toBe('+380320000002');
+    expect(phoneWith([hr, head])).toBe('+380500000000');
+    expect(phoneWith([hr, { ...head, mobilePhone: '' }])).toBe('+380320000000');
+    expect(phoneWith([hr, { ...head, mobilePhone: '', officePhone: '' }])).toBe('+380320000099');
+    expect(phoneWith([hr])).toBe('+380320000099');
+  });
+
   it('знімок — копія: зміна налаштувань після нього знімок не змінює', () => {
     const settings = structuredClone(SETTINGS);
     const s = buildVtoSnapshot(input({ settings }));

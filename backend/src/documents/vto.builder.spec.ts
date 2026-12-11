@@ -207,6 +207,18 @@ describe('VTO statement (Annex 1)', () => {
     expect(text).toContain('10 грудня 2026 р.');
   });
 
+  it('sections 1–4 on a portrait page, sections 5–7 and the signature on a landscape one', async () => {
+    const xml = await xmlOf(await buildVtoStatement(input(full)));
+    const sections = xml.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/g) ?? [];
+    expect(sections).toHaveLength(2);
+    expect(sections[0]).not.toContain('w:orient="landscape"');
+    expect(sections[1]).toContain('w:orient="landscape"');
+    // the portrait part ends with the alert phone (its hint carries the section break): section 5 starts the landscape page
+    const breakAt = xml.indexOf('<w:sectPr');
+    expect(breakAt).toBeGreaterThan(xml.indexOf('+380000000009'));
+    expect(breakAt).toBeLessThan(xml.indexOf('5. Список транспортних засобів'));
+  });
+
   it('a zero statement: 3 dash rows in section 5, «відсутні» drivers, no garage, empty contacts', async () => {
     const xml = await xmlOf(await buildVtoStatement(input(zero)));
     const body = tableWith(xml, 'Державний номер').slice(2);
@@ -226,10 +238,11 @@ describe('VTO statement (Annex 1)', () => {
 });
 
 describe('VTO cover letter + statement', () => {
-  it('one .docx: the cover letter, then the statement in a section of its own (a new page)', async () => {
+  it('one .docx: the cover letter, then the statement in sections of its own (a new page)', async () => {
     const xml = await xmlOf(await buildVtoDocument(input(full)));
     const text = paragraphs(xml);
-    expect(xml.match(/<w:sectPr/g)).toHaveLength(2);
+    // the cover letter, the portrait part of the statement, its landscape part
+    expect(xml.match(/<w:sectPr/g)).toHaveLength(3);
     expect(text).toContain('Керівнику Вигаданого ОРТЦК та СП');
     expect(text).toContain('Вих. № ВК-15');
     expect(text).toContain(`Щодо подання відомості ${VTO_STATEMENT_SUBJECT}`);

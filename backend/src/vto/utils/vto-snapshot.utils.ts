@@ -4,6 +4,7 @@
  * ReportsService.cardsAsOf), so a statement for a past date never shows a later driver, address or rank.
  */
 import { formatUa } from '../../common/utils/dates.utils.js';
+import { orgLocation } from '../../documents/utils/vto-format.utils.js';
 import { toMilitaryRecord } from '../../employees/utils/employee-view.utils.js';
 import type { Employee } from '../../employees/entities/employee.entity.js';
 import type { LegalEntity } from '../../legal-entities/legal-entity.entity.js';
@@ -11,6 +12,7 @@ import { fullName, rankText, vosText } from '../../military/employee-format.js';
 import { dutyCategory, isConscript, isEmployedAt } from '../../military/military-logic.js';
 import type { IsoDate } from '../../shared/interfaces/common.interface.js';
 import type {
+  VtoContact,
   VtoSnapshotInput,
   VtoStatementPerson,
   VtoStatementSnapshot,
@@ -50,7 +52,10 @@ function personOf(driverEmployeeId: string | null, cards: Map<string, Employee>,
 
 /** The legal entity as the statement keeps it (the head's name as stored — the builder styles it). */
 export function vtoOrg(
-  e: Pick<LegalEntity, 'fullName' | 'shortName' | 'edrpou' | 'address' | 'postalCode' | 'headPosition' | 'headName'>,
+  e: Pick<
+    LegalEntity,
+    'fullName' | 'shortName' | 'edrpou' | 'address' | 'postalCode' | 'phone' | 'headPosition' | 'headName'
+  >,
 ): VtoStatementSnapshot['org'] {
   return {
     fullName: e.fullName,
@@ -58,9 +63,31 @@ export function vtoOrg(
     edrpou: e.edrpou,
     address: e.address,
     postalCode: e.postalCode,
+    phone: e.phone,
     headPosition: e.headPosition,
     headName: e.headName,
   };
+}
+
+/**
+ * A head of section 4 as the statement prints it: a phone or an address not filled in is taken from the requisites
+ * of the legal entity. A row without a person stays as it is (dashes).
+ */
+function contactWithFallback(c: VtoContact, org: VtoStatementSnapshot['org']): VtoContact {
+  if (!c.fullName.trim()) return { ...c };
+  const phone = org.phone?.trim() ?? '';
+  return {
+    ...c,
+    officePhone: c.officePhone || phone,
+    address: c.address || orgLocation(org),
+    mobilePhone: c.mobilePhone || phone,
+  };
+}
+
+/** The alert phone of the settings; none — the director's contact phone, his office phone, the legal entity's. */
+function alertPhoneWithFallback(alertPhone: string, contacts: VtoContact[], org: VtoStatementSnapshot['org']) {
+  const head = contacts.find((c) => c.role === 'HEAD');
+  return alertPhone || head?.mobilePhone || head?.officePhone || org.phone?.trim() || '';
 }
 
 export function buildVtoSnapshot(input: VtoSnapshotInput): VtoStatementSnapshot {
@@ -85,8 +112,8 @@ export function buildVtoSnapshot(input: VtoSnapshotInput): VtoStatementSnapshot 
     org: { ...input.org },
     ownershipForm: settings.ownershipForm,
     garageLocation: settings.garageLocation,
-    contacts: sortContacts(settings.contacts).map((c) => ({ ...c })),
-    alertPhone: settings.alertPhone,
+    contacts: sortContacts(settings.contacts).map((c) => contactWithFallback(c, input.org)),
+    alertPhone: alertPhoneWithFallback(settings.alertPhone, settings.contacts, input.org),
     vehicles,
     containers: structuredClone(settings.containers),
     repairs: settings.repairs.map((r) => ({ ...r })),
