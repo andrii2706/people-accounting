@@ -26,6 +26,7 @@ export const IMPORT_EDIT_FIELDS: ImportEditField[] = [
   { key: 'hireOrderDate', label: 'Дата наказу', kind: 'date' },
   { key: 'militaryRegistered', label: 'На військовому обліку', kind: 'bool' },
   { key: 'servedInArmy', label: 'Проходив військову службу', kind: 'bool' },
+  { key: 'isDriver', label: 'Водій (оператор, машиніст)', kind: 'bool' },
   { key: 'rankCode', label: 'Військове звання', kind: 'rank' },
   { key: 'vos', label: 'ВОС', kind: 'text' },
   { key: 'registryNumber', label: 'Номер у реєстрі «Оберіг»', kind: 'text' },

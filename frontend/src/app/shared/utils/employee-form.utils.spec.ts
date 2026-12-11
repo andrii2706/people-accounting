@@ -9,6 +9,7 @@ import {
   formToPayload,
   normalizeTime,
   reportableChanges,
+  driverMarkChanged,
 } from './employee-form.utils';
 
 const TODAY = '2026-11-02';
@@ -246,6 +247,15 @@ describe('employee form model', () => {
     expect(reportableChanges(before, { ...before, notes: 'x' })).toEqual([]);
     expect(reportableChanges(before, { ...before, actualAddress: 'м. Львів' }).length).toBe(1);
     expect(reportableChanges(null, before)).toEqual([]);
+  });
+
+  it('позначка «Водій»: не зміна для ТЦК, але змінена на збереженій картці — питає дату', () => {
+    const before = form();
+    const ticked = { ...before, isDriver: !before.isDriver };
+    expect(reportableChanges(before, ticked)).toEqual([]);
+    expect(driverMarkChanged(before, ticked)).toBe(true);
+    expect(driverMarkChanged(before, { ...before, notes: 'x' })).toBe(false);
+    expect(driverMarkChanged(null, ticked)).toBe(false);
   });
 
   it('час: «915», «9.15», «09:15» → «09:15»', () => {

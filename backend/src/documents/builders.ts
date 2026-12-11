@@ -162,7 +162,7 @@ function letterhead(org: Organization, s: LetterheadSettings, width: number): Ta
  * The top of a cover letter. With the letterhead: the letterhead, then the number and the date on the left and the
  * addressee on the right. Without it: the requisites on the left and the addressee on the right, the number below.
  */
-function letterTop(
+export function letterTop(
   org: Organization,
   letter: { number: string; date: string },
   tck: Tck | null,
@@ -177,7 +177,7 @@ function letterTop(
   return [twoColumns(orgHeader(org), addressee, [w / 2, w / 2]), ...empty(1), ...ref];
 }
 
-function executor(person: ResponsibleInfo | null): Paragraph[] {
+export function executor(person: ResponsibleInfo | null): Paragraph[] {
   if (!person) return [];
   return [...empty(2), p(`Виконавець: ${person.fullName}${person.phone ? `, тел. ${person.phone}` : ''}`, { size: 9 })];
 }

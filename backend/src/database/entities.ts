@@ -39,6 +39,8 @@ import { ExportUsage } from '../security/entities/export-usage.entity.js';
 import { EmployeeFieldHistory } from '../employees/entities/employee-field-history.entity.js';
 import { QuotaRecalculation } from '../legal-entities/quota-recalculation.entity.js';
 import { EmployeeVersion } from '../employees/entities/employee-version.entity.js';
+import { VtoVehicle } from '../vto/entities/vto-vehicle.entity.js';
+import { VtoSettings } from '../vto/entities/vto-settings.entity.js';
 
 export const ENTITIES = [
   User,
@@ -80,4 +82,6 @@ export const ENTITIES = [
   EmployeeFieldHistory,
   QuotaRecalculation,
   EmployeeVersion,
+  VtoVehicle,
+  VtoSettings,
 ];

@@ -97,6 +97,7 @@ export const FIELD_LABELS: Record<string, string> = {
   dismissalOrderDocName: 'Документ про звільнення',
   dismissalOrderNumber: 'Номер наказу про звільнення',
   dismissalOrderDate: 'Дата наказу про звільнення',
+  isDriver: 'Водій (оператор, машиніст)',
   militaryRegistered: 'На військовому обліку',
   registryNumber: 'Номер у реєстрі «Оберіг»',
   rankCode: 'Військове звання',

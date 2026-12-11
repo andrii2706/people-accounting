@@ -135,7 +135,7 @@ describe('ShellComponent — оболонка «Військового облі�
       internals<State>(render().fixture.componentInstance)
         .navGroups()
         .map((g) => g.title),
-    ).toEqual(['Робота', 'Звітність', 'Довідники']);
+    ).toEqual(['Робота', 'Транспорт (ВТО)', 'Звітність', 'Довідники']);
     TestBed.resetTestingModule();
     expect(
       internals<State>(

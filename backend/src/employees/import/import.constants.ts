@@ -146,6 +146,14 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = [
   },
   { field: 'hireOrderDate', header: 'Дата наказу про прийняття', kind: 'date', synonyms: ['дата наказу'], width: 14 },
   {
+    field: 'isDriver',
+    header: 'Водій (оператор, машиніст)',
+    kind: 'bool',
+    synonyms: ['водій'],
+    width: 12,
+    note: 'так / ні',
+  },
+  {
     field: 'militaryRegistered',
     header: 'На військовому обліку',
     kind: 'bool',

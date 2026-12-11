@@ -25,6 +25,7 @@ import { BillingModule } from './billing/billing.module.js';
 import { HrSyncModule } from './hr-sync/hr-sync.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { IntegrationModule } from './integration/integration.module.js';
+import { VtoModule } from './vto/vto.module.js';
 
 @Controller('health')
 class HealthController {
@@ -66,6 +67,7 @@ class HealthController {
     EntityDatabasesModule,
     HrSyncModule,
     IntegrationModule,
+    VtoModule,
   ],
   controllers: [HealthController],
 })

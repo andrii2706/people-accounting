@@ -1,4 +1,5 @@
 import type {
+  EmployeeSnapshot,
   SnapshotField,
   SnapshotListField,
   VersionSource,
@@ -76,6 +77,7 @@ export const VERSION_SECTIONS: { title: string; fields: SnapshotField[] }[] = [
       'dismissalOrderDocName',
       'dismissalOrderNumber',
       'dismissalOrderDate',
+      'isDriver',
     ],
   },
   {
@@ -141,6 +143,13 @@ export const LIST_MIRRORS: Partial<Record<SnapshotListField, SnapshotField[]>> =
 export const NOT_RESTORABLE: Partial<Record<SnapshotField, string>> = {
   legalEntityId: 'Переведення до іншої юридичної особи виконує головний адміністратор у картці працівника',
 };
+
+/**
+ * Fields added to the card after the versions appeared: what a version saved before them reads as — so an old version
+ * never looks «changed» against a new one only because it lacks the field. The card on a past date takes such a field
+ * from the live card instead (snapshot-defaults.utils, employeeFromSnapshot).
+ */
+export const SNAPSHOT_DEFAULTS: Partial<EmployeeSnapshot> = { isDriver: false };
 
 export const VERSION_NOT_FOUND = 'Збережену версію картки не знайдено';
 export const NOTHING_TO_RESTORE = 'Дані цієї версії не відрізняються від поточних — повертати нічого';

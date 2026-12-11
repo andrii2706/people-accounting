@@ -25,6 +25,7 @@ import {
   CreateExternalNoticeDto,
   NoticeQueryDto,
   CreateReportLetterDto,
+  CreateVtoLetterDto,
   LetterQueryDto,
   MarkSentDto,
   NoticeRegistryQueryDto,
@@ -91,6 +92,13 @@ export class LettersController {
     dto.legalEntityId = scopedEntity(scope, dto.legalEntityId) ?? undefined;
     await this.letters.assertEmployees(dto.employeeIds ?? [], scope);
     return this.letters.createReportLetter(dto, user);
+  }
+
+  /** «Відомість ВТО»: the statement on the date frozen into a new letter (the user's legal entity). */
+  @Post('vto')
+  createVto(@Body() dto: CreateVtoLetterDto, @CurrentUser() user: AuthUser, @EntityScope() scope: Scope) {
+    dto.legalEntityId = scopedEntity(scope, dto.legalEntityId) ?? undefined;
+    return this.letters.createVtoLetter(dto, user);
   }
 
   /** Envelope labels for one or many letters (.docx): ?ids=<uuid>,<uuid> */

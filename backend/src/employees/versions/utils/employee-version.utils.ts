@@ -23,6 +23,7 @@ import {
   SNAPSHOT_LIST_FIELDS,
   VERSION_SECTIONS,
 } from '../employee-versions.constants.js';
+import { snapshotLacked } from './snapshot-defaults.utils.js';
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const date = (v: unknown): IsoDate | null => (typeof v === 'string' && v ? v : null);
@@ -74,6 +75,7 @@ export function snapshotOf(e: Employee): EmployeeSnapshot {
     dismissalOrderDocName: str(e.dismissalOrderDocName),
     dismissalOrderNumber: str(e.dismissalOrderNumber),
     dismissalOrderDate: date(e.dismissalOrderDate),
+    isDriver: !!e.isDriver,
     militaryRegistered: e.militaryRegistered !== false,
     registryNumber: str(e.registryNumber),
     rankCode: e.rankCode ?? null,
@@ -314,12 +316,14 @@ export function pickFields(payload: Record<string, unknown>, fields: SnapshotFie
 
 /**
  * The card as it was in a version, in the shape of the live card — for the lists on a past date. The identity
- * (id, legal entity, timestamps) stays of the live card; relations are plain copies, never saved.
+ * (id, legal entity, timestamps) stays of the live card; relations are plain copies, never saved. A field the version
+ * was saved without (it appeared later, e.g. «Водій») is not known for that date: the live value is kept.
  */
 export function employeeFromSnapshot(live: Employee, s: EmployeeSnapshot): Employee {
   const out = Object.assign(Object.create(Object.getPrototypeOf(live) as object) as Employee, live);
+  const lacked = new Set<string>(snapshotLacked(s));
   for (const [key, value] of Object.entries(s)) {
-    if (LISTS.has(key) || key === 'tckName' || key === 'legalEntityId') continue;
+    if (LISTS.has(key) || key === 'tckName' || key === 'legalEntityId' || lacked.has(key)) continue;
     (out as unknown as Record<string, unknown>)[key] = value;
   }
   out.tck = s.tckId

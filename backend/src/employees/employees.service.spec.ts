@@ -11,6 +11,7 @@ import type { OrganizationService } from '../organization/organization.service.j
 import type { SecurityService } from '../security/security.service.js';
 import type { CreateEmployeeDto, UpdateEmployeeDto } from './employees.dto.js';
 import { EmployeesService } from './employees.service.js';
+import { historyEntries } from './utils/history.utils.js';
 import { AuditLog } from './entities/audit-log.entity.js';
 import { EmployeeChange } from './entities/employee-change.entity.js';
 import { EmployeeFieldHistory } from './entities/employee-field-history.entity.js';
@@ -275,6 +276,17 @@ describe('EmployeesService.update', () => {
     await service.update(e.id, { dismissalDate: '2026-11-20' } as unknown as UpdateEmployeeDto, HR);
     expect(changes().rows.map((c) => c.type)).toContain('DISMISSAL');
     expect(quota.recalc).toHaveBeenCalled();
+  });
+
+  it('позначка «Водій (оператор, машиніст)»: у журналі й історії, повідомлення ТЦК не породжує', async () => {
+    const e = seedEmployee();
+    await service.update(e.id, { isDriver: true } as unknown as UpdateEmployeeDto, HR);
+    expect(employees().rows[0].isDriver).toBe(true);
+    expect(changes().rows).toHaveLength(0);
+    const log = audit().rows.find((r) => r.action === 'UPDATE');
+    expect(log?.diff).toEqual({ isDriver: [false, true] });
+    const [entry] = historyEntries([log as AuditLog], new Map(), 'M');
+    expect(entry.changes).toEqual([{ field: 'isDriver', label: 'Водій (оператор, машиніст)', from: 'ні', to: 'так' }]);
   });
 
   it('у журналі — лише змінені поля', async () => {

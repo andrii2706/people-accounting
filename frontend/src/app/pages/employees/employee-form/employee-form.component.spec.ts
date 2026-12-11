@@ -49,7 +49,12 @@ type State = {
   hireOrderText: () => string;
 };
 
-function render(inputs: Record<string, unknown> = {}, extra: Provider[] = []) {
+/** `vehicles` — the answer of the vehicles request of the card (a status code — the request fails). */
+function render(
+  inputs: Record<string, unknown> = {},
+  extra: Provider[] = [],
+  vehicles: object[] | number = [],
+) {
   const employees = {
     create: vi.fn(async () => employeeDetails({ id: 'e9' })),
     update: vi.fn(async () =>
@@ -65,7 +70,13 @@ function render(inputs: Record<string, unknown> = {}, extra: Provider[] = []) {
       ...extra,
     ],
   });
-  page.http.match(() => true).forEach((r) => r.flush({ mobilizationUntil: '2027-02-05' }));
+  page.http
+    .match(() => true)
+    .forEach((r) => {
+      if (!r.request.url.endsWith('/vto/vehicles')) r.flush({ mobilizationUntil: '2027-02-05' });
+      else if (typeof vehicles === 'number') r.flush('x', { status: vehicles, statusText: 'x' });
+      else r.flush(vehicles);
+    });
   return { ...page, employees, letters };
 }
 
@@ -551,5 +562,105 @@ describe('EmployeeFormComponent — чинні й старі звання, «І�
     // another rank — the fields are not asked
     r.model.update((m) => ({ ...m, rankCode: '2', rankCustom: '' }));
     expect(errors('rankCustom')).toEqual([]);
+  });
+});
+
+describe('EmployeeFormComponent — водій (ВТО)', () => {
+  const vehicle = (over: Record<string, unknown> = {}) => ({
+    id: 'v1',
+    legalEntityId: 'le1',
+    brand: 'Вигадана Марка',
+    plateNumber: 'ВС 0000 АА',
+    driverEmployeeId: 'e1',
+    disposedAt: null,
+    ...over,
+  });
+
+  /** The work tab of a saved card; the vehicles request is answered with `vehicles`. */
+  async function renderWork(vehicles: object[] | number) {
+    const r = render({ id: 'e1', employee: employeeDetails() }, [], vehicles);
+    r.s.tab.set('work');
+    await r.fixture.whenStable();
+    r.update();
+    return r;
+  }
+
+  it('прапорець «Водій» іде у запиті збереження і не створює повідомлень до ТЦК', async () => {
+    const e = employeeDetails({ gender: 'F', rankCode: null, militaryRegistered: false } as never);
+    const { s, employees, update } = render({ id: 'e1', employee: e });
+    s.model.update((m) => ({ ...m, isDriver: true, educations: [EDUCATION] }));
+    update();
+    expect(s.changedLabels()).toEqual([]);
+    await s.save(submitEvent());
+    expect(employees.update).toHaveBeenCalledWith(
+      'e1',
+      expect.objectContaining({ isDriver: true }),
+    );
+  });
+
+  it('зміна «Водій» на збереженій картці — поле «Зміни діють з» без черги ТЦК; дата йде в changeMeta', async () => {
+    const e = employeeDetails({ gender: 'F', rankCode: null, militaryRegistered: false } as never);
+    const { s, el, employees, update } = render({ id: 'e1', employee: e });
+    expect(el.textContent).not.toContain('Змінено позначку «Водій');
+    s.model.update((m) => ({ ...m, isDriver: true, educations: [EDUCATION] }));
+    update();
+    expect(el.textContent).toContain('Змінено позначку «Водій (оператор, машиніст)»');
+    expect(el.textContent).toContain('Зміни діють з');
+    expect(el.textContent).not.toContain('у чергу для ТЦК');
+    expect(s.changedLabels()).toEqual([]);
+
+    // cleared — required, nothing is sent
+    s.model.update((m) => ({ ...m, changeEffectiveDate: '' }));
+    update();
+    await s.save(submitEvent());
+    expect(employees.update).not.toHaveBeenCalled();
+
+    s.model.update((m) => ({ ...m, changeEffectiveDate: '2026-09-01' }));
+    update();
+    await s.save(submitEvent());
+    expect(employees.update).toHaveBeenCalledWith(
+      'e1',
+      expect.objectContaining({
+        isDriver: true,
+        changeMeta: expect.objectContaining({ effectiveDate: '2026-09-01' }),
+      }),
+    );
+  });
+
+  it('без зміни «Водій» і змін для ТЦК — дату не питає й changeMeta не шле', async () => {
+    const e = employeeDetails({ gender: 'F', rankCode: null, militaryRegistered: false } as never);
+    const { s, el, employees, update } = render({ id: 'e1', employee: e });
+    s.model.update((m) => ({ ...m, notes: 'примітка', educations: [EDUCATION] }));
+    update();
+    expect(el.textContent).not.toContain('Зміни діють з');
+    await s.save(submitEvent());
+    expect(employees.update).toHaveBeenCalledWith(
+      'e1',
+      expect.not.objectContaining({ changeMeta: expect.anything() }),
+    );
+  });
+
+  it('закріплений транспорт показано з посиланням на сторінку ВТО', async () => {
+    const r = await renderWork([vehicle()]);
+    expect(r.el.textContent).toContain('Закріплений транспорт');
+    expect(r.el.textContent).toContain('Вигадана Марка, ВС 0000 АА');
+    expect(r.el.querySelector('a[href*="/vto/vehicles"]')?.getAttribute('href')).toContain(
+      'entity=le1',
+    );
+  });
+
+  it('чужий або списаний транспорт — рядка немає', async () => {
+    const r = await renderWork([
+      vehicle({ driverEmployeeId: 'other' }),
+      vehicle({ disposedAt: '2025-01-01' }),
+    ]);
+    expect(r.el.textContent).not.toContain('Закріплений транспорт');
+    expect(r.el.textContent).toContain('Військово-транспортний обов’язок');
+  });
+
+  it('помилка завантаження транспорту — мовчки, без тосту', async () => {
+    const r = await renderWork(403);
+    expect(r.el.textContent).not.toContain('Закріплений транспорт');
+    expect(r.toast.error).not.toHaveBeenCalled();
   });
 });

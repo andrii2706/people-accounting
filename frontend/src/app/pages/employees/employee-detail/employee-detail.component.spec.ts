@@ -30,7 +30,12 @@ afterEach(() => {
   auditEntries = [];
 });
 
-function render(over: Partial<EmployeeDetails> = {}, auth = authStub()) {
+/** `vehicles` — the answer of the vehicles request of the card (a status code — the request fails). */
+function render(
+  over: Partial<EmployeeDetails> = {},
+  auth = authStub(),
+  vehicles: object[] | number = [],
+) {
   toast = toastStub();
   download = vi.fn(async () => undefined);
   letters = {
@@ -128,7 +133,11 @@ function render(over: Partial<EmployeeDetails> = {}, auth = authStub()) {
   fixture.detectChanges();
   TestBed.inject(HttpTestingController)
     .match(() => true)
-    .forEach((r) => r.flush({ mobilizationUntil: '2027-02-05' }));
+    .forEach((r) => {
+      if (!r.request.url.endsWith('/vto/vehicles')) r.flush({ mobilizationUntil: '2027-02-05' });
+      else if (typeof vehicles === 'number') r.flush('x', { status: vehicles, statusText: 'x' });
+      else r.flush(vehicles);
+    });
   fixture.detectChanges();
   return { fixture, navigate, el: fixture.nativeElement as HTMLElement };
 }
@@ -192,6 +201,14 @@ const rowOf = (s: State, label: string) =>
     .find((r) => r.label.startsWith(label));
 
 describe('EmployeeDetailComponent — картка працівника', () => {
+  it('рядок «Водій (оператор, машиніст)»: так', () => {
+    expect(render({ isDriver: true }).el.textContent).toMatch(/Водій \(оператор, машиніст\)\s*так/);
+  });
+
+  it('рядок «Водій (оператор, машиніст)»: ні', () => {
+    expect(render({ isDriver: false }).el.textContent).toMatch(/Водій \(оператор, машиніст\)\s*ні/);
+  });
+
   it('немає кнопки «Видалити картку»; табельний номер у шапці', () => {
     const { el } = render();
     const buttons = [...el.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '');
@@ -313,5 +330,50 @@ describe('EmployeeDetailComponent — картка працівника', () => 
     expect(versionLinks).toEqual([
       'Версія № 2: відкрити, порівняти, повернути → /employees/e1/history?version=v2',
     ]);
+  });
+});
+
+describe('EmployeeDetailComponent — закріплений транспорт (ВТО)', () => {
+  const vehicle = (over: Record<string, unknown> = {}) => ({
+    id: 'v1',
+    legalEntityId: 'le1',
+    brand: 'Вигадана Марка',
+    plateNumber: 'ВС 0000 АА',
+    driverEmployeeId: 'e1',
+    disposedAt: null,
+    ...over,
+  });
+
+  async function view(vehicles: object[] | number) {
+    const r = render(
+      { id: 'e1', isDriver: true } as Partial<EmployeeDetails>,
+      authStub(),
+      vehicles,
+    );
+    await r.fixture.whenStable();
+    r.fixture.detectChanges();
+    return r;
+  }
+
+  it('рядок «Закріплений транспорт» з посиланням на сторінку ВТО юрособи', async () => {
+    const { el } = await view([vehicle()]);
+    expect(el.textContent).toContain('Закріплений транспорт');
+    const link = el.querySelector('a[href*="/vto/vehicles"]');
+    expect(link?.textContent?.trim()).toBe('Вигадана Марка, ВС 0000 АА');
+    expect(link?.getAttribute('href')).toContain('entity=le1');
+  });
+
+  it('чужий або знятий з обліку транспорт — рядка немає', async () => {
+    const { el } = await view([
+      vehicle({ driverEmployeeId: 'other' }),
+      vehicle({ disposedAt: '2025-01-01' }),
+    ]);
+    expect(el.textContent).not.toContain('Закріплений транспорт');
+  });
+
+  it('помилка завантаження — мовчки, без тосту', async () => {
+    const { el } = await view(403);
+    expect(el.textContent).not.toContain('Закріплений транспорт');
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

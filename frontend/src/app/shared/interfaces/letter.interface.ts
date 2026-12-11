@@ -1,7 +1,9 @@
 import type { ChangeType, ListGroup, Tck } from './dictionary.interface';
 import type { PendingChange } from './employee.interface';
+import type { VtoStatementSummary } from './vto.interface';
 
-export type LetterType = 'CHANGE_NOTICE' | 'LISTS' | 'OPERATIONAL_REPORT' | 'OTHER';
+export type LetterType =
+  'CHANGE_NOTICE' | 'LISTS' | 'OPERATIONAL_REPORT' | 'VTO_STATEMENT' | 'OTHER';
 
 /** DRAFT — in preparation; SENT — handed over to the TCK outside the system (Ukrposhta, by hand, document management system). */
 export type LetterStatus = 'DRAFT' | 'SENT';
@@ -73,6 +75,8 @@ export interface Letter extends LetterDelivery {
     groups?: ListGroup[] | null;
     employeeIds?: string[] | null;
     byTck?: boolean;
+    /** «Відомість ВТО»: what the statement holds, without personal data. */
+    vtoSummary?: VtoStatementSummary;
   };
   status: LetterStatus;
   /** Entered by hand: a notice sent before the system, without a document. */

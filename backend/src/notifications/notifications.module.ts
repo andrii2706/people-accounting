@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Employee } from '../employees/entities/employee.entity.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
+import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
 import { QuotaRecalculation } from '../legal-entities/quota-recalculation.entity.js';
 import { Organization } from '../organization/organization.entity.js';
 import { User } from '../users/user.entity.js';
@@ -16,7 +17,15 @@ import { QuotaWatchService } from './quota-watch.service.js';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Organization, NotificationLog, Employee, LegalEntity, QuotaRecalculation]),
+    TypeOrmModule.forFeature([
+      User,
+      Organization,
+      NotificationLog,
+      Employee,
+      LegalEntity,
+      QuotaRecalculation,
+      OutgoingLetter,
+    ]),
     UsersModule,
   ],
   controllers: [NotificationsController],

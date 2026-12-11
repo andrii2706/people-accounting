@@ -25,6 +25,8 @@ import {
   EXTERNAL_NOTICE_TYPES,
 } from '../../../shared/constants/letter.constants';
 import { todayIso } from '../../../shared/utils/date.utils';
+import { assignedVehicleRows } from '../../../shared/utils/vto.utils';
+import { injectAssignedVehicle } from '../../../shared/utils/vto-vehicle.utils';
 import { staffNoticeRows } from '../../../shared/utils/letter.utils';
 import type { StaffNoticeRow } from '../../../shared/interfaces/letter.interface';
 import { ReportsService } from '../../../shared/services/reports.service';
@@ -147,6 +149,12 @@ export class EmployeeDetailComponent {
     () => 'api/notifications/status',
   );
 
+  /** «Закріплений транспорт» under the «Водій» line; loaded silently in the background. */
+  protected readonly assignedVehicle = injectAssignedVehicle(() => {
+    const e = this.e();
+    return e?.legalEntityId ? { entityId: e.legalEntityId, employeeId: e.id } : undefined;
+  });
+
   protected readonly sections = computed<InfoSection[]>(() => {
     const e = this.e();
     if (!e) return [];
@@ -187,6 +195,8 @@ export class EmployeeDetailComponent {
       },
       ...(officer ? [{ label: 'Склад (профіль підготовки)', value: e.trainingProfile }] : []),
       { label: 'Проходив військову службу', value: e.servedInArmy ? 'так' : 'ні' },
+      { label: 'Водій (оператор, машиніст)', value: e.isDriver ? 'так' : 'ні' },
+      ...assignedVehicleRows(this.assignedVehicle()),
       { label: 'Номер у реєстрі «Оберіг»', value: e.registryNumber },
       {
         label: 'ТЦК та СП, де перебуває на обліку',

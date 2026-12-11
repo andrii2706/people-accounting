@@ -79,6 +79,11 @@ export interface EmployeeSnapshot {
   dismissalOrderDocName: string;
   dismissalOrderNumber: string;
   dismissalOrderDate: IsoDate | null;
+  /**
+   * Absent in the versions saved before the field appeared — read as false (SNAPSHOT_DEFAULTS) for the history; the card
+   * on a past date keeps the live value instead (employeeFromSnapshot).
+   */
+  isDriver: boolean;
   militaryRegistered: boolean;
   registryNumber: string;
   rankCode: number | null;

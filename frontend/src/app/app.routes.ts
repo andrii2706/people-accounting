@@ -106,6 +106,10 @@ export const routes: Routes = [
         path: 'reports',
         loadChildren: () => import('./pages/reports/reports.routes').then((m) => m.REPORTS_ROUTES),
       },
+      {
+        path: 'vto',
+        loadChildren: () => import('./pages/vto/vto.routes').then((m) => m.VTO_ROUTES),
+      },
       // old links: the legal entities live in the settings now
       { path: 'legal-entities', pathMatch: 'full', redirectTo: 'settings' },
       { path: 'legal-entities/:id', redirectTo: 'settings/legal-entities/:id' },

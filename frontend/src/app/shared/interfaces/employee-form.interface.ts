@@ -98,6 +98,7 @@ export interface EmployeeFormModel {
   trainingProfile: string;
   accountingCategory: string;
   servedInArmy: boolean;
+  isDriver: boolean;
   militaryDocuments: MilitaryDocumentForm[];
   tckId: string;
   /** The legal entity (employer); '' — the server takes the only one. */

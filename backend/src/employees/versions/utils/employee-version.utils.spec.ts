@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { getMetadataArgsStorage, type ValueTransformer } from 'typeorm';
+import { EmployeeVersion } from '../../entities/employee-version.entity.js';
+import type { EmployeeSnapshot } from '../../../shared/interfaces/employee-version.interface.js';
 import { person } from '../../../../test/fixtures.js';
 import type { Employee } from '../../entities/employee.entity.js';
 import {
@@ -90,6 +93,38 @@ describe('changedFields', () => {
     const a = snapshotOf(card({ tckId: 't1', tck: { id: 't1', name: 'Стара назва' } }));
     const b = snapshotOf(card({ tckId: 't1', tck: { id: 't1', name: 'Нова назва' } }));
     expect(changedFields(a, b)).toEqual([]);
+  });
+});
+
+describe('позначка «Водій» у версіях', () => {
+  it('є у знімку; версія, збережена до появи поля, читається як «ні» і не відрізняється від такої ж картки', () => {
+    expect(snapshotOf(card({ isDriver: true })).isDriver).toBe(true);
+    const transformer = getMetadataArgsStorage().columns.find(
+      (c) => c.target === EmployeeVersion && c.propertyName === 'data',
+    )?.options.transformer as ValueTransformer;
+    const { isDriver: _gone, ...older } = snapshotOf(card());
+    const read = transformer.from(JSON.stringify(older)) as EmployeeSnapshot;
+    expect(read.isDriver).toBe(false);
+    expect(changedFields(read, snapshotOf(card()))).toEqual([]);
+    expect(changedFields(read, snapshotOf(card({ isDriver: true })))).toEqual(['isDriver']);
+  });
+
+  it('картка на минулу дату з версії без поля — позначка «Водій» з живої картки; з версії з полем — з версії', () => {
+    const transformer = getMetadataArgsStorage().columns.find(
+      (c) => c.target === EmployeeVersion && c.propertyName === 'data',
+    )?.options.transformer as ValueTransformer;
+    const live = card({ isDriver: true, lastName: 'Теперішній' });
+    const { isDriver: _gone, ...older } = snapshotOf(card({ lastName: 'Колишній' }));
+    const legacy = transformer.from(JSON.stringify(older)) as EmployeeSnapshot;
+    const asOf = employeeFromSnapshot(live, legacy);
+    expect(asOf.isDriver).toBe(true);
+    // the other fields still come from the version
+    expect(asOf.lastName).toBe('Колишній');
+    // the history still reads the old version as «ні»
+    expect(legacy.isDriver).toBe(false);
+
+    const recorded = transformer.from(JSON.stringify(snapshotOf(card({ isDriver: false })))) as EmployeeSnapshot;
+    expect(employeeFromSnapshot(live, recorded).isDriver).toBe(false);
   });
 });
 

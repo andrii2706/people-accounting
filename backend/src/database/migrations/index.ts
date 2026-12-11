@@ -25,6 +25,7 @@ import { TckPlace1793400000000 } from './1793400000000-TckPlace.js';
 import { HrSyncOnce1793410000000 } from './1793410000000-HrSyncOnce.js';
 import { HrSyncSingleFetch1793520000000 } from './1793520000000-HrSyncSingleFetch.js';
 import { EmployeeVersions1793530000000 } from './1793530000000-EmployeeVersions.js';
+import { VtoTransport1793540000000 } from './1793540000000-VtoTransport.js';
 import { Security1793420000000 } from './1793420000000-Security.js';
 import { NoticeGrounds1793430000000 } from './1793430000000-NoticeGrounds.js';
 import { Letterhead1793440000000 } from './1793440000000-Letterhead.js';
@@ -83,4 +84,5 @@ export const MIGRATIONS: Function[] = [
   LegacyRanks1793510000000,
   HrSyncSingleFetch1793520000000,
   EmployeeVersions1793530000000,
+  VtoTransport1793540000000,
 ];

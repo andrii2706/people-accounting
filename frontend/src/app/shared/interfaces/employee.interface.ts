@@ -171,6 +171,7 @@ export interface Employee {
   accountingCategory: string;
   militaryDocuments: MilitaryDocument[];
   servedInArmy: boolean;
+  isDriver: boolean;
   tckId: string | null;
   tck: Tck | null;
   legalEntityId: string | null;

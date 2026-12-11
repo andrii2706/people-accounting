@@ -158,6 +158,24 @@
       </section>
     }
 
+    @if (driverChanged() && !changedLabels().length) {
+      <section class="card p-4">
+        <p class="mb-1 text-sm font-semibold">Змінено позначку «Водій (оператор, машиніст)»</p>
+        <p class="mb-3 text-xs text-muted">
+          Відомість ВТО на минулі дати врахує позначку з дати, вказаної тут. Повідомлень до ТЦК не
+          створює.
+        </p>
+        <ui-form-field
+          class="block sm:max-w-[220px]"
+          label="Зміни діють з"
+          [required]="true"
+          [field]="f.changeEffectiveDate"
+        >
+          <ui-date-input [formField]="f.changeEffectiveDate" ariaLabel="Зміни діють з" />
+        </ui-form-field>
+      </section>
+    }
+
     @if (saveError() || (submitAttempted() && errorList().length)) {
       <section class="rounded-xl border border-danger/25 bg-danger/10 p-4 text-sm" role="alert">
         <p class="mb-2 font-semibold text-danger">
@@ -720,6 +738,26 @@
                 </div>
               }
             </div>
+
+            <h3 class="mt-7 mb-3 text-sm font-semibold">Військово-транспортний обов’язок</h3>
+            <ui-checkbox
+              [formField]="f.isDriver"
+              hint="Працює на транспорті чи техніці підприємства. Рахується у відомості ВТО до ТЦК («наявність водіїв … усього, з них військовозобов’язаних»). Повідомлень до ТЦК не створює."
+            >
+              Водій (оператор, машиніст)
+            </ui-checkbox>
+            @if (assignedVehicle(); as vehicle) {
+              <p class="mt-2 text-xs text-muted">
+                Закріплений транспорт:
+                <a
+                  class="text-brand-600 hover:underline"
+                  routerLink="/vto/vehicles"
+                  [queryParams]="{ entity: vehicle.legalEntityId }"
+                  >{{ vehicleText(vehicle) }}</a
+                >
+                — змінюється на сторінці «Транспорт (ВТО)».
+              </p>
+            }
 
             <h3 class="mt-7 mb-1 text-sm font-semibold">Звільнення</h3>
             <p class="mb-3 text-xs text-muted">

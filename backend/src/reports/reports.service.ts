@@ -83,6 +83,14 @@ export class ReportsService {
     return cards.map((e) => employeeAsOf(e, date));
   }
 
+  /**
+   * The cards of the employees of a legal entity as they read on the date — exactly the cards the lists and the
+   * operational report are built from (the statement of the military transport duty reads them too).
+   */
+  async cardsAsOf(date: IsoDate, legalEntityId: string): Promise<Employee[]> {
+    return this.asOf(await this.loadAll(legalEntityId), date);
+  }
+
   /** Employees of one legal entity, or of all of them (null). */
   private loadAll(legalEntityId: string | null = null) {
     return this.employees.find({

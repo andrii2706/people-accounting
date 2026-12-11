@@ -16,12 +16,25 @@ import { LetterProof } from './entities/letter-proof.entity.js';
 import type { UploadGuardService } from '../security/upload-guard.service.js';
 import { OutgoingLetter } from './entities/outgoing-letter.entity.js';
 import { LettersService } from './letters.service.js';
+import type { VtoService } from '../vto/vto.service.js';
+import type { VtoStatementSnapshot } from '../shared/interfaces/vto.interface.js';
+import { readVtoSnapshot } from '../vto/utils/vto-letter.utils.js';
+
+// the documents of «Відомість ВТО» are built by their own builder (tested on its own): here only what it is given
+vi.mock('../documents/vto.builder.js', () => ({
+  buildVtoDocument: vi.fn(async () => Buffer.from('vto')),
+  vtoInventoryItems: vi.fn(() => [
+    { name: 'Супровідний лист', copies: 1 },
+    { name: 'Відомість', copies: 1 },
+  ]),
+}));
 
 let w: ReturnType<typeof wire>;
 let service: LettersService;
 let reports: Record<string, ReturnType<typeof vi.fn>>;
 let snapshots: { rowsFor: ReturnType<typeof vi.fn> };
 let files: Map<string, Buffer>;
+let vto: { statement: ReturnType<typeof vi.fn> };
 
 const letters = () => w.db.getRepository<OutgoingLetter>(OutgoingLetter);
 const changes = () => w.db.getRepository<EmployeeChange>(EmployeeChange);
@@ -34,6 +47,29 @@ const proofs = () => w.db.getRepository<LetterProof>(LetterProof);
 let uploads: { assertSafe: ReturnType<typeof vi.fn> };
 
 const ROW = (employeeId: string, section = 'SOLDIERS') => ({ employeeId, section, group: 'MALE' });
+
+/** A fictional statement of the military transport duty (what VtoService.statement makes). */
+const VTO_SNAPSHOT = {
+  reportDate: '2026-12-01',
+  tckName: 'Шевченківський РТЦК та СП',
+  org: { fullName: 'ТОВ «Вигадана компанія»', edrpou: '12345678' },
+  vehicles: [
+    {
+      type: 'Вантажний автомобіль',
+      brand: 'Уявна-100',
+      plateNumber: 'ВС0001АА',
+      person: {
+        fullName: 'Водієнко Степан Петрович',
+        birthYear: '1985',
+        vos: '837',
+        rank: 'солдат',
+        address: 'м. Тестове',
+      },
+    },
+  ],
+  driversTotal: 2,
+  driversLiable: 1,
+} as unknown as VtoStatementSnapshot;
 
 beforeEach(() => {
   w = wire();
@@ -52,6 +88,7 @@ beforeEach(() => {
     put: async (key: string, data: Buffer) => void files.set(key, data),
   } as unknown as StorageService;
   uploads = { assertSafe: vi.fn(async () => undefined) };
+  vto = { statement: vi.fn(async () => ({ snapshot: VTO_SNAPSHOT, tckId: 't1' })) };
   service = new LettersService(
     letters() as never,
     w.db.getRepository(Tck) as never,
@@ -65,6 +102,7 @@ beforeEach(() => {
     storage,
     snapshots as unknown as ListSnapshotsService,
     uploads as unknown as UploadGuardService,
+    vto as unknown as VtoService,
   );
 });
 
@@ -603,6 +641,132 @@ describe('LettersService: документи', () => {
       HR,
     );
     await expect(service.document(letter.id)).rejects.toThrow('внесено вручну');
+  });
+});
+
+describe('LettersService: «Відомість ВТО»', () => {
+  it('лист: тема зі «станом на», ТЦК з реквізитів відомості, знімок у параметрах — не змінюється потім', async () => {
+    const letter = await service.createVtoLetter({ legalEntityId: 'le1', reportDate: '2026-12-01' }, HR);
+    expect(vto.statement).toHaveBeenCalledWith('le1', '2026-12-01');
+    expect(letter).toMatchObject({
+      type: 'VTO_STATEMENT',
+      tckId: 't1',
+      legalEntityId: 'le1',
+      subject: 'Відомість про наявність і технічний стан транспортних засобів і техніки станом на 01.12.2026',
+      params: {
+        reportDate: '2026-12-01',
+        vtoSummary: {
+          reportDate: '2026-12-01',
+          vehicles: 1,
+          driversTotal: 2,
+          driversLiable: 1,
+          tckName: 'Шевченківський РТЦК та СП',
+        },
+      },
+    });
+    expect(letter.number).toMatch(/^ВО-\d+$/);
+    // the statement itself never goes through the letter API
+    expect(letter.params).not.toHaveProperty('vto');
+    letters().qb({ getMany: () => letters().rows.map((r) => letters().hydrate({ ...r })) });
+    expect((await service.list({} as never, 'le1'))[0].params).not.toHaveProperty('vto');
+    // at rest: encrypted, no name in plain text; decrypted — exactly the statement formed
+    const stored = letters().rows[0].params as Record<string, unknown>;
+    expect(stored.vto).toMatch(/^enc:v1:/);
+    expect(JSON.stringify(stored)).not.toContain('Водієнко');
+    expect(readVtoSnapshot(stored)).toEqual(VTO_SNAPSHOT);
+    // a later statement (the vehicles changed) never reaches the letter already formed
+    vto.statement.mockResolvedValueOnce({ snapshot: { ...VTO_SNAPSHOT, driversTotal: 9 }, tckId: 't1' });
+    expect((await service.get(letter.id)).params).toMatchObject({ vtoSummary: { driversTotal: 2 } });
+  });
+
+  it('інший ТЦК листа — і у відомості адресат той самий', async () => {
+    const letter = await service.createVtoLetter({ legalEntityId: 'le1', reportDate: '2026-12-01' }, HR);
+    const moved = await service.update(letter.id, { tckId: 't2' });
+    expect(moved.tckId).toBe('t2');
+    expect(moved.params).toMatchObject({ vtoSummary: { tckName: 'Франківський РТЦК та СП', driversTotal: 2 } });
+    const stored = letters().rows.find((r) => r.id === letter.id)!.params as Record<string, unknown>;
+    expect(stored.vto).toMatch(/^enc:v1:/);
+    expect(readVtoSnapshot(stored)).toMatchObject({ tckName: 'Франківський РТЦК та СП', driversTotal: 2 });
+  });
+
+  it('ТЦК не обрано — 400 біля поля tckId, лист не створено', async () => {
+    vto.statement.mockResolvedValueOnce({ snapshot: VTO_SNAPSHOT, tckId: null });
+    await expect(service.createVtoLetter({ legalEntityId: 'le1', reportDate: '2026-12-01' }, HR)).rejects.toMatchObject(
+      {
+        status: 400,
+        response: {
+          errors: [
+            expect.objectContaining({
+              field: 'tckId',
+              message: 'Оберіть ТЦК, якому подається відомість, у реквізитах відомості ВТО',
+            }),
+          ],
+        },
+      },
+    );
+    expect(letters().rows).toHaveLength(0);
+  });
+
+  it('документ, опис ф107 і пакет «для пошти» — зі знімка листа', async () => {
+    const builder = await import('../documents/vto.builder.js');
+    const letter = await service.createVtoLetter(
+      { legalEntityId: 'le1', reportDate: '2026-12-01', date: '2026-12-02' },
+      HR,
+    );
+    const doc = await service.document(letter.id);
+    expect(doc.filename).toBe(`Відомість ВТО ${letter.number} 2026-12-01.docx`);
+    expect(builder.buildVtoDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        letter: { number: letter.number, date: '2026-12-02' },
+        snapshot: VTO_SNAPSHOT,
+        tck: expect.objectContaining({ id: 't1' }),
+      }),
+    );
+    expect((await service.inventory(letter.id)).filename).toBe(`Опис вкладення ф107 ${letter.number}.docx`);
+    expect(builder.vtoInventoryItems).toHaveBeenCalledWith(
+      { number: letter.number, date: '2026-12-02' },
+      VTO_SNAPSHOT,
+      expect.objectContaining({ tck: expect.objectContaining({ id: 't1' }) }),
+    );
+    const pack = await JSZip.loadAsync((await service.postPackage(letter.id)).buffer);
+    expect(Object.keys(pack.files)).toEqual([
+      `1 Відомість ВТО ${letter.number} 2026-12-01.docx`,
+      `2 Опис вкладення ф107 ${letter.number}.docx`,
+      `3 Наклейка ${letter.number}.docx`,
+    ]);
+  });
+
+  it('лист, сформований до шифрування (знімок відкритим об’єктом), — документ є, API показує лише підсумок', async () => {
+    const builder = await import('../documents/vto.builder.js');
+    const legacy = letters().seed({
+      type: 'VTO_STATEMENT',
+      legalEntityId: 'le1',
+      number: '9',
+      date: '2026-12-01',
+      year: 2026,
+      sequence: 92,
+      tckId: 't1',
+      params: { reportDate: '2026-12-01', vto: VTO_SNAPSHOT },
+    } as never)[0];
+    await service.document(legacy.id);
+    expect(builder.buildVtoDocument).toHaveBeenLastCalledWith(expect.objectContaining({ snapshot: VTO_SNAPSHOT }));
+    const view = await service.get(legacy.id);
+    expect(view.params).not.toHaveProperty('vto');
+    expect(view.params).toMatchObject({ vtoSummary: { vehicles: 1, driversTotal: 2 } });
+  });
+
+  it('лист без знімка (пошкоджений) — зрозуміла помилка, а не порожня відомість', async () => {
+    const broken = letters().seed({
+      type: 'VTO_STATEMENT',
+      number: '8',
+      date: '2026-12-01',
+      year: 2026,
+      sequence: 93,
+      tckId: 't1',
+      params: { reportDate: '2026-12-01' },
+    } as never)[0];
+    await expect(service.document(broken.id)).rejects.toThrow('сформуйте відомість заново');
+    await expect(service.inventory(broken.id)).rejects.toThrow('сформуйте відомість заново');
   });
 });
 

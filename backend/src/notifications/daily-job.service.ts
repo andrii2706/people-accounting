@@ -35,13 +35,18 @@ import { employeeFullName } from '../employees/utils/employee-text.utils.js';
 import { LegalEntitiesService } from '../legal-entities/legal-entities.service.js';
 import { groupByEntity } from './utils/group-by-entity.utils.js';
 import { QuotaWatchService } from './quota-watch.service.js';
+import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
+import { vtoReminderDue, vtoSentIn } from '../vto/utils/vto-deadline.utils.js';
+import { VTO_REMINDER_KIND } from '../vto/vto.constants.js';
 
 /**
  * Runs once a day (Cloud Scheduler → Cloud Run Job «military-registry-daily»):
  *  1) reads the term of general mobilization from the presidential decrees;
  *  2) e-mails a reminder 5 days before a deferral ends (incl. «до завершення мобілізації»);
  *  3) the same for reservations;
- *  4) recalculates the reservation quota of every legal entity (+ the e-mail before its decision ends).
+ *  4) recalculates the reservation quota of every legal entity (+ the e-mail before its decision ends);
+ *  5) from 1 June / 1 December and 5 days before the 20th — the statement of the military transport duty (ВТО)
+ *     not yet sent for the half-year.
  * Every reminder is sent once (notification_log).
  */
 @Injectable()
@@ -57,6 +62,7 @@ export class DailyJobService {
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly usersService: UsersService,
     @Optional() private readonly quota?: QuotaWatchService,
+    @Optional() @InjectRepository(OutgoingLetter) private readonly letters?: Repository<OutgoingLetter>,
   ) {}
 
   async run(today: IsoDate = todayIso()) {
@@ -69,6 +75,7 @@ export class DailyJobService {
       reservations: await this.reservationReminders(today),
       passwords: await this.passwordReminders(),
       quota: (await this.quota?.daily(today)) ?? null,
+      vto: await this.vtoReminders(today),
     };
   }
 
@@ -305,6 +312,43 @@ export class DailyJobService {
       }
     }
     return sent;
+  }
+
+  /**
+   * The statement of the military transport duty (by 20 June / 20 December): from the 1st of the month and once more
+   * 5 days before the 20th — to the users of every legal entity that has not handed over a statement of the half-year.
+   * No personal data in the letter; once per legal entity and reminder day.
+   */
+  async vtoReminders(today: IsoDate = todayIso()) {
+    const due = vtoReminderDue(today);
+    if (!due || !this.letters) return 0;
+    const { period, refDate } = due;
+    const weekend = period.submitBy !== period.deadline;
+    let reminded = 0;
+    for (const entity of await this.legalEntities.all()) {
+      if (await this.notifications.wasSent(VTO_REMINDER_KIND, entity.id, refDate)) continue;
+      const letters = await this.letters.find({
+        where: { legalEntityId: entity.id, type: 'VTO_STATEMENT', status: 'SENT' },
+        select: { id: true, number: true, date: true, status: true, params: true },
+        loadEagerRelations: false,
+      });
+      if (vtoSentIn(letters, period)) continue;
+      const sent = await this.notifications.notifyUsers(
+        `${await this.prefix(entity.id)}Відомість ВТО до ${formatUa(period.deadline)} ще не надіслано`,
+        `До ${formatUa(period.deadline)} включно до ТЦК подається відомість про наявність і технічний стан ` +
+          'транспортних засобів і техніки та про громадян, які на них працюють (п. 15 Положення про ' +
+          'військово-транспортний обов’язок). Відомість за це півріччя ще не позначено надісланою.' +
+          (weekend
+            ? `\n${formatUa(period.deadline)} — вихідний день, тож радимо подати до ${formatUa(period.submitBy)}.`
+            : '') +
+          '\nНавіть якщо транспорту немає, подається «нульова» відомість.\n\n' +
+          `Сформувати відомість: ${this.env.appUrl}/reports/vto`,
+        entity.id,
+      );
+      await this.notifications.markSent(VTO_REMINDER_KIND, [{ refId: entity.id, refDate }], sent);
+      reminded++;
+    }
+    return reminded;
   }
 
   /** «ТОВ «Приклад»: » before the subject when there are several legal entities. */

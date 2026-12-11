@@ -11,13 +11,14 @@ import {
 } from 'typeorm';
 import { decryptField, encryptField } from '../../common/crypto/field-encryption.js';
 import type { EmployeeSnapshot, VersionSource } from '../../shared/interfaces/employee-version.interface.js';
+import { withSnapshotDefaults } from '../versions/utils/snapshot-defaults.utils.js';
 import { Employee } from './employee.entity.js';
 
 /** The whole snapshot is personal data: kept as one encrypted value (AES-256-GCM), like the fields of the card. */
 const encryptedJson: ValueTransformer = {
   to: (value: EmployeeSnapshot | null | undefined) => (value ? encryptField(JSON.stringify(value)) : value),
   from: (stored: string | null | undefined) =>
-    stored ? (JSON.parse(decryptField(stored) as string) as EmployeeSnapshot) : stored,
+    stored ? withSnapshotDefaults(JSON.parse(decryptField(stored) as string) as EmployeeSnapshot) : stored,
 };
 
 /**

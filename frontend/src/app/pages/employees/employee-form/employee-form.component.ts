@@ -26,6 +26,8 @@ import {
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { injectAssignedVehicle } from '../../../shared/utils/vto-vehicle.utils';
+import { assignedVehicleText } from '../../../shared/utils/vto.utils';
 import { AuthService } from '../../../shared/services/auth.service';
 import { PassportDialogComponent } from '../employee-detail/passport-dialog/passport-dialog.component';
 import { isoToDisplay } from '../../../shared/utils/date.utils';
@@ -42,6 +44,7 @@ import {
   isSchoolEducation,
   normalizeTime,
   reportableChanges,
+  driverMarkChanged,
 } from '../../../shared/utils/employee-form.utils';
 import {
   changedCount,
@@ -106,6 +109,7 @@ import type {
 import type { NotificationStatus } from '../../../shared/interfaces/organization.interface';
 import {
   UiButtonComponent,
+  UiCheckboxComponent,
   UiDateInputComponent,
   UiFormFieldComponent,
   UiIconButtonComponent,
@@ -134,6 +138,7 @@ import {
     UiButtonComponent,
     UiIconButtonComponent,
     PassportDialogComponent,
+    UiCheckboxComponent,
   ],
   templateUrl: './employee-form.component.html',
 })
@@ -197,6 +202,14 @@ export class EmployeeFormComponent {
     return e ? employeeToForm(e, this.today) : null;
   });
 
+  /** «Закріплений транспорт» (only for a saved card of a legal entity); loaded silently in the background. */
+  protected readonly assignedVehicle = injectAssignedVehicle(() => {
+    const employeeId = this.id();
+    const entityId = this.card()?.legalEntityId;
+    return employeeId && entityId ? { entityId, employeeId } : undefined;
+  });
+  protected readonly vehicleText = assignedVehicleText;
+
   /** The personnel number, the RNOKPP and the date of birth are not edited once the card exists. */
   protected readonly identityUnlocked = signal(false);
   protected readonly identityLocked = computed(() => this.isEdit() && !this.identityUnlocked());
@@ -258,6 +271,14 @@ export class EmployeeFormComponent {
 
   protected readonly changedLabels = computed(() =>
     reportableChanges(this.original(), this.model()),
+  );
+  /** «Водій» changed: the date it takes effect is asked (without a notice to the TCK). */
+  protected readonly driverChanged = computed(() =>
+    driverMarkChanged(this.original(), this.model()),
+  );
+  /** «Зміни діють з» is asked and sent: a change reported to the TCK, or the «Водій» mark. */
+  protected readonly asksEffectiveDate = computed(
+    () => this.changedLabels().length > 0 || this.driverChanged(),
   );
 
   protected readonly rank = computed(() => {
@@ -778,7 +799,7 @@ export class EmployeeFormComponent {
 
     required(p.changeEffectiveDate, {
       message: 'Вкажіть дату, з якої діють зміни',
-      when: () => this.changedLabels().length > 0,
+      when: () => this.asksEffectiveDate(),
     });
 
     applyEach(p.educations, (ed) => {
@@ -1067,7 +1088,7 @@ export class EmployeeFormComponent {
       try {
         const payload = formToPayload(
           this.model(),
-          this.isEdit() && this.changedLabels().length > 0,
+          this.isEdit() && this.asksEffectiveDate(),
           this.dict.ranks(),
         );
         const saved = this.isEdit()

@@ -1,0 +1,168 @@
+<ui-page-header
+  eyebrow="Військово-транспортний обов’язок"
+  title="Реквізити відомості"
+  subtitle="Що друкується в шапці й розділі 4 відомості ВТО: ТЦК-адресат, форма власності, гараж, керівники для оповіщення."
+>
+  <app-legal-entity-filter
+    [value]="entityId() ?? ''"
+    [clearable]="false"
+    placeholder="Оберіть юридичну особу"
+    (changed)="setEntity($event)"
+  />
+</ui-page-header>
+
+@if (!entityId()) {
+  <ui-empty-state
+    icon="building"
+    title="Оберіть юридичну особу"
+    text="Реквізити відомості задаються окремо для кожної юридичної особи — оберіть її вгорі сторінки."
+  />
+} @else if (data.error()) {
+  <div class="card p-5" role="alert">
+    <p class="text-sm">Не вдалося завантажити дані.</p>
+    <ui-button class="mt-3" icon="refresh" (click)="data.reload()">Спробувати ще раз</ui-button>
+  </div>
+} @else if (!data.hasValue()) {
+  <div class="card p-4 sm:p-5"><ui-skeleton-list [rows]="4" /></div>
+} @else {
+  <form class="card grid gap-4 p-4 sm:p-5 md:grid-cols-2" novalidate (submit)="save($event)">
+    <ui-form-field
+      label="ТЦК, якому подається відомість"
+      hint="За місцезнаходженням підприємства. Звідси — адресат листа, опису вкладення й конверта"
+      [required]="true"
+      [field]="form.tckId"
+    >
+      <ui-select
+        [clearable]="true"
+        [formField]="form.tckId"
+        [options]="tckOptions()"
+        placeholder="— оберіть —"
+        ariaLabel="ТЦК, якому подається відомість"
+      />
+      @if (tckDefaulted()) {
+        <p class="mt-1 text-xs text-muted">
+          Підставлено автоматично — основний ТЦК юридичної особи. Збережіть, щоб закріпити вибір.
+        </p>
+      }
+    </ui-form-field>
+    <ui-form-field label="Форма власності та галузева належність" [field]="form.ownershipForm">
+      <input
+        class="input"
+        autocomplete="off"
+        placeholder="приватна власність, інформаційні технології"
+        [formField]="form.ownershipForm"
+      />
+    </ui-form-field>
+    <ui-form-field
+      label="Місцезнаходження гаража (місце зберігання)"
+      hint="Порожньо — у відомості буде «відсутній»"
+      [field]="form.garageLocation"
+    >
+      <input
+        class="input"
+        autocomplete="off"
+        placeholder="відсутній"
+        [formField]="form.garageLocation"
+      />
+    </ui-form-field>
+    <ui-form-field
+      label="Телефон для оповіщення керівників у разі мобілізації"
+      [field]="form.alertPhone"
+    >
+      <ui-phone-input [formField]="form.alertPhone" />
+    </ui-form-field>
+
+    <section class="md:col-span-2">
+      <h2 class="mb-2 text-sm font-semibold">Керівники (розділ 4 відомості)</h2>
+      <div class="card overflow-x-auto">
+        <table class="table-base">
+          <thead>
+            <tr>
+              <th>Найменування посади</th>
+              <th>Прізвище, ім’я та по батькові</th>
+              <th>Службовий телефон</th>
+              <th>Місце проживання чи реєстрації</th>
+              <th>Контактний телефон</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of form.contacts; track $index; let i = $index) {
+              <tr>
+                <td class="min-w-40 align-top">
+                  <input
+                    class="input"
+                    autocomplete="off"
+                    [attr.aria-label]="'Посада: ' + roleLabels[i].label"
+                    [formField]="c.position"
+                  />
+                  @for (e of c.position().errors(); track e) {
+                    <p class="mt-1 text-xs text-danger">{{ e.message }}</p>
+                  }
+                </td>
+                <td class="min-w-48 align-top">
+                  <input
+                    class="input"
+                    autocomplete="off"
+                    placeholder="—"
+                    [attr.aria-label]="'ПІБ: ' + roleLabels[i].label"
+                    [formField]="c.fullName"
+                  />
+                  @for (e of c.fullName().errors(); track e) {
+                    <p class="mt-1 text-xs text-danger">{{ e.message }}</p>
+                  }
+                  @if (roleLabels[i].role === 'HEAD' && headDefaulted()) {
+                    <p class="mt-1 text-xs text-muted">Підставлено автоматично</p>
+                  }
+                </td>
+                <td class="min-w-44 align-top">
+                  <ui-phone-input [formField]="c.officePhone" />
+                  @for (e of c.officePhone().errors(); track e) {
+                    <p class="mt-1 text-xs text-danger">{{ e.message }}</p>
+                  }
+                </td>
+                <td class="min-w-56 align-top">
+                  <input
+                    class="input"
+                    autocomplete="off"
+                    placeholder="—"
+                    [attr.aria-label]="'Адреса: ' + roleLabels[i].label"
+                    [formField]="c.address"
+                  />
+                  @for (e of c.address().errors(); track e) {
+                    <p class="mt-1 text-xs text-danger">{{ e.message }}</p>
+                  }
+                </td>
+                <td class="min-w-44 align-top">
+                  <ui-phone-input [formField]="c.mobilePhone" />
+                  @for (e of c.mobilePhone().errors(); track e) {
+                    <p class="mt-1 text-xs text-danger">{{ e.message }}</p>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-2 text-xs text-muted">
+        @if (headDefaulted()) {
+          Директора підставлено з реквізитів юридичної особи.
+        }
+        Порожні рядки у відомості — з прочерками. Адреси й телефони зберігаються зашифрованими.
+      </p>
+    </section>
+
+    @if (auth.canEdit()) {
+      <div class="flex justify-end md:col-span-2">
+        <ui-button
+          type="submit"
+          variant="primary"
+          icon="check"
+          [busy]="saving()"
+          [disabled]="saving()"
+        >
+          Зберегти реквізити
+        </ui-button>
+      </div>
+    }
+  </form>
+}

@@ -1,0 +1,260 @@
+<ui-page-header
+  eyebrow="Додаток 1 до Положення про військово-транспортний обов’язок"
+  title="Відомість ВТО"
+  subtitle="Відомість про наявність і технічний стан транспортних засобів і техніки та про громадян, які на них працюють. Подається до ТЦК до 20 червня і до 20 грудня."
+>
+  <label class="flex items-center gap-2 text-sm">
+    <span class="text-muted">Станом на</span>
+    <ui-date-input
+      class="w-40"
+      ariaLabel="Станом на дату"
+      [value]="date()"
+      (valueChange)="setDate($event)"
+    />
+  </label>
+  <app-legal-entity-filter
+    [value]="entityId() ?? ''"
+    [clearable]="false"
+    placeholder="Оберіть юридичну особу"
+    (changed)="setEntity($event)"
+  />
+  @if (entityId()) {
+    <ui-button
+      icon="download"
+      [disabled]="files.busy() === downloadUrl()"
+      (click)="files.download(downloadUrl(), 'vidomist-vto.docx')"
+    >
+      .docx
+    </ui-button>
+    @if (auth.canEdit()) {
+      <ui-button
+        variant="primary"
+        icon="mail"
+        [disabled]="!preview() || noTck()"
+        [title]="noTck() ? 'Спершу оберіть ТЦК у реквізитах відомості' : ''"
+        (click)="dialogOpen.set(true)"
+      >
+        Зареєструвати лист
+      </ui-button>
+    }
+  }
+</ui-page-header>
+
+@if (!entityId()) {
+  <ui-empty-state
+    icon="building"
+    title="Оберіть юридичну особу"
+    text="Відомість складається окремо для кожної юридичної особи — оберіть її вгорі сторінки."
+  />
+} @else {
+  @if (banner(); as b) {
+    <section
+      class="mb-5 flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3"
+      role="status"
+    >
+      <ui-icon name="alert" [size]="20" class="mt-0.5 shrink-0" />
+      <div>
+        <p class="text-sm font-semibold">{{ b.heading }}</p>
+        <p class="text-sm text-muted">{{ b.text }}</p>
+      </div>
+    </section>
+  } @else if (sent()) {
+    <section
+      class="mb-5 flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold"
+      role="status"
+    >
+      <ui-icon name="check" [size]="18" /> Відомість ВТО за цей період подано
+    </section>
+  }
+
+  @if (report().previewError) {
+    <div class="card p-5 text-sm text-danger" role="alert">{{ report().previewError }}</div>
+  } @else if (snapshot(); as s) {
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="card p-4">
+        <p class="text-xs text-muted">Транспорт і техніка</p>
+        <p class="text-2xl font-semibold tabular-nums">{{ s.vehicles.length }}</p>
+        <p class="text-xs text-muted">на {{ date() | uaDate }}</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-muted">Водіїв (операторів, машиністів)</p>
+        <p class="text-2xl font-semibold tabular-nums">{{ s.driversTotal }}</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-muted">З них військовозобов’язаних</p>
+        <p class="text-2xl font-semibold tabular-nums">{{ s.driversLiable }}</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-muted">Адресат</p>
+        <p class="font-semibold">{{ s.tckName || '—' }}</p>
+        <a
+          class="text-xs font-medium text-brand-700 hover:underline"
+          routerLink="/vto/requisites"
+          [queryParams]="entityQuery()"
+          >змінити в реквізитах</a
+        >
+      </div>
+    </div>
+
+    @if (noTck()) {
+      <div
+        class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
+        role="alert"
+      >
+        <span class="flex items-center gap-2"
+          ><ui-icon name="alert" [size]="18" /> {{ noTckMessage() }}</span
+        >
+        <a class="font-medium underline" routerLink="/vto/requisites" [queryParams]="entityQuery()"
+          >Вказати ТЦК в реквізитах</a
+        >
+      </div>
+    }
+    @if (warnings().length) {
+      <ul class="card mt-3 space-y-1 px-4 py-3 text-sm text-warning" role="status">
+        @for (w of warnings(); track w.code + $index) {
+          <li class="flex items-start gap-2">
+            <ui-icon name="alert" [size]="16" class="mt-0.5 shrink-0" /> {{ w.message }}
+          </li>
+        }
+      </ul>
+    }
+
+    <h2 class="mt-6 mb-2 text-base font-semibold">
+      5. Транспортні засоби і техніка та закріплені громадяни
+    </h2>
+    <div class="card overflow-x-auto">
+      <table class="table-base">
+        <thead>
+          <tr>
+            <th rowspan="2" class="w-12">№</th>
+            <th rowspan="2">Тип</th>
+            <th rowspan="2">Марка</th>
+            <th rowspan="2">Держ. номер</th>
+            <th rowspan="2">Техн. стан</th>
+            <th rowspan="2" class="text-right">Рік</th>
+            <th rowspan="2" class="text-right whitespace-nowrap">Вартість, тис. грн</th>
+            <th colspan="5" class="text-center">Інформація про громадянина</th>
+          </tr>
+          <tr>
+            <th>ПІБ</th>
+            <th>Рік нар.</th>
+            <th>ВОС</th>
+            <th>Звання</th>
+            <th>Місце проживання</th>
+          </tr>
+        </thead>
+        <tbody [class.opacity-50]="isLoading()">
+          @for (v of s.vehicles; track $index) {
+            <tr>
+              <td>{{ $index + 1 }}</td>
+              <td>{{ v.type }}</td>
+              <td>{{ v.brand }}</td>
+              <td class="font-mono whitespace-nowrap">{{ v.plateNumber || '—' }}</td>
+              <td>{{ v.technicalCondition || '—' }}</td>
+              <td class="text-right tabular-nums">{{ v.manufactureYear ?? '—' }}</td>
+              <td class="text-right tabular-nums">{{ formatThousands(v.residualValue) }}</td>
+              @if (v.person; as p) {
+                <td>{{ p.fullName }}</td>
+                <td class="tabular-nums">{{ p.birthYear || '—' }}</td>
+                <td class="tabular-nums">{{ p.vos || '—' }}</td>
+                <td>{{ p.rank || '—' }}</td>
+                <td>{{ p.address || '—' }}</td>
+              } @else {
+                @for (_ of [1, 2, 3, 4, 5]; track _) {
+                  <td>—</td>
+                }
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="12" class="py-8 text-center text-sm text-muted">
+                На цю дату транспорту немає — відомість буде «нульовою».
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-xs text-muted">
+      Розділи 4, 6 і 7 (керівники, тара, ремонт) беруться з «Транспорт (ВТО)» → «Реквізити
+      відомості» і «Тара та ремонт» — у .docx вони є повністю.
+    </p>
+  }
+
+  <h2 class="mt-8 mb-2 text-base font-semibold">Зареєстровані відомості</h2>
+  @if (statements.error()) {
+    <div class="card p-5" role="alert">
+      <p class="text-sm">Не вдалося завантажити зареєстровані відомості.</p>
+      <ui-button class="mt-3" icon="refresh" (click)="statements.reload()"
+        >Спробувати ще раз</ui-button
+      >
+    </div>
+  } @else if (!statements.hasValue()) {
+    <div class="card p-4 sm:p-5"><ui-skeleton-list [rows]="3" /></div>
+  } @else {
+    <div class="card overflow-x-auto">
+      <table class="table-base">
+        <thead>
+          <tr>
+            <th>Номер</th>
+            <th>Дата</th>
+            <th>Станом на</th>
+            <th>ТЦК</th>
+            <th class="text-right">Транспорт</th>
+            <th class="text-right whitespace-nowrap">Водіїв / в/з</th>
+            <th>Статус</th>
+            <th class="w-12"><span class="sr-only">Дії</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.letter.id) {
+            @let l = r.letter;
+            @let sum = l.params.vtoSummary;
+            <tr>
+              <td class="font-mono font-semibold whitespace-nowrap">
+                <a [routerLink]="['/letters', l.id]" class="hover:text-brand-600">{{ l.number }}</a>
+              </td>
+              <td class="whitespace-nowrap tabular-nums">{{ l.date | uaDate }}</td>
+              <td class="whitespace-nowrap tabular-nums">
+                {{ sum?.reportDate ?? l.params.reportDate | uaDate }}
+              </td>
+              <td class="min-w-44 text-sm">{{ l.tck ? splitTck(l.tck.name).name : '—' }}</td>
+              <td class="text-right tabular-nums">{{ sum?.vehicles ?? '—' }}</td>
+              <td class="text-right whitespace-nowrap tabular-nums">
+                {{ sum ? sum.driversTotal + ' / ' + sum.driversLiable : '—' }}
+              </td>
+              <td class="min-w-52">
+                <app-letter-status [status]="l.status" />
+                <app-delivery-line [letter]="l" />
+              </td>
+              <td class="text-right">
+                <ui-menu [actions]="r.actions" [label]="'Дії: лист № ' + l.number" />
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="py-8 text-center text-sm text-muted">
+                Відомостей ще не зареєстровано
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-xs text-muted">
+      Дії рядка (⋯): «Відкрити лист», «Документ .docx» (супровідний лист + відомість), «Опис
+      вкладення ф.107», «Для пошти .zip», «Позначити надісланим». Сформована відомість не
+      змінюється, якщо пізніше змінити транспорт чи картки.
+    </p>
+  }
+
+  @if (preview(); as p) {
+    <app-vto-letter-dialog
+      [entityId]="entityId()!"
+      [reportDate]="date()"
+      [preview]="p"
+      [open]="dialogOpen()"
+      (closed)="dialogOpen.set(false)"
+    />
+  }
+}

@@ -41,6 +41,10 @@ import { NoEntityComponent } from './no-entity/no-entity.component';
 import { NoModuleComponent } from './no-module/no-module.component';
 import { ProfileComponent } from './profile/profile.component';
 import { ExtractsComponent } from './reports/extracts/extracts.component';
+import { VehiclesComponent } from './vto/vehicles/vehicles.component';
+import { RequisitesComponent } from './vto/requisites/requisites.component';
+import { EquipmentComponent } from './vto/equipment/equipment.component';
+import { VtoReportComponent } from './reports/vto/vto-report.component';
 import { OperationalComponent } from './reports/operational/operational.component';
 import { SecurityComponent } from './settings/security/security.component';
 import { SignupsComponent } from './settings/signups/signups.component';
@@ -209,6 +213,33 @@ const PAGES: [string, Type<unknown>, Record<string, unknown>, string | RegExp][]
     OperationalComponent,
     { report: { date: '2026-11-24', rows: [ROW, { ...ROW, code: '2.' }] } },
     /.+/,
+  ],
+  [
+    'Транспорт і техніка',
+    VehiclesComponent,
+    { entity: { entityId: null } },
+    /Оберіть юридичну особу/,
+  ],
+  [
+    'Реквізити відомості',
+    RequisitesComponent,
+    { entity: { entityId: null } },
+    /Оберіть юридичну особу/,
+  ],
+  ['Тара та ремонт', EquipmentComponent, { entity: { entityId: null } }, /Оберіть юридичну особу/],
+  [
+    'Відомість ВТО',
+    VtoReportComponent,
+    {
+      report: {
+        entityId: null,
+        date: '2026-12-10',
+        preview: null,
+        previewError: '',
+        deadline: null,
+      },
+    },
+    /Оберіть юридичну особу/,
   ],
   ['Журнал безпеки', SecurityComponent, {}, /.+/],
   ['Спроби реєстрації', SignupsComponent, { rows: [] }, /.+/],

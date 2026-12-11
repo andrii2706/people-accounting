@@ -26,6 +26,8 @@ export interface InfoRow {
   earlier?: string[];
   /** The value is a stand-in (e.g. «як зареєстроване»), shown muted. */
   muted?: boolean;
+  /** The value is a link to another page of the app. */
+  link?: { path: string; queryParams?: Record<string, string> };
 }
 
 /** The windows of the employee card that change one part of it with the date of the change. */

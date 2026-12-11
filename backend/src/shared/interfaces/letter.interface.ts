@@ -1,6 +1,7 @@
 import type { IsoDate } from './common.interface.js';
 import type { ListGroup } from './dictionary.interface.js';
-export type LetterType = 'CHANGE_NOTICE' | 'LISTS' | 'OPERATIONAL_REPORT' | 'OTHER';
+import type { VtoStatementSnapshot, VtoStatementSummary } from './vto.interface.js';
+export type LetterType = 'CHANGE_NOTICE' | 'LISTS' | 'OPERATIONAL_REPORT' | 'VTO_STATEMENT' | 'OTHER';
 
 /** DRAFT — in preparation; SENT — handed over to the TCK (Ukrposhta, by hand, document management system etc.). */
 export type LetterStatus = 'DRAFT' | 'SENT';
@@ -60,4 +61,12 @@ export interface LetterParams {
   byTck?: boolean;
   /** Formed lists («Сформувати») the letter prints. */
   snapshotId?: string;
+  /**
+   * «Відомість ВТО»: everything the statement prints, frozen when the letter was formed — the JSON encrypted with the
+   * keys of the cards (a plain object only in letters formed before the encryption, dev databases). Read it with
+   * readVtoSnapshot(); never sent through the letter API.
+   */
+  vto?: string | VtoStatementSnapshot;
+  /** «Відомість ВТО»: the counts of the statement for the lists and the UI — no personal data. */
+  vtoSummary?: VtoStatementSummary;
 }

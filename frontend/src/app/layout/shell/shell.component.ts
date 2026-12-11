@@ -11,6 +11,7 @@ import {
   UiThemeToggleComponent,
 } from '@mr/ui';
 import { PlatformLocation } from '@angular/common';
+import { VTO_NAV_TITLES } from '../../shared/constants/vto.constants';
 import { REPORT_NAMES } from '../../shared/constants/lists.constants';
 import {
   afterNextRender,
@@ -276,11 +277,20 @@ export class ShellComponent {
       ],
     },
     {
+      title: 'Транспорт (ВТО)',
+      items: [
+        { path: '/vto/vehicles', label: VTO_NAV_TITLES.vehicles, icon: 'board' },
+        { path: '/vto/requisites', label: VTO_NAV_TITLES.requisites, icon: 'fileText' },
+        { path: '/vto/equipment', label: VTO_NAV_TITLES.equipment, icon: 'settings' },
+      ],
+    },
+    {
       title: 'Звітність',
       items: [
         { path: '/reports/lists', label: REPORT_NAMES.lists, icon: 'table' },
         { path: '/reports/operational', label: REPORT_NAMES.operational, icon: 'file' },
         { path: '/reports/extracts', label: REPORT_NAMES.extracts, icon: 'copy' },
+        { path: '/reports/vto', label: VTO_NAV_TITLES.report, icon: 'file' },
       ],
     },
     {

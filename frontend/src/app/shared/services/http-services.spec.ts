@@ -15,6 +15,7 @@ import { ReportsService } from './reports.service';
 import { SecurityService } from './security.service';
 import { SignaturesService } from './signatures.service';
 import { TwoFactorService } from './two-factor.service';
+import { VtoService } from './vto.service';
 import { UsersService } from './users.service';
 import { VendorBillingService } from './vendor-billing.service';
 
@@ -211,6 +212,96 @@ httpContract('ReportsService', ReportsService, [
     response: [],
   },
 ]);
+
+httpContract('VtoService', VtoService, [
+  {
+    name: 'транспорт',
+    run: (s) => s.vehicles(LE),
+    method: 'GET',
+    url: `api/legal-entities/${LE}/vto/vehicles`,
+    response: [],
+  },
+  {
+    name: 'додати транспорт',
+    run: (s) => s.createVehicle(LE, { type: 'Автобус', brand: 'Вигадана марка' }),
+    method: 'POST',
+    url: `api/legal-entities/${LE}/vto/vehicles`,
+    body: { type: 'Автобус', brand: 'Вигадана марка' },
+  },
+  {
+    name: 'змінити транспорт',
+    run: (s) => s.updateVehicle(LE, 'v1', { technicalCondition: 'справний' }),
+    method: 'PATCH',
+    url: `api/legal-entities/${LE}/vto/vehicles/v1`,
+    body: { technicalCondition: 'справний' },
+  },
+  {
+    name: 'зняти з обліку',
+    run: (s) => s.deleteVehicle(LE, 'v1'),
+    method: 'DELETE',
+    url: `api/legal-entities/${LE}/vto/vehicles/v1`,
+  },
+  {
+    name: 'реквізити відомості',
+    run: (s) => s.settings(LE),
+    method: 'GET',
+    url: `api/legal-entities/${LE}/vto/settings`,
+  },
+  {
+    name: 'зберегти реквізити',
+    run: (s) =>
+      s.saveSettings(LE, {
+        tckId: null,
+        ownershipForm: 'приватна власність',
+        garageLocation: '',
+        contacts: [],
+        alertPhone: '',
+        containers: {} as never,
+        repairs: [],
+      }),
+    method: 'PUT',
+    url: `api/legal-entities/${LE}/vto/settings`,
+    body: { ownershipForm: 'приватна власність' },
+  },
+  {
+    name: 'попередній перегляд на дату',
+    run: (s) => s.preview(LE, '2026-12-20'),
+    method: 'GET',
+    url: `api/legal-entities/${LE}/vto/preview`,
+    params: { date: '2026-12-20' },
+  },
+  {
+    name: 'строк подання',
+    run: (s) => s.deadline(LE),
+    method: 'GET',
+    url: `api/legal-entities/${LE}/vto/deadline`,
+  },
+  {
+    name: 'водії',
+    run: (s) => s.drivers(LE),
+    method: 'GET',
+    url: `api/legal-entities/${LE}/vto/drivers`,
+    response: [],
+  },
+  {
+    name: 'сформувати відомість листом',
+    run: (s) => s.createLetter({ legalEntityId: LE, reportDate: '2026-12-20' }),
+    method: 'POST',
+    url: 'api/letters/vto',
+    body: { legalEntityId: LE, reportDate: '2026-12-20' },
+  },
+]);
+
+describe('VtoService — адреса .docx', () => {
+  it('statementDocxUrl: з датою', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    expect(TestBed.inject(VtoService).statementDocxUrl(LE, '2026-12-20')).toBe(
+      `api/legal-entities/${LE}/vto/statement/docx?date=2026-12-20`,
+    );
+  });
+});
 
 httpContract('SignaturesService', SignaturesService, [
   {

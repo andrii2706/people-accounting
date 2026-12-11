@@ -87,6 +87,7 @@ export function emptyEmployeeForm(today: string): EmployeeFormModel {
     trainingProfile: '',
     accountingCategory: '',
     servedInArmy: false,
+    isDriver: false,
     militaryDocuments: [emptyDocument()],
     tckId: '',
     legalEntityId: '',
@@ -436,6 +437,17 @@ export function reportableChanges(
 ): string[] {
   if (!original) return [];
   return REPORTABLE.filter((r) => r.key(original) !== r.key(current)).map((r) => r.label);
+}
+
+/**
+ * The «Водій» mark changed on a saved card: not reported to the TCK, but the statement of the military transport duty
+ * on a past date reads it from the date the change takes effect (changeMeta.effectiveDate of the version).
+ */
+export function driverMarkChanged(
+  original: EmployeeFormModel | null,
+  current: EmployeeFormModel,
+): boolean {
+  return !!original && original.isDriver !== current.isDriver;
 }
 
 /** API error path (e.g. "familyMembers.0.lastName", "changeMeta.basis") → form field. */

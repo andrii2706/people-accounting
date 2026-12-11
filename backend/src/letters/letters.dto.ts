@@ -17,7 +17,7 @@ import { Type } from 'class-transformer';
 import { IsIsoDate, NotFuture } from '../common/validators/validators.js';
 import type { ListGroup } from '../shared/interfaces/dictionary.interface.js';
 import type { LetterType, LetterStatus, SentMethod } from '../shared/interfaces/letter.interface.js';
-import { NOTICE_STATES, SENT_METHODS } from './letters.constants.js';
+import { LETTER_TYPES, NOTICE_STATES, SENT_METHODS } from './letters.constants.js';
 
 export class CreateChangeNoticeDto {
   @IsUUID() employeeId: string;
@@ -113,8 +113,23 @@ export class UpdateDeliveryDto {
   @IsOptional() @IsIsoDate({ nullable: true }) @NotFuture() receivedDate?: string | null;
 }
 
+/**
+ * «Сформувати відомість» (Транспорт (ВТО)): the statement on the date is frozen into a new letter to the TCK chosen in
+ * the settings of the statement.
+ */
+export class CreateVtoLetterDto {
+  /** Sender; required when there are several legal entities. */
+  @IsOptional() @IsUUID('all', { message: 'Оберіть юридичну особу' }) legalEntityId?: string;
+
+  /** The date the statement is made as of: today or earlier (the cards are not known ahead). */
+  @IsIsoDate() @NotFuture() reportDate: string;
+
+  @IsOptional() @IsIsoDate() date?: string;
+  @IsOptional() @IsString() @MaxLength(50, { message: 'Не більше 50 символів' }) number?: string;
+}
+
 export class LetterQueryDto {
-  @IsOptional() @IsIn(['CHANGE_NOTICE', 'LISTS', 'OPERATIONAL_REPORT', 'OTHER']) type?: LetterType;
+  @IsOptional() @IsIn(LETTER_TYPES) type?: LetterType;
   @IsOptional() @IsIn(['DRAFT', 'SENT']) status?: LetterStatus;
   @IsOptional() @IsUUID() employeeId?: string;
   @IsOptional() @IsString() year?: string;

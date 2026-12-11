@@ -65,6 +65,7 @@ export const FIELD_META: Partial<Record<keyof EmployeeFormModel, FieldMeta>> = {
   hireOrderNumber: { tab: 'work', label: 'Номер документа про прийняття' },
   hireOrderDate: { tab: 'work', label: 'Дата документа про прийняття' },
   positions: { tab: 'work', label: 'Посади' },
+  isDriver: { tab: 'work', label: 'Водій (оператор, машиніст)' },
   dismissalDate: { tab: 'work', label: 'Дата звільнення' },
   dismissalOrderDocName: { tab: 'work', label: 'Документ про звільнення' },
   dismissalOrderNumber: { tab: 'work', label: 'Номер документа про звільнення' },

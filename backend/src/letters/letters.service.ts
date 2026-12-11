@@ -26,6 +26,10 @@ import {
   noticeItems,
 } from '../documents/builders.js';
 import { noticeSnapshot } from '../documents/notice-snapshot.js';
+import { buildVtoDocument, vtoInventoryItems } from '../documents/vto.builder.js';
+import { VtoService } from '../vto/vto.service.js';
+import { VTO_NO_SNAPSHOT, VTO_NO_TCK } from '../vto/vto.constants.js';
+import { publicLetterParams, readVtoSnapshot, sealVtoSnapshot } from '../vto/utils/vto-letter.utils.js';
 import { Employee } from '../employees/entities/employee.entity.js';
 import { CHANGE_TYPE_LABELS } from '../military/dictionaries.js';
 import { ChangeNotice } from './entities/change-notice.entity.js';
@@ -62,6 +66,7 @@ import type {
   CreateChangeNoticesDto,
   NoticeQueryDto,
   CreateReportLetterDto,
+  CreateVtoLetterDto,
   LetterQueryDto,
   UpdateLetterDto,
   MarkSentDto,
@@ -98,6 +103,7 @@ export class LettersService {
     private readonly storage: StorageService,
     private readonly listSnapshots: ListSnapshotsService,
     private readonly uploads: UploadGuardService,
+    private readonly vto: VtoService,
   ) {}
 
   /** Notice letter for one employee (kept for the employee card and older clients). */
@@ -543,6 +549,34 @@ export class LettersService {
   }
 
   /**
+   * «Відомість ВТО»: the statement on the date is made now and frozen into the letter (params.vto, encrypted; its
+   * counts in params.vtoSummary) — a later change of the vehicles or of the cards never changes a statement formed. Addressed to the TCK of the settings of the
+   * statement (the main TCK of the legal entity while none is chosen).
+   */
+  async createVtoLetter(dto: CreateVtoLetterDto, user: AuthUser) {
+    const legalEntityId = await this.legalEntities.forDocument(dto.legalEntityId);
+    if (!legalEntityId) {
+      throw fieldErrors([{ field: 'legalEntityId', message: 'Оберіть юридичну особу' }], 'CreateVtoLetterDto');
+    }
+    const { snapshot, tckId } = await this.vto.statement(legalEntityId, dto.reportDate);
+    if (!tckId) throw fieldErrors([{ field: 'tckId', message: VTO_NO_TCK }], 'CreateVtoLetterDto');
+    const id = await this.dataSource.transaction(async (m) => {
+      const letter = await this.newLetter(m, {
+        legalEntityId,
+        type: 'VTO_STATEMENT',
+        date: dto.date ?? todayIso(),
+        number: dto.number,
+        subject: `${LETTER_TYPE_TITLES.VTO_STATEMENT} станом на ${formatUa(dto.reportDate)}`,
+        tckId,
+        params: { reportDate: dto.reportDate, ...sealVtoSnapshot(snapshot) } satisfies LetterParams,
+        createdById: user.id,
+      });
+      return letter.id;
+    });
+    return this.get(id);
+  }
+
+  /**
    * Next number in the yearly outgoing register of the legal entity (each legal entity keeps its own register) —
    * under an advisory lock to avoid duplicates.
    */
@@ -600,6 +634,8 @@ export class LettersService {
     const proofCounts = await this.proofCounts(letters.filter((l) => l.status === 'SENT').map((l) => l.id));
     return letters.map(({ documentKey, ...l }) => ({
       ...l,
+      // the statement of «Відомість ВТО» never leaves the server — only its counts
+      params: publicLetterParams(l.params),
       frozen: !!documentKey,
       proofCount: proofCounts.get(l.id) ?? 0,
       employee: l.employee ? { id: l.employee.id, fullName: fullName(l.employee) } : null,
@@ -627,6 +663,7 @@ export class LettersService {
     const { documentKey: _key, ...rest } = letter;
     return {
       ...rest,
+      params: publicLetterParams(rest.params),
       frozen: !!letter.documentKey,
       signatureCount,
       proofs,
@@ -662,6 +699,9 @@ export class LettersService {
       const tck = await this.tckRepo.findOneBy({ id: dto.tckId });
       if (!tck) throw new BadRequestException('ТЦК не знайдено');
       letter.tckId = tck.id;
+      // «Відомість ВТО» prints its addressee from the frozen statement too — readdressed, it follows the letter
+      const vto = letter.type === 'VTO_STATEMENT' ? readVtoSnapshot(letter.params) : null;
+      if (vto) letter.params = { ...letter.params, ...sealVtoSnapshot({ ...vto, tckName: tck.name }) };
     }
     const { tckId: _ignored, ...rest } = dto;
     Object.assign(letter, rest);
@@ -871,6 +911,19 @@ export class LettersService {
       const buffer = await this.reports.operationalDocx(reportDate, ref, letter.legalEntityId);
       return { buffer, filename: `Відомість ${safeNumber} ${reportDate}.docx` };
     }
+    if (letter.type === 'VTO_STATEMENT') {
+      // the statement as it was formed — never rebuilt from the vehicles and the cards of today
+      const snapshot = readVtoSnapshot(params);
+      if (!snapshot) throw new BadRequestException(VTO_NO_SNAPSHOT);
+      const [org, responsible, tck, letterhead] = await Promise.all([
+        this.legalEntities.requisites(letter.legalEntityId),
+        this.legalEntities.responsible(letter.legalEntityId),
+        letter.tckId ? this.tckRepo.findOneBy({ id: letter.tckId }) : null,
+        this.legalEntities.letterheadSettings(letter.legalEntityId),
+      ]);
+      const buffer = await buildVtoDocument({ letter: ref, snapshot, org, tck, letterhead, responsible });
+      return { buffer, filename: `Відомість ВТО ${safeNumber} ${reportDate}.docx` };
+    }
     throw new BadRequestException('Для цього типу листа документ не формується');
   }
 
@@ -1015,6 +1068,20 @@ export class LettersService {
         changeType: r.changeType,
       }));
       items = changeNoticeInventoryItems({ number: letter.number, date: letter.date }, notices);
+    } else if (letter.type === 'VTO_STATEMENT') {
+      const snapshot = readVtoSnapshot(params);
+      if (!snapshot) throw new BadRequestException(VTO_NO_SNAPSHOT);
+      // the cover letter as the document prints it — so its sheets are counted too
+      const [responsible, letterhead] = await Promise.all([
+        this.legalEntities.responsible(letter.legalEntityId),
+        this.legalEntities.letterheadSettings(letter.legalEntityId),
+      ]);
+      items = vtoInventoryItems({ number: letter.number, date: letter.date }, snapshot, {
+        org,
+        tck: letter.tck,
+        letterhead,
+        responsible,
+      });
     } else if (letter.type === 'OPERATIONAL_REPORT') {
       items = [
         {

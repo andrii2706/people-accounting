@@ -238,6 +238,9 @@ export class CreateEmployeeDto {
   @EmployeeStr('dismissalOrderNumber') dismissalOrderNumber?: string;
   @DateField() dismissalOrderDate?: string | null;
 
+  /** «Водій (оператор, машиніст)» — the statement of the military transport duty counts them. */
+  @IsOptional() @IsBoolean({ message: 'Вкажіть, чи працівник водій (оператор, машиніст)' }) isDriver?: boolean;
+
   @IsOptional() @IsBoolean() militaryRegistered?: boolean;
   @EmployeeStr('registryNumber') @Pattern(PATTERN.registryNumber, MESSAGE.registryNumber) registryNumber?: string;
 

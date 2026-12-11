@@ -169,6 +169,13 @@ export class Employee {
   @Column({ type: 'date', nullable: true })
   dismissalOrderDate: string | null;
 
+  /**
+   * «Водій (оператор, машиніст)»: works on a vehicle or a machine — counted in the statement of the military
+   * transport duty (ВТО). Never a reason for a notice to the TCK.
+   */
+  @Column({ type: 'boolean', default: false })
+  isDriver: boolean;
+
   @Column({ type: 'boolean', default: true })
   militaryRegistered: boolean;
 
