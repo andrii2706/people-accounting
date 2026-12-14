@@ -4,6 +4,7 @@ import { catchError, firstValueFrom, map, type Observable, of } from 'rxjs';
 import type { Letter } from '../interfaces/letter.interface';
 import type {
   VtoDeadlineView,
+  VtoDisposalLetterRequest,
   VtoDriverView,
   VtoLetterRequest,
   VtoPreview,
@@ -83,5 +84,13 @@ export class VtoService {
   /** «Сформувати відомість»: the statement on `reportDate` is frozen into a new letter to the TCK. */
   createLetter(body: VtoLetterRequest) {
     return firstValueFrom(this.http.post<Letter>('api/letters/vto', body));
+  }
+
+  /**
+   * «Сформувати повідомлення ТЦК»: the vehicles taken off the books are frozen into a new letter «Повідомлення про
+   * відчуження» (p. 15 of the Regulation, within 7 days) to the TCK of the statement.
+   */
+  createDisposalLetter(body: VtoDisposalLetterRequest) {
+    return firstValueFrom(this.http.post<Letter>('api/letters/vto-disposal', body));
   }
 }

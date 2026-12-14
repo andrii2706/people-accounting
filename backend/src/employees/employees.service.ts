@@ -57,6 +57,7 @@ import type { ChangeType } from '../shared/interfaces/dictionary.interface.js';
 import type { EmployeeCountRow } from '../shared/interfaces/letter.interface.js';
 import { SecurityService } from '../security/security.service.js';
 import { EmployeeVersionStore } from './versions/employee-version-store.service.js';
+import { EmployeeFilesService } from './files/employee-files.service.js';
 import type { UpdateEmployeeOptions } from '../shared/interfaces/employee-version.interface.js';
 
 const NO_NOTICE: DismissalNoticeView = { status: 'NONE', letterNumber: null, deadline: null };
@@ -75,6 +76,8 @@ export class EmployeesService {
     @Optional() private readonly quota?: QuotaWatchService,
     // every save of a card leaves a full version («Дані станом на дату», «Повернути попередні дані»)
     @Optional() private readonly versions?: EmployeeVersionStore,
+    // the copies of the military registration documents: the storage objects go with the card
+    @Optional() private readonly files?: EmployeeFilesService,
   ) {}
 
   async list(query: EmployeeQueryDto) {
@@ -535,10 +538,13 @@ export class EmployeesService {
 
   async remove(id: string, user: AuthUser) {
     const employee = await this.findEntity(id);
+    // the file rows go by the cascade — their storage objects are removed once the card is gone
+    const fileKeys = (await this.files?.keysOf(id)) ?? [];
     await this.dataSource.transaction(async (m) => {
       await m.getRepository(Employee).delete(id);
       await this.log(m, id, 'DELETE', { fullName: [`${employee.lastName} ${employee.firstName}`, null] }, user);
     });
+    await this.files?.deleteObjects(fileKeys);
     await this.quota?.recalc([employee.legalEntityId], 'Видалено картку працівника');
   }
 

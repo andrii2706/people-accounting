@@ -49,6 +49,7 @@ import {
 import { ContactsDialogComponent } from './contacts-dialog/contacts-dialog.component';
 import { PassportDialogComponent } from './passport-dialog/passport-dialog.component';
 import { TckDialogComponent } from './tck-dialog/tck-dialog.component';
+import { EmployeeFilesComponent } from './employee-files/employee-files.component';
 import type { EmployeeDialog } from '../../../shared/interfaces/ui.interface';
 import {
   contactHistoryLines,
@@ -81,6 +82,7 @@ import {
     ContactsDialogComponent,
     PassportDialogComponent,
     TckDialogComponent,
+    EmployeeFilesComponent,
     UiButtonComponent,
     UiButtonLinkDirective,
     UiMenuComponent,
@@ -379,6 +381,13 @@ export class EmployeeDetailComponent {
                 `${e.dismissalOrderDocName || 'наказ'}${e.dismissalOrderNumber ? ` № ${e.dismissalOrderNumber}` : ''}${e.dismissalOrderDate ? ` від ${d(e.dismissalOrderDate)}` : ''}`,
             )
           : 'ні',
+      },
+      {
+        label: 'Ознайомлений з правилами військового обліку',
+        value: e.rulesAcknowledgedAt ? d(e.rulesAcknowledgedAt) : 'ні',
+        note: e.rulesAcknowledgedAt
+          ? undefined
+          : 'Під особистий підпис (п. 34 Порядку) — аркуш і правила у списку працівників',
       },
     ];
     return [

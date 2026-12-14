@@ -70,7 +70,8 @@ APP_DOMAIN=oblik.company.ua \
 2. **Settings → Secrets and variables → Actions → Variables** — значення з виводу скрипта:
    `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_API_SA`, `GCP_SQL_INSTANCE`,
    `GCP_BUCKET`, `GCP_WEB_SA`, `APP_ORIGIN`, `ADMIN_EMAIL`.
-   Необов'язково: `SIGN_WIDGET_SCRIPT_URL`, `SIGN_WIDGET_FRAME_URL` (див. [KEP.md](KEP.md)).
+   Необов'язково: `SIGN_WIDGET_SCRIPT_URL`, `SIGN_WIDGET_FRAME_URL` (див. [KEP.md](KEP.md));
+   `ANDROID_PACKAGE_NAME`, `ANDROID_CERT_SHA256` — застосунок у Google Play (див. § 9).
 3. **Settings → Branches**: захист `main` (PR + зелений CI).
 
 Workflows:
@@ -453,6 +454,68 @@ curl -s 'https://adm.tools/action/gov/api/?egrpou=00032129' | head -c 600
 3. **Cloud Armor:** `PROJECT_ID=… APP_DOMAIN=hr.company.ua WEB_SERVICE=<ID бекенда App Hosting> ./infra/cloud-armor.sh` → запис A на IP балансувальника. Тиждень у режимі перегляду, далі `WAF_PREVIEW=false`, потім `LOCK_INGRESS=true`. Подробиці — у заголовку скрипта і в [SECURITY.md](SECURITY.md).
 4. **ZAP:** workflow «Security scan (ZAP)» щопонеділка сканує копію застосунку в CI, ніколи не продакшн. Звіт лежить в Artifacts.
 
+### Моніторинг і алерти
+
+Скрипт `infra/monitoring.sh` налаштовує Cloud Monitoring. Деплой його не запускає: адміністратор запускає скрипт один
+раз після першого деплою і щоразу, коли змінюються домен, назви сервісів або адреса для алертів. Повторний запуск
+нічого не дублює: канал, перевірку і алерти скрипт знаходить за назвами й оновлює.
+
+```bash
+# App Hosting + Cloud Run «military-registry-api» (розділи 2–6)
+PROJECT_ID=accounting-project-1aecf APP_DOMAIN=hr.company.ua ALERT_EMAIL=admin@company.ua ./infra/monitoring.sh
+
+# платформа (deploy/cloudrun.yaml, workflow deploy-platform.yml): інші назви сервісу, задач і шлях /oblik
+RUN_SERVICE=oblik MIGRATE_JOB=oblik-migrate DAILY_JOB=oblik-daily HEALTH_PATH=/oblik/api/health \
+SQL_INSTANCE=<назва інстанції Cloud SQL> PROJECT_ID=… APP_DOMAIN=… ALERT_EMAIL=… ./infra/monitoring.sh
+```
+
+Потрібні права власника проєкту (або Monitoring Admin + Logging Admin) і компоненти gcloud `alpha` та `beta`
+(у Cloud Shell вони вже є). Після запуску підтвердіть адресу, якщо Google надішле лист, і перевірте канал кнопкою
+*Monitoring → Alerting → Edit notification channels → Send test notification*.
+
+| Алерт | Що означає | Що робити |
+|---|---|---|
+| **Застосунок недоступний** | `https://<домен>/api/health` (на платформі — `/oblik/api/health`) не відповідає `{"status":"ok"}` з двох і більше регіонів 5 хв поспіль | Cloud Run → Revisions: чи запустилась остання ревізія; Logs з severity ≥ ERROR; за потреби — відкат на попередню ревізію (таблиця вище). Якщо перевірка червона з 403 — її зупиняє Cloud Armor (див. нижче) |
+| **Помилки 5xx > 2%** | понад 2% відповідей сервісу (`military-registry-api` або `oblik`) — 5xx протягом 5 хв | Logs сервісу, severity ≥ ERROR. Часті причини: недоступна Cloud SQL, прострочений секрет, помилка в новій ревізії (тоді — відкат) |
+| **Cloud Run Job міграцій завершився помилкою** | міграцію БД не виконано, деплой зупинився. Стара ревізія API працює далі | `gcloud run jobs executions list --job military-registry-migrate --region us-east4` → Logs. Виправити міграцію і задеплоїти знову |
+| **Cloud Run Job щоденної задачі завершився помилкою** | щоденна задача (07:00) впала: нагадування, строк мобілізації, квота, строки зберігання не виконано | Logs виконання. Після виправлення запустити вручну: `gcloud run jobs execute military-registry-daily --region us-east4`. Нагадування не задвояться: `notification_log` пам'ятає надіслані |
+| **Помилки в логах щоденної задачі** | задача завершилась, але окремий крок записав помилку (лист не пішов, картку не знеособлено). Очікувані рядки «Decree check failed» не рахуються: для указів є запасне джерело | Logs Explorer з фільтром з тексту алерту. Задача повторить крок наступного дня |
+| **Диск Cloud SQL > 80%** | диск заповнено понад 80% 10 хв поспіль | `gcloud sql instances describe <інстанція>`: чи увімкнено `storage-auto-increase` і який ліміт. Подивитися, які таблиці найбільші (`audit_log`, `security_events`) |
+
+**Cloud Armor.** Сервіси перевірки доступності працюють із США, Європи й Азії, тож фільтр країн з `infra/cloud-armor.sh`
+відповідав би їм 403. Якщо політика `ARMOR_POLICY` (за замовчуванням `mr-web-armor`) існує, скрипт додає до неї
+правило 2900: з будь-якої країни пропускається лише `GET` шляху перевірки. Решта правил не змінюється.
+`ARMOR_POLICY=` (порожньо) — правило не додається.
+
+Пороги змінюються змінними `ERROR_RATIO` (0.02) і `DISK_RATIO` (0.8). Очікувані помилки, які не треба рахувати,
+задає `DAILY_LOG_EXCLUDE`.
+
+#### Перевірка відновлення з бекапу (ручна процедура, раз на квартал)
+
+Бекап, з якого ніхто не відновлювався, лише вважається бекапом. Перевіряйте відновлення в окрему тимчасову інстанцію.
+Робоча база при цьому не змінюється.
+
+1. **Клон на момент часу (PITR)** — у нову інстанцію з годиною на 1–2 год раніше:
+   `gcloud sql instances clone military-registry-db-us mr-restore-test --point-in-time=2027-03-01T06:00:00Z`.
+   Запишіть, скільки часу зайняло відновлення: це реальний RTO.
+2. **Або з денного бекапу:** `gcloud sql backups list --instance military-registry-db-us` →
+   `gcloud sql backups restore <ID> --backup-instance=military-registry-db-us --restore-instance=mr-restore-test`.
+   Цільову інстанцію спершу створіть порожньою. Ніколи не вказуйте робочу інстанцію як `--restore-instance`.
+3. **Дані на місці.** Підключіться через Cloud SQL Auth Proxy (лише з Cloud Shell, IAM) і порівняйте з робочою базою:
+   `SELECT count(*) FROM employees;`, `SELECT max("createdAt") FROM audit_log;`,
+   `SELECT count(*) FROM outgoing_letters WHERE status = 'SENT';`. Остання дата в `audit_log` має відповідати
+   обраному моменту. Різниця — це реальний RPO.
+4. **Міграції.** Виконайте Cloud Run Job міграцій поточного образу на клоні (тимчасова копія задачі з
+   `DATABASE_URL` клону). Вона має завершитись без помилок.
+5. **Розшифрування.** Ключі в Secret Manager спільні, бекап без них не прочитати. Перевірте, що ключ, яким зашифровано
+   дані бекапу, ще є: `gcloud secrets versions list DATA_ENCRYPTION_KEY` (версія не вимкнена і не знищена).
+   Відкривати картки з клону на локальному комп'ютері не можна.
+6. **Документи.** Підписані файли лежать у бакеті write-once і з базою не відновлюються. Для двох-трьох листів
+   перевірте, що `documentKey` з клону є в бакеті: `gcloud storage ls gs://<бакет>/<documentKey>`.
+7. **Прибирання.** `gcloud sql instances delete mr-restore-test`. Клон містить реальні персональні дані, тож він не
+   лишається жити.
+8. **Запис.** Дата, хто перевіряв, RTO, RPO, проблеми. Запис зберігається разом із журналом безпеки.
+
 ### Вартість (орієнтовно)
 Cloud SQL `db-custom-1-3840` — основна стаття (~50–60 $/міс). Cloud Run і App Hosting з `minInstances: 0`
 для одного відділу кадрів — у межах безкоштовних квот або кілька доларів. Cloud Armor з балансувальником — ще ~30 $/міс
@@ -487,3 +550,79 @@ docker compose up --build        # http://localhost:4000
 **Спільний код** лежить у `backend/src/platform` і `frontend/src/platform`. Це копії `portal/platform`, руками їх не редагують. Оновлення: `npm run platform:sync`, коли репозиторій portal лежить поруч. Бібліотека інтерфейсу @mr/ui — приватний пакет `@andrii2706/mr-ui` з GitHub Packages (`"@mr/ui": "npm:@andrii2706/mr-ui@^0.2.0"` у `frontend/package.json`); нова версія — `npm run ui:update`. Збірка в Firebase App Hosting читає пакет із секретом `GITHUB_PACKAGES_TOKEN` (лише на етапі збірки, див. `frontend/apphosting.yaml`): `firebase apphosting:secrets:set GITHUB_PACKAGES_TOKEN` — класичний токен лише з `read:packages`.
 
 Повне розгортання домену описано в `portal/docs/DEPLOYMENT.md`. Локально все разом піднімає `docker compose` з репозиторію portal.
+
+## 9. Застосунок у Google Play (TWA)
+
+Військовий облік можна встановити як застосунок: з браузера (Chrome / Edge → «Встановити застосунок») і з
+Google Play. Застосунок у Google Play — це Trusted Web Activity (TWA): той самий сайт у повноекранному вікні Chrome,
+без окремого коду. Його збирає [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) з маніфесту сайту.
+
+**Що вже є в коді:**
+
+| Що | Де | Як віддається в продакшні |
+|---|---|---|
+| Маніфест (назва «Військовий облік», кольори, `display: standalone`, `lang: uk`) | `frontend/public/manifest.webmanifest`, посилання в `src/index.html` | статичний файл SSR-сервера, `<база>/manifest.webmanifest` |
+| Іконки 192, 512 і maskable 512 | `frontend/public/icons/` — з `favicon.svg`: `node scripts/pwa-icons.mjs` (headless Chrome / Edge) | статичні файли |
+| Service worker | `frontend/public/sw.js`, реєструється лише продакшн-збіркою в браузері | `<база>/sw.js`, `Cache-Control: no-cache` |
+| Сторінка «Немає з’єднання» | `frontend/public/offline.html` | віддає service worker, коли сторінка не завантажилась |
+| `/.well-known/assetlinks.json` | API: `backend/src/pwa/` (поза префіксом `/api`), з `ANDROID_PACKAGE_NAME`, `ANDROID_CERT_SHA256`; без них — 404 | App Hosting: SSR-сервер проксує його до API (з IAM-токеном, як `/api`); за шлюзом домену — `gateway/default.conf.template` |
+
+> 🔒 **Офлайн персональні дані не зберігаються.** Service worker кешує лише `offline.html` і статичні файли оболонки з
+> хешем у назві (`main-…js`, `styles-…css`, шрифти) — однакові для всіх. Відповіді API (`/api/…`, `/oblik/api/…`)
+> він не чіпає взагалі, сторінки (HTML із даними) завжди бере з мережі й не зберігає. Кожна нова збірка має свою версію
+> кешу, кеш попередньої видаляється. Без мережі застосунок показує лише «Немає з’єднання…». Тому в розділі
+> *Data safety* Google Play: дані не зберігаються на пристрої, передаються лише через HTTPS.
+
+**Домен.** `assetlinks.json` перевіряється в корені домену застосунку (`https://<домен>/.well-known/assetlinks.json`).
+На App Hosting (застосунок у корені) це працює одразу. За шлюзом домену з порталом (`APP_BASE_PATH=/oblik/`) шлюз
+домену має передавати `/.well-known/assetlinks.json` у nginx застосунку (там він уже веде до API), а `start_url` буде
+`https://<домен>/oblik/`. `ALLOWED_CLIENT_CIDRS` цей файл не закриває (Google перевіряє його зі своїх адрес); правила
+Cloud Armor теж мають його пропускати. Краще випускати застосунок на власному домені, а не на `*.hosted.app`.
+
+**Що потрібно:** обліковий запис розробника [Google Play Console](https://play.google.com/console) (разовий внесок
+25 $, перевірка особи / організації), Node.js 22, JDK 17 і Android SDK (Bubblewrap пропонує встановити їх сам).
+
+1. **Bubblewrap:**
+   ```bash
+   npm i -g @bubblewrap/cli
+   mkdir oblik-twa && cd oblik-twa          # поза репозиторієм: тут буде ключ підпису
+   bubblewrap init --manifest https://oblik.company.ua/manifest.webmanifest
+   ```
+   Bubblewrap бере з маніфесту назву, кольори, іконки (зокрема maskable) і `start_url`. На запитання відповісти:
+   *Application ID* — `ua.company.oblik` (назавжди, змінити не можна); *Display mode* — standalone;
+   *Signing key* — створити новий (`android.keystore`, alias `oblik`).
+2. **Ключ підпису.** `android.keystore` і обидва паролі — у сейф компанії (менеджер паролів), не в Git. Рекомендовано
+   **Play App Signing** (Google зберігає ключ підпису застосунку, ваш `android.keystore` — лише ключ завантаження;
+   якщо його втратити, ключ завантаження скидають через Play Console).
+3. **Відбиток SHA-256:**
+   ```bash
+   keytool -list -v -keystore android.keystore -alias oblik | grep SHA256
+   ```
+   Після першого завантаження в Play Console: *Test and release → App integrity → App signing* → «App signing key
+   certificate», SHA-256. Потрібні **обидва** відбитки (ключа завантаження й ключа Play App Signing), через кому.
+4. **Змінні GitHub** (Variables, environment `production`), потім **Actions → Deploy API → Run workflow**:
+   ```bash
+   gh variable set ANDROID_PACKAGE_NAME --body 'ua.company.oblik'
+   gh variable set ANDROID_CERT_SHA256 --body 'AA:BB:…:FF,11:22:…:EE'
+   ```
+   Задаються разом; неправильний формат — API не стартує з поясненням. Перевірка:
+   ```bash
+   curl -si https://oblik.company.ua/.well-known/assetlinks.json      # 200, application/json, без редиректів
+   curl -s 'https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://oblik.company.ua&relation=delegate_permission/common.handle_all_urls'
+   ```
+5. **Збірка:**
+   ```bash
+   bubblewrap build        # → app-release-bundle.aab (для Google Play) і app-release-signed.apk
+   bubblewrap install      # необов'язково: поставити .apk на телефон, підключений через USB
+   ```
+6. **Завантаження в Google Play:** Play Console → *Create app* → *Testing → Internal testing* → завантажити
+   `app-release-bundle.aab`; заповнити *App content* (політика конфіденційності — URL, *Data safety*, рейтинг вмісту,
+   цільова аудиторія — дорослі, працівники компаній), опис і скриншоти українською. Після внутрішнього тестування —
+   *Production*.
+7. **Оновлення.** Зміни вебзастосунку потрапляють у застосунок одразу після деплою, нова версія в Google Play не потрібна.
+   Новий `.aab` — лише якщо змінились маніфест, іконки чи домен: `bubblewrap update && bubblewrap build`
+   (номер версії збільшується сам), потім завантажити його в Play Console.
+
+> Якщо застосунок відкривається з адресним рядком угорі — Android не підтвердив зв'язок із сайтом: перевірте, що
+> `assetlinks.json` віддається з кодом 200 без редиректів, що в ньому той самий *Application ID* і відбиток ключа
+> **Play App Signing** (не лише ключа завантаження), і що домен у Bubblewrap — той самий, де лежить файл.

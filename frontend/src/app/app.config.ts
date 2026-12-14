@@ -10,6 +10,7 @@ import { provideRouter, withComponentInputBinding, withViewTransitions } from '@
 import { uiActivityInterceptor } from '@mr/ui';
 import { routes } from './app.routes';
 import { apiInterceptor } from './shared/interceptors/api.interceptor';
+import { provideServiceWorker } from './shared/utils/service-worker.provider';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -32,5 +33,7 @@ export const appConfig: ApplicationConfig = {
         'is-invalid': (field) => field.state().invalid() && field.state().touched(),
       },
     }),
+    // installable app (PWA / Google Play): offline page and shell files only — production, browser
+    provideServiceWorker(),
   ],
 };

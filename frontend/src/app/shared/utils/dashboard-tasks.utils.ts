@@ -48,6 +48,19 @@ export function buildTasks(items: InboxItem[]): DashboardTask[] {
     });
   }
 
+  // vehicles taken off the books not yet reported to the TCK (p. 15 of the Regulation on the military transport duty)
+  for (const item of items.filter((i) => i.link === 'VTO')) {
+    tasks.push({
+      key: item.key,
+      level: item.level === 'danger' ? 'danger' : 'warning',
+      title: 'Повідомити ТЦК про відчуження транспорту',
+      detail: [item.employeeName, item.message].filter(Boolean).join(' · '),
+      action: 'Сформувати повідомлення',
+      link: ['/vto/vehicles'],
+      ...(item.legalEntityId ? { query: { entity: item.legalEntityId } } : {}),
+    });
+  }
+
   for (const item of items) {
     const { code } = parseKey(item.key);
     const rule = PER_EMPLOYEE[code];

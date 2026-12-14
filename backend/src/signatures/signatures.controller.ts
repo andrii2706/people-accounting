@@ -68,6 +68,19 @@ export class SignaturesController {
     return this.signatures.add(id, dto.signature, dto.method, user);
   }
 
+  /** «Перевірити ще раз»: the full KEP check (the chain, OCSP) of a kept signature now. */
+  @Post('letters/:id/signatures/:signatureId/check')
+  @HttpCode(200)
+  async recheck(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('signatureId', ParseUUIDPipe) signatureId: string,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    return this.signatures.recheck(id, signatureId, user);
+  }
+
   @Get('letters/:id/signatures/:signatureId/file')
   async signatureFile(
     @Param('id', ParseUUIDPipe) id: string,

@@ -9,6 +9,7 @@ import type { OperationalReport } from '../../../shared/interfaces/report.interf
 import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { authStub, dictionariesStub, toastStub } from '../../../testing/fixtures.testing';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { OperationalComponent } from './operational.component';
 
 const REPORT: OperationalReport = {
@@ -62,6 +63,21 @@ describe('OperationalComponent — відомість оперативного �
     expect(th[6].getAttribute('title')).toBe('Прийнято з 01.01.2020');
     const cells = [...el.querySelectorAll('tbody td')].map((td) => td.textContent?.trim());
     expect(cells).toEqual(['1.', 'Військовозобов’язані — усього', '5', '1', '2', '2', '3', '—']);
+  });
+
+  it('«Кандидати на бронювання» — .docx на дату відомості (A9)', async () => {
+    const fixture = render();
+    const files = TestBed.inject(FileDownloadService);
+    const download = vi.spyOn(files, 'download').mockResolvedValue(undefined);
+    const el = fixture.nativeElement as HTMLElement;
+    const button = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Кандидати на бронювання'),
+    ) as HTMLButtonElement;
+    button.click();
+    expect(download).toHaveBeenCalledWith(
+      'api/reports/reservation-candidates/docx?date=2026-11-30',
+      'kandydaty-na-bronyuvannya.docx',
+    );
   });
 
   it('кілька юросіб і жодну не обрано — у кожної своя відомість і свій лист', async () => {

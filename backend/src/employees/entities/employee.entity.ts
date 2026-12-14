@@ -176,6 +176,13 @@ export class Employee {
   @Column({ type: 'boolean', default: false })
   isDriver: boolean;
 
+  /**
+   * «Ознайомлений з правилами військового обліку»: the day the rules (Annex 2) were brought to the employee under
+   * his signature (п. 34 of Procedure No. 1487). Never a reason for a notice to the TCK.
+   */
+  @Column({ type: 'date', nullable: true })
+  rulesAcknowledgedAt: string | null;
+
   @Column({ type: 'boolean', default: true })
   militaryRegistered: boolean;
 
@@ -335,6 +342,13 @@ export class Employee {
 
   @Column({ type: 'text', default: '' })
   notes: string;
+
+  /**
+   * When the personal data of the card were removed after the retention term (RETENTION_DISMISSED_YEARS):
+   * only the id, the legal entity, the gender and the hire / dismissal dates remain. Null — not anonymised.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  anonymisedAt: Date | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

@@ -28,7 +28,9 @@ import {
 import { noticeSnapshot } from '../documents/notice-snapshot.js';
 import { buildVtoDocument, vtoInventoryItems } from '../documents/vto.builder.js';
 import { VtoService } from '../vto/vto.service.js';
-import { VTO_NO_SNAPSHOT, VTO_NO_TCK } from '../vto/vto.constants.js';
+import { VTO_NO_DISPOSAL_SNAPSHOT, VTO_NO_SNAPSHOT, VTO_NO_TCK, VTO_NO_TCK_DISPOSAL } from '../vto/vto.constants.js';
+import { buildVtoDisposalNotice, vtoDisposalInventoryItems } from '../documents/vto-disposal.builder.js';
+import { readDisposalSnapshot, sealDisposalSnapshot, vehicleLabel } from '../vto/utils/vto-disposal.utils.js';
 import { publicLetterParams, readVtoSnapshot, sealVtoSnapshot } from '../vto/utils/vto-letter.utils.js';
 import { Employee } from '../employees/entities/employee.entity.js';
 import { CHANGE_TYPE_LABELS } from '../military/dictionaries.js';
@@ -67,6 +69,7 @@ import type {
   NoticeQueryDto,
   CreateReportLetterDto,
   CreateVtoLetterDto,
+  CreateVtoDisposalLetterDto,
   LetterQueryDto,
   UpdateLetterDto,
   MarkSentDto,
@@ -577,6 +580,38 @@ export class LettersService {
   }
 
   /**
+   * «Повідомлення про відчуження» (p. 15 of the Regulation on the military transport duty, within 7 days): the
+   * vehicles taken off the books are frozen into the letter (params.vtoDisposal, encrypted; the ids and the dates in
+   * params.vtoDisposalRefs — the term reads them). Addressed like the statement: the TCK of its settings.
+   */
+  async createVtoDisposalLetter(dto: CreateVtoDisposalLetterDto, user: AuthUser) {
+    const legalEntityId = await this.legalEntities.forDocument(dto.legalEntityId);
+    if (!legalEntityId) {
+      throw fieldErrors([{ field: 'legalEntityId', message: 'Оберіть юридичну особу' }], 'CreateVtoDisposalLetterDto');
+    }
+    const { snapshot, tckId } = await this.vto.disposal(legalEntityId, dto.vehicleIds);
+    if (!tckId) throw fieldErrors([{ field: 'tckId', message: VTO_NO_TCK_DISPOSAL }], 'CreateVtoDisposalLetterDto');
+    const title = LETTER_TYPE_TITLES.VTO_DISPOSAL_NOTICE;
+    const [only] = snapshot.vehicles;
+    const subject =
+      snapshot.vehicles.length === 1 ? `${title}: ${vehicleLabel(only)}` : `${title} (${snapshot.vehicles.length} од.)`;
+    const id = await this.dataSource.transaction(async (m) => {
+      const letter = await this.newLetter(m, {
+        legalEntityId,
+        type: 'VTO_DISPOSAL_NOTICE',
+        date: dto.date ?? todayIso(),
+        number: dto.number,
+        subject: subject.slice(0, 500),
+        tckId,
+        params: sealDisposalSnapshot(snapshot) satisfies LetterParams,
+        createdById: user.id,
+      });
+      return letter.id;
+    });
+    return this.get(id);
+  }
+
+  /**
    * Next number in the yearly outgoing register of the legal entity (each legal entity keeps its own register) —
    * under an advisory lock to avoid duplicates.
    */
@@ -702,6 +737,8 @@ export class LettersService {
       // «Відомість ВТО» prints its addressee from the frozen statement too — readdressed, it follows the letter
       const vto = letter.type === 'VTO_STATEMENT' ? readVtoSnapshot(letter.params) : null;
       if (vto) letter.params = { ...letter.params, ...sealVtoSnapshot({ ...vto, tckName: tck.name }) };
+      const disposal = letter.type === 'VTO_DISPOSAL_NOTICE' ? readDisposalSnapshot(letter.params) : null;
+      if (disposal) letter.params = { ...letter.params, ...sealDisposalSnapshot({ ...disposal, tckName: tck.name }) };
     }
     const { tckId: _ignored, ...rest } = dto;
     Object.assign(letter, rest);
@@ -924,6 +961,19 @@ export class LettersService {
       const buffer = await buildVtoDocument({ letter: ref, snapshot, org, tck, letterhead, responsible });
       return { buffer, filename: `Відомість ВТО ${safeNumber} ${reportDate}.docx` };
     }
+    if (letter.type === 'VTO_DISPOSAL_NOTICE') {
+      // the vehicles as they were reported — never re-read from the table of today
+      const snapshot = readDisposalSnapshot(params);
+      if (!snapshot) throw new BadRequestException(VTO_NO_DISPOSAL_SNAPSHOT);
+      const [org, responsible, tck, letterhead] = await Promise.all([
+        this.legalEntities.requisites(letter.legalEntityId),
+        this.legalEntities.responsible(letter.legalEntityId),
+        letter.tckId ? this.tckRepo.findOneBy({ id: letter.tckId }) : null,
+        this.legalEntities.letterheadSettings(letter.legalEntityId),
+      ]);
+      const buffer = await buildVtoDisposalNotice({ letter: ref, snapshot, org, tck, letterhead, responsible });
+      return { buffer, filename: `Повідомлення про відчуження ТЗ ${safeNumber}.docx` };
+    }
     throw new BadRequestException('Для цього типу листа документ не формується');
   }
 
@@ -1082,6 +1132,10 @@ export class LettersService {
         letterhead,
         responsible,
       });
+    } else if (letter.type === 'VTO_DISPOSAL_NOTICE') {
+      const snapshot = readDisposalSnapshot(params);
+      if (!snapshot) throw new BadRequestException(VTO_NO_DISPOSAL_SNAPSHOT);
+      items = vtoDisposalInventoryItems({ number: letter.number, date: letter.date }, snapshot);
     } else if (letter.type === 'OPERATIONAL_REPORT') {
       items = [
         {

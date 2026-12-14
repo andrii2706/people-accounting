@@ -137,6 +137,7 @@ export const NOT_FUTURE_DATES = [
   'mobilizationOrderDate',
   'mobilizedAt',
   'demobilizedAt',
+  'rulesAcknowledgedAt',
 ] as const;
 
 /** Document dates that cannot be earlier than the date of birth. */

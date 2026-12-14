@@ -92,6 +92,14 @@ export interface VtoVehicleView {
   acquiredAt: string | null;
   /** From this date it is not in the statement. */
   disposedAt: string | null;
+  /** How it left the enterprise (for the notice to the TCK); null — not said. */
+  disposalBasis: VtoDisposalBasis | null;
+  /** To whom: the name and the code of the new owner. */
+  disposedTo: string;
+  /** The notice to the TCK about the disposal: the sent one, otherwise the latest draft; null — none formed. */
+  disposalNotice: VtoDisposalNoticeRef | null;
+  /** The last day of the 7-day term while no sent notice covers the disposal; null otherwise. */
+  disposalNoticeDue: string | null;
   driverEmployeeId: string | null;
   driverName: string;
   notes: string;
@@ -107,6 +115,8 @@ export interface VtoVehicleInput {
   residualValue?: number | null;
   acquiredAt?: string | null;
   disposedAt?: string | null;
+  disposalBasis?: VtoDisposalBasis | null;
+  disposedTo?: string;
   driverEmployeeId?: string | null;
   notes?: string;
 }
@@ -282,4 +292,21 @@ export interface VtoReportData {
   /** Why the server refused the preview (a date after today, no access…), in Ukrainian; empty otherwise. */
   previewError: string;
   deadline: VtoDeadlineView | null;
+}
+
+/** p. 15 of the Regulation: how a vehicle left the enterprise (the notice to the TCK within 7 days). */
+export type VtoDisposalBasis = 'SOLD' | 'WRITTEN_OFF' | 'TRANSFERRED';
+
+/** A «Повідомлення про відчуження» letter as the vehicles table links to it. */
+export interface VtoDisposalNoticeRef {
+  id: string;
+  number: string;
+  date: string;
+  status: LetterStatus;
+}
+
+/** POST api/letters/vto-disposal. */
+export interface VtoDisposalLetterRequest {
+  legalEntityId?: string;
+  vehicleIds: string[];
 }

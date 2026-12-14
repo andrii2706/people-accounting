@@ -79,3 +79,27 @@ describe('огляд: «Що зробити сьогодні»', () => {
     ]);
   });
 });
+
+describe('огляд: повідомлення ТЦК про відчуження транспорту', () => {
+  it('справа веде на «Транспорт і техніка» обраної юрособи; прострочене — термінове; строків не додає', () => {
+    const due = item('VTO_DISPOSAL:v1:2026-12-10:due', {
+      kind: 'DUTY',
+      link: 'VTO',
+      employeeId: '',
+      employeeName: 'ТОВ «Вигадана»',
+      legalEntityId: 'le1',
+      message: 'Повідомте ТЦК про відчуження транспорту (Вигадана Модель ВС1234АА) до 17.12.2026',
+    });
+    const [task] = buildTasks([due]);
+    expect(task).toMatchObject({
+      level: 'warning',
+      title: 'Повідомити ТЦК про відчуження транспорту',
+      action: 'Сформувати повідомлення',
+      link: ['/vto/vehicles'],
+      query: { entity: 'le1' },
+    });
+    expect(task.detail).toContain('ТОВ «Вигадана»');
+    expect(buildTasks([{ ...due, level: 'danger' }])[0].level).toBe('danger');
+    expect(upcomingTerms([due])).toEqual([]);
+  });
+});

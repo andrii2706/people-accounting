@@ -324,6 +324,13 @@ httpContract('SignaturesService', SignaturesService, [
     url: `api/letters/${L}/signatures`,
     body: { signature: 'cDdz', method: 'WIDGET' },
   },
+  {
+    name: 'перевірити підпис ще раз',
+    run: (s) => s.recheck(L, 's1'),
+    method: 'POST',
+    url: `api/letters/${L}/signatures/s1/check`,
+    body: {},
+  },
 ]);
 
 httpContract('ListsService', ListsService, [

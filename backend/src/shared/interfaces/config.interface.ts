@@ -119,6 +119,12 @@ export interface AppEnv {
   massViewPerHour: number;
   /** More addresses for the security letters (besides the administrators). */
   securityAlertEmails: string[];
+  /** The Android app in Google Play (TWA): its package name, for /.well-known/assetlinks.json ('' — no app). */
+  androidPackageName: string;
+  /** SHA-256 fingerprints of its signing certificates (AA:BB:…, upper case); empty — no app. */
+  androidCertSha256: string[];
+  /** Full years after the dismissal when the card is anonymised by the daily job (0 — off, the default). */
+  retentionDismissedYears: number;
 }
 
 export type KepVerifierKind = 'dstu' | 'basic' | '';

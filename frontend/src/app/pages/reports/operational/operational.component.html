@@ -25,6 +25,14 @@
   />
   @if (!needsEntity()) {
     <a uiButton="secondary" [href]="downloadUrl()" download><ui-icon name="download" /> .docx</a>
+    <ui-button
+      icon="users"
+      title="Працюючі військовозобов’язані без бронювання і без чинної відстрочки — перелік .docx на цю дату"
+      [disabled]="files.busy() === candidatesUrl()"
+      (click)="files.download(candidatesUrl(), 'kandydaty-na-bronyuvannya.docx')"
+    >
+      Кандидати на бронювання
+    </ui-button>
   }
   @if (auth.canEdit() && !needsEntity()) {
     <ui-button

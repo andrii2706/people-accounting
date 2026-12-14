@@ -1,4 +1,9 @@
-import type { VtoContactRole, VtoContainerCounts, VtoRepairRow } from '../interfaces/vto.interface';
+import type {
+  VtoContactRole,
+  VtoContainerCounts,
+  VtoDisposalBasis,
+  VtoRepairRow,
+} from '../interfaces/vto.interface';
 
 /** Page titles of «Транспорт (ВТО)» — the menu, the headers and the command palette use the same words. */
 export const VTO_NAV_TITLES = {
@@ -75,4 +80,14 @@ export const VTO_REPAIR_COLUMNS: {
   { key: 'units', label: 'агрегати' },
   { key: 'tires', label: 'автошини' },
   { key: 'repairPlaces', label: 'Машиномісць для ремонту' },
+];
+
+/** p. 15 of the Regulation: the TCK is notified within this many days of a vehicle leaving the enterprise. */
+export const VTO_DISPOSAL_NOTICE_DAYS = 7;
+
+/** How a vehicle left the enterprise — the choice of «Зняти з обліку» and the notice to the TCK. */
+export const VTO_DISPOSAL_BASIS_OPTIONS: { value: VtoDisposalBasis; label: string }[] = [
+  { value: 'SOLD', label: 'Продано' },
+  { value: 'WRITTEN_OFF', label: 'Списано' },
+  { value: 'TRANSFERRED', label: 'Передано' },
 ];

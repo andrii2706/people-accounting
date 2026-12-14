@@ -9,9 +9,11 @@ import {
   type Relation,
   UpdateDateColumn,
 } from 'typeorm';
+import { encrypted } from '../../common/crypto/field-encryption.js';
 import { decimalColumn } from '../../common/utils/column.utils.js';
 import { Employee } from '../../employees/entities/employee.entity.js';
 import { LegalEntity } from '../../legal-entities/legal-entity.entity.js';
+import type { VtoDisposalBasis } from '../../shared/interfaces/vto.interface.js';
 
 /**
  * A vehicle or a piece of machinery of a legal entity, trailers included (section 5 of the statement of the military
@@ -59,6 +61,14 @@ export class VtoVehicle {
 
   @Column({ type: 'date', nullable: true })
   disposedAt: string | null;
+
+  /** Sold, written off, handed over — for the notice to the TCK (p. 15 of the Regulation); null — not said. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  disposalBasis: VtoDisposalBasis | null;
+
+  /** The new owner (name, code); may name a person, so it is encrypted like the fields of the employee card. */
+  @Column({ type: 'text', default: '', transformer: encrypted })
+  disposedTo: string;
 
   /** The employee working on it; the card going away leaves the vehicle without one. */
   @ManyToOne(() => Employee, { nullable: true, onDelete: 'SET NULL' })

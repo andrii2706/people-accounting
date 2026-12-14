@@ -12,6 +12,7 @@ import { DbExceptionFilter } from './common/filters/db-exception.filter.js';
 import { csrfGuard, noStore } from './common/middleware/security.middleware.js';
 import { validationExceptionFactory } from './common/validators/validators.js';
 import { loadEnv } from './config/env.js';
+import { ROOT_ROUTES } from './pwa/pwa.constants.js';
 import { UsersService } from './users/users.service.js';
 import { AppLogger, logProcessFailures, loggingOptions, requestLogger } from './platform/logging/index.js';
 
@@ -33,7 +34,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger });
   app.disable('x-powered-by');
   if (env.trustProxyHops > 0) app.set('trust proxy', env.trustProxyHops);
-  app.setGlobalPrefix('api');
+  // everything under /api, except /.well-known/assetlinks.json at the root of the domain (Google Play app)
+  app.setGlobalPrefix('api', { exclude: ROOT_ROUTES });
   // one line per request (method, route template, status, time) — first, so it sees every answer
   app.use(requestLogger(logger));
 

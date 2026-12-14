@@ -3,7 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
 import { flattenValidationErrors } from '../common/validators/validators.js';
-import { CreateVtoLetterDto } from '../letters/letters.dto.js';
+import { CreateVtoDisposalLetterDto, CreateVtoLetterDto } from '../letters/letters.dto.js';
 import { normalizePlate, plateKey, samePlate } from './utils/vto-plate.utils.js';
 import { CreateVtoVehicleDto, UpdateVtoVehicleDto, VtoSettingsDto } from './vto.dto.js';
 
@@ -117,5 +117,28 @@ describe('валідація листа «Відомість ВТО»', () => {
       'legalEntityId',
       'reportDate',
     ]);
+  });
+});
+
+describe('відчуження транспорту', () => {
+  it('підстава — продано / списано / передано або нічого; кому — до 500 знаків', async () => {
+    const ok = await check(UpdateVtoVehicleDto, {
+      disposedAt: '2026-12-10',
+      disposalBasis: 'SOLD',
+      disposedTo: ' ТОВ «Покупець», код 87654321 ',
+    });
+    expect(ok.errors).toEqual([]);
+    expect(ok.dto.disposedTo).toBe('ТОВ «Покупець», код 87654321');
+    expect((await check(UpdateVtoVehicleDto, { disposalBasis: null })).errors).toEqual([]);
+    expect((await check(UpdateVtoVehicleDto, { disposalBasis: 'STOLEN' })).fields).toEqual(['disposalBasis']);
+    expect((await check(UpdateVtoVehicleDto, { disposedTo: 'х'.repeat(501) })).fields).toEqual(['disposedTo']);
+  });
+
+  it('повідомлення ТЦК: хоча б одна одиниця, id — UUID', async () => {
+    const id = '3f1d2c4b-5a69-4e78-9f01-23456789abcd';
+    expect((await check(CreateVtoDisposalLetterDto, { vehicleIds: [id] })).errors).toEqual([]);
+    expect((await check(CreateVtoDisposalLetterDto, { vehicleIds: [] })).fields).toEqual(['vehicleIds']);
+    expect((await check(CreateVtoDisposalLetterDto, { vehicleIds: ['x'] })).fields).toEqual(['vehicleIds']);
+    expect((await check(CreateVtoDisposalLetterDto, {})).fields).toContain('vehicleIds');
   });
 });

@@ -64,11 +64,12 @@
                     }
                   </p>
                 </div>
+                @let b = badge(sig.check, s.verification);
                 <span
                   class="rounded-full px-2 py-0.5 text-xs font-medium"
-                  [class]="verification[s.verification].cls"
-                  [title]="verification[s.verification].hint"
-                  >{{ verification[s.verification].label }}</span
+                  [class]="b.cls"
+                  [title]="b.hint ?? ''"
+                  >{{ b.label }}</span
                 >
               </div>
               <dl class="mt-2 grid gap-x-4 gap-y-1 text-xs text-muted sm:grid-cols-2">
@@ -76,11 +77,31 @@
                   Час підпису: {{ s.signingTime | uaDateTime }}{{ s.hasTimestamp ? ' (TSP)' : '' }}
                 </div>
                 <div>Алгоритм: {{ s.signatureAlgorithm }} / {{ s.digestAlgorithm }}</div>
-                <div>Надавач: {{ s.issuer || '—' }}</div>
+                <div>Надавач: {{ sig.check?.provider || s.issuer || '—' }}</div>
                 <div>Сертифікат до: {{ s.certificateValidTo | uaDateTime }}</div>
+                @if (sig.check; as c) {
+                  @if (c.chainOk !== null) {
+                    <div>
+                      Ланцюжок до кваліфікованого надавача:
+                      {{ c.chainOk ? 'перевірено' : 'не підтверджено' }}
+                    </div>
+                  }
+                  @if (c.ocspStatus) {
+                    <div>
+                      Статус сертифіката (OCSP): {{ ocspLabels[c.ocspStatus] }}
+                      @if (c.ocspAt) {
+                        на {{ c.ocspAt | uaDateTime }}
+                      }
+                    </div>
+                  }
+                  <div>Перевірено: {{ c.checkedAt | uaDateTime }}</div>
+                }
               </dl>
-              @if (s.notes.length) {
+              @if (s.notes.length || sig.check?.note) {
                 <ul class="mt-2 list-disc space-y-0.5 pl-4 text-xs text-warning">
+                  @if (sig.check?.note; as note) {
+                    <li>{{ note }}</li>
+                  }
                   @for (n of s.notes; track n) {
                     <li>{{ n }}</li>
                   }
@@ -98,6 +119,14 @@
                     download
                     >.p7s</a
                   >
+                  <button
+                    type="button"
+                    class="cursor-pointer text-brand-600 hover:underline disabled:opacity-60"
+                    [disabled]="rechecking() !== null"
+                    (click)="recheck(sig.id)"
+                  >
+                    {{ rechecking() === sig.id ? 'Перевіряємо…' : 'Перевірити ще раз' }}
+                  </button>
                 </p>
               }
             </li>
@@ -208,8 +237,8 @@
           />
         </label>
         <p class="mt-2 text-xs text-muted">
-          Сервер перевіряє, що підпис зроблено саме під зафіксований документ, і зберігає його без
-          змін.
+          Сервер перевіряє, що підпис зроблено саме під зафіксований документ, ланцюжок до
+          кваліфікованого надавача і статус сертифіката (OCSP), і зберігає підпис без змін.
         </p>
       }
     </div>

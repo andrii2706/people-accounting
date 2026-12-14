@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { HR } from '../../test/fixtures.js';
 import { wire } from '../../test/wiring.js';
+import { kyivIsoDate } from '../common/utils/dates.utils.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { AuditLog } from '../employees/entities/audit-log.entity.js';
 import { EmployeeChange } from '../employees/entities/employee-change.entity.js';
@@ -17,7 +18,8 @@ import type { UploadGuardService } from '../security/upload-guard.service.js';
 import { OutgoingLetter } from './entities/outgoing-letter.entity.js';
 import { LettersService } from './letters.service.js';
 import type { VtoService } from '../vto/vto.service.js';
-import type { VtoStatementSnapshot } from '../shared/interfaces/vto.interface.js';
+import type { VtoDisposalSnapshot, VtoStatementSnapshot } from '../shared/interfaces/vto.interface.js';
+import { readDisposalSnapshot } from '../vto/utils/vto-disposal.utils.js';
 import { readVtoSnapshot } from '../vto/utils/vto-letter.utils.js';
 
 // the documents of «Відомість ВТО» are built by their own builder (tested on its own): here only what it is given
@@ -29,12 +31,18 @@ vi.mock('../documents/vto.builder.js', () => ({
   ]),
 }));
 
+// the same for «Повідомлення про відчуження»
+vi.mock('../documents/vto-disposal.builder.js', () => ({
+  buildVtoDisposalNotice: vi.fn(async () => Buffer.from('disposal')),
+  vtoDisposalInventoryItems: vi.fn(() => [{ name: 'Лист про відчуження', copies: 1 }]),
+}));
+
 let w: ReturnType<typeof wire>;
 let service: LettersService;
 let reports: Record<string, ReturnType<typeof vi.fn>>;
 let snapshots: { rowsFor: ReturnType<typeof vi.fn> };
 let files: Map<string, Buffer>;
-let vto: { statement: ReturnType<typeof vi.fn> };
+let vto: { statement: ReturnType<typeof vi.fn>; disposal: ReturnType<typeof vi.fn> };
 
 const letters = () => w.db.getRepository<OutgoingLetter>(OutgoingLetter);
 const changes = () => w.db.getRepository<EmployeeChange>(EmployeeChange);
@@ -71,6 +79,24 @@ const VTO_SNAPSHOT = {
   driversLiable: 1,
 } as unknown as VtoStatementSnapshot;
 
+/** A fictional notice about a vehicle sold (what VtoService.disposal makes). */
+const DISPOSAL_SNAPSHOT: VtoDisposalSnapshot = {
+  tckName: 'Шевченківський РТЦК та СП',
+  org: { fullName: 'ТОВ «Вигадана компанія»', edrpou: '12345678' } as VtoDisposalSnapshot['org'],
+  vehicles: [
+    {
+      vehicleId: 'v1',
+      type: 'Вантажний автомобіль',
+      brand: 'Уявна-100',
+      plateNumber: 'ВС0001АА',
+      manufactureYear: 2015,
+      disposedAt: '2026-12-10',
+      basis: 'SOLD',
+      disposedTo: 'Покупченко Петро Петрович',
+    },
+  ],
+};
+
 beforeEach(() => {
   w = wire();
   letters().qb({ getRawOne: () => ({ max: Math.max(0, ...letters().rows.map((l) => l.sequence ?? 0)) }) });
@@ -88,7 +114,10 @@ beforeEach(() => {
     put: async (key: string, data: Buffer) => void files.set(key, data),
   } as unknown as StorageService;
   uploads = { assertSafe: vi.fn(async () => undefined) };
-  vto = { statement: vi.fn(async () => ({ snapshot: VTO_SNAPSHOT, tckId: 't1' })) };
+  vto = {
+    statement: vi.fn(async () => ({ snapshot: VTO_SNAPSHOT, tckId: 't1' })),
+    disposal: vi.fn(async () => ({ snapshot: DISPOSAL_SNAPSHOT, tckId: 't1' })),
+  };
   service = new LettersService(
     letters() as never,
     w.db.getRepository(Tck) as never,
@@ -336,12 +365,17 @@ describe('LettersService: редагування, видалення, надси
   });
 
   it('markSent: дата передачі заднім числом, але не раніше дати листа', async () => {
+    // 22:30 UTC is already the next day in Kyiv: the date is read in Kyiv time, not UTC.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T22:30:00Z') });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const letter = await draft();
     await expect(service.markSent(letter.id, HR, { method: 'HAND', sentDate: '2000-01-01' })).rejects.toMatchObject({
       response: { errors: [expect.objectContaining({ field: 'sentDate' })] },
     });
     const sent = await service.markSent(letter.id, HR, { method: 'HAND', sentDate: letter.date });
-    expect((sent.sentAt as Date).toISOString().slice(0, 10)).toBe(letter.date);
+    expect(kyivIsoDate(sent.sentAt as Date)).toBe(letter.date);
   });
 
   it('updateDelivery: вхідний № і дата ТЦК, журнал змін; до передачі — не можна', async () => {
@@ -767,6 +801,81 @@ describe('LettersService: «Відомість ВТО»', () => {
     } as never)[0];
     await expect(service.document(broken.id)).rejects.toThrow('сформуйте відомість заново');
     await expect(service.inventory(broken.id)).rejects.toThrow('сформуйте відомість заново');
+  });
+});
+
+describe('LettersService: «Повідомлення про відчуження» (п. 15, 7 днів)', () => {
+  it('лист: тема з транспортом, ТЦК з реквізитів відомості, знімок зашифровано, id і дати — відкрито', async () => {
+    const letter = await service.createVtoDisposalLetter({ legalEntityId: 'le1', vehicleIds: ['v1'] }, HR);
+    expect(vto.disposal).toHaveBeenCalledWith('le1', ['v1']);
+    expect(letter).toMatchObject({
+      type: 'VTO_DISPOSAL_NOTICE',
+      tckId: 't1',
+      legalEntityId: 'le1',
+      subject: 'Повідомлення про відчуження транспортних засобів: Уявна-100 ВС0001АА',
+      params: { vtoDisposalRefs: [{ vehicleId: 'v1', disposedAt: '2026-12-10' }] },
+    });
+    expect(letter.params).not.toHaveProperty('vtoDisposal');
+    const stored = letters().rows[0].params as Record<string, unknown>;
+    expect(stored.vtoDisposal).toMatch(/^enc:v1:/);
+    expect(JSON.stringify(stored)).not.toContain('Покупченко');
+    expect(readDisposalSnapshot(stored)).toEqual(DISPOSAL_SNAPSHOT);
+  });
+
+  it('кілька одиниць — кількість у темі; інший ТЦК листа — і в знімку', async () => {
+    const two = {
+      ...DISPOSAL_SNAPSHOT,
+      vehicles: [...DISPOSAL_SNAPSHOT.vehicles, { ...DISPOSAL_SNAPSHOT.vehicles[0], vehicleId: 'v2' }],
+    };
+    vto.disposal.mockResolvedValueOnce({ snapshot: two, tckId: 't1' });
+    const letter = await service.createVtoDisposalLetter({ legalEntityId: 'le1', vehicleIds: ['v1', 'v2'] }, HR);
+    expect(letter.subject).toBe('Повідомлення про відчуження транспортних засобів (2 од.)');
+    await service.update(letter.id, { tckId: 't2' });
+    const stored = letters().rows.find((r) => r.id === letter.id)!.params as Record<string, unknown>;
+    expect(readDisposalSnapshot(stored)).toMatchObject({ tckName: 'Франківський РТЦК та СП' });
+  });
+
+  it('ТЦК не обрано — 400 біля поля tckId, лист не створено', async () => {
+    vto.disposal.mockResolvedValueOnce({ snapshot: DISPOSAL_SNAPSHOT, tckId: null });
+    await expect(
+      service.createVtoDisposalLetter({ legalEntityId: 'le1', vehicleIds: ['v1'] }, HR),
+    ).rejects.toMatchObject({ status: 400, response: { errors: [expect.objectContaining({ field: 'tckId' })] } });
+    expect(letters().rows).toHaveLength(0);
+  });
+
+  it('документ, опис ф107 і пакет «для пошти» — зі знімка листа; без знімка — зрозуміла помилка', async () => {
+    const builder = await import('../documents/vto-disposal.builder.js');
+    const letter = await service.createVtoDisposalLetter(
+      { legalEntityId: 'le1', vehicleIds: ['v1'], date: '2026-12-14' },
+      HR,
+    );
+    const doc = await service.document(letter.id);
+    expect(doc.filename).toBe(`Повідомлення про відчуження ТЗ ${letter.number}.docx`);
+    expect(builder.buildVtoDisposalNotice).toHaveBeenCalledWith(
+      expect.objectContaining({
+        letter: { number: letter.number, date: '2026-12-14' },
+        snapshot: DISPOSAL_SNAPSHOT,
+        tck: expect.objectContaining({ id: 't1' }),
+      }),
+    );
+    expect((await service.inventory(letter.id)).filename).toBe(`Опис вкладення ф107 ${letter.number}.docx`);
+    expect(builder.vtoDisposalInventoryItems).toHaveBeenCalledWith(
+      { number: letter.number, date: '2026-12-14' },
+      DISPOSAL_SNAPSHOT,
+    );
+    const pack = await JSZip.loadAsync((await service.postPackage(letter.id)).buffer);
+    expect(Object.keys(pack.files)).toHaveLength(3);
+    const broken = letters().seed({
+      type: 'VTO_DISPOSAL_NOTICE',
+      number: '8',
+      date: '2026-12-01',
+      year: 2026,
+      sequence: 93,
+      tckId: 't1',
+      params: {},
+    } as never)[0];
+    await expect(service.document(broken.id)).rejects.toThrow('сформуйте повідомлення заново');
+    await expect(service.inventory(broken.id)).rejects.toThrow('сформуйте повідомлення заново');
   });
 });
 

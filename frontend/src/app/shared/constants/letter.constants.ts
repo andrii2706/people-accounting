@@ -13,6 +13,7 @@ export const LETTER_TYPE_LABELS: Record<LetterType, string> = {
   LISTS: 'Списки (Дод. 5)',
   OPERATIONAL_REPORT: 'Відомість (Дод. 12)',
   VTO_STATEMENT: 'Відомість ВТО (Дод. 1)',
+  VTO_DISPOSAL_NOTICE: 'Повідомлення про відчуження ТЗ (ВТО)',
   OTHER: 'Інше',
 };
 

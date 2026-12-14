@@ -5,15 +5,22 @@ import { DataSource, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
 import { loadEnv } from '../config/env.js';
 import { LetterSignature } from '../letters/entities/letter-signature.entity.js';
+import { LetterSignatureCheck } from '../letters/entities/letter-signature-check.entity.js';
 import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
 import { documentMime, P7S_MIME } from '../common/constants/mime.constants.js';
+import { KepVerifierService } from '../kep/kep-verifier.service.js';
 import { LettersService } from '../letters/letters.service.js';
 import { StorageService } from '../storage/storage.service.js';
-import { parseAndVerifySignature, SignatureFileError } from './utils/cms.utils.js';
+import { DSTU_CHECK_ELSEWHERE_NOTE, parseAndVerifySignature, SignatureFileError } from './utils/cms.utils.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
-import type { SignatureMethod, SignatureVerification } from '../shared/interfaces/signature.interface.js';
+import type {
+  LetterSignatureCheckView,
+  SignatureMethod,
+  SignatureVerification,
+} from '../shared/interfaces/signature.interface.js';
 import { sha256 } from '../common/utils/hash.utils.js';
-import { VERIFICATION_RANK } from './signatures.constants.js';
+import { LETTER_KEP_NOTES, VERIFICATION_RANK } from './signatures.constants.js';
+import { checkRow, checkView } from './utils/signature-check.utils.js';
 import { signerSummary } from './utils/signature-summary.utils.js';
 import { UploadGuardService } from '../security/upload-guard.service.js';
 
@@ -26,7 +33,10 @@ import { UploadGuardService } from '../security/upload-guard.service.js';
  *  2. The document is signed with any qualified e-signature tool: the IIT widget right in the app or an external
  *     program (Diia.Pidpys at id.gov.ua, czo.gov.ua/sign, «ІІТ Користувач ЦСК», Vchasno, M.E.Doc…)
  *     in CAdES format with a detached signature (.p7s).
- *  3. The server checks that the .p7s belongs to exactly this document and stores it unchanged.
+ *  3. The server checks that the .p7s belongs to exactly this document (the structure, the hash), then runs the
+ *     same full KEP check as the sign-up and the offer (KepVerifierService.inspect: the chain to a qualified
+ *     provider, OCSP) and stores the file unchanged with that check. A refused chain or a revoked certificate
+ *     refuses the upload; no answer of OCSP keeps the signature as «не вдалося перевірити статус» — to check again.
  *  4. The package handed to the TCK: document + all .p7s files.
  */
 @Injectable()
@@ -34,11 +44,13 @@ export class SignaturesService {
   constructor(
     @InjectRepository(OutgoingLetter) private readonly letters: Repository<OutgoingLetter>,
     @InjectRepository(LetterSignature) private readonly signatures: Repository<LetterSignature>,
+    @InjectRepository(LetterSignatureCheck) private readonly checks: Repository<LetterSignatureCheck>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly lettersService: LettersService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     private readonly uploads: UploadGuardService,
+    private readonly kep: KepVerifierService,
   ) {}
 
   config() {
@@ -113,13 +125,21 @@ export class SignaturesService {
   async state(id: string) {
     const letter = await this.letter(id);
     const signatures = await this.signatures.find({ where: { letterId: id }, order: { createdAt: 'ASC' } });
+    const latest = await this.latestChecks(id);
     return {
       frozen: !!letter.documentKey,
       documentSha256: letter.documentSha256,
       documentFilename: letter.documentFilename,
       documentFrozenAt: letter.documentFrozenAt,
-      signatures: signatures.map(({ fileKey: _k, ...s }) => s),
+      // null — signed before the full check existed: «Перевірити ще раз» runs it
+      signatures: signatures.map(({ fileKey: _k, ...s }) => ({ ...s, check: latest.get(s.id) ?? null })),
     };
+  }
+
+  /** The latest full KEP check of every signature of the letter. */
+  private async latestChecks(letterId: string): Promise<Map<string, LetterSignatureCheckView>> {
+    const rows = await this.checks.find({ where: { letterId }, order: { checkedAt: 'ASC' } });
+    return new Map(rows.map((r) => [r.signatureId, checkView(r)]));
   }
 
   async add(id: string, base64: string, method: SignatureMethod, user: AuthUser) {
@@ -140,7 +160,15 @@ export class SignaturesService {
     if (await this.signatures.existsBy({ letterId: id, fileSha256: fileHash })) {
       throw new ConflictException('Цей файл підпису вже додано');
     }
-    const signers = parsed.signers.map(signerSummary);
+    // the same full check as the sign-up and the offer; a definite «no» is not kept and not sent to the TCK
+    const inspection = await this.kep.inspect(document, parsed.der);
+    if (inspection.status === 'INVALID') {
+      throw new BadRequestException(LETTER_KEP_NOTES[inspection.reason ?? 'badSignature']);
+    }
+    const signers = parsed.signers.map(signerSummary).map((s) =>
+      // the full check passed — «check at czo.gov.ua» would only confuse
+      inspection.status === 'VALID' ? { ...s, notes: s.notes.filter((n) => n !== DSTU_CHECK_ELSEWHERE_NOTE) } : s,
+    );
     const verification = signers.reduce<SignatureVerification>(
       (worst, s) => (VERIFICATION_RANK[s.verification] < VERIFICATION_RANK[worst] ? s.verification : worst),
       'VALID',
@@ -164,6 +192,13 @@ export class SignaturesService {
           uploadedByName: user.fullName,
         }),
       );
+      const check = await m
+        .getRepository(LetterSignatureCheck)
+        .save(
+          m
+            .getRepository(LetterSignatureCheck)
+            .create(checkRow(inspection, { letterId: id, signatureId: row.id, checkedById: user.id })),
+        );
       await this.audit.log(
         'letter',
         id,
@@ -171,15 +206,40 @@ export class SignaturesService {
         {
           signers: [null, signers.map((s) => s.name).join(', ')],
           verification: [null, verification],
+          kepCheck: [null, inspection.status],
           method: [null, method],
         },
         user,
         m,
       );
-      return row;
+      return Object.assign(row, { check: checkView(check) });
     });
     const { fileKey: _k, ...result } = saved;
     return result;
+  }
+
+  /**
+   * «Перевірити ще раз»: the full KEP check of a kept signature now (OCSP answers again, the ЦЗО list is back, or a
+   * signature from before the full check). A new row each time — the signature and the earlier checks stay.
+   */
+  async recheck(letterId: string, signatureId: string, user: AuthUser): Promise<LetterSignatureCheckView> {
+    const sig = await this.signatures.findOneBy({ id: signatureId, letterId });
+    if (!sig) throw new NotFoundException('Підпис не знайдено');
+    const { buffer: document } = await this.frozenDocument(letterId);
+    const previous = (await this.latestChecks(letterId)).get(signatureId)?.status ?? null;
+    const inspection = await this.kep.inspect(document, await this.storage.get(sig.fileKey));
+    const check = await this.dataSource.transaction(async (m) => {
+      const row = await m
+        .getRepository(LetterSignatureCheck)
+        .save(
+          m
+            .getRepository(LetterSignatureCheck)
+            .create(checkRow(inspection, { letterId, signatureId, checkedById: user.id })),
+        );
+      await this.audit.log('letter', letterId, 'UPDATE', { kepCheck: [previous, inspection.status] }, user, m);
+      return row;
+    });
+    return checkView(check);
   }
 
   async signatureFile(letterId: string, signatureId: string) {

@@ -42,4 +42,9 @@ describe('знімок відомості в листі', () => {
     expect(publicLetterParams(lists)).toBe(lists);
     expect(publicLetterParams(null)).toEqual({});
   });
+
+  it('API листа про відчуження: без знімка, лише id і дати', () => {
+    const refs = [{ vehicleId: 'v1', disposedAt: '2026-12-10' }];
+    expect(publicLetterParams({ vtoDisposal: 'enc:v1:x', vtoDisposalRefs: refs })).toEqual({ vtoDisposalRefs: refs });
+  });
 });

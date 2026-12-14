@@ -226,6 +226,12 @@ export class ShellComponent {
   protected async openItem(item: InboxItem) {
     this.closeInbox();
     void this.inbox.markRead([item.key]);
+    if (item.link === 'VTO') {
+      await this.router.navigate(['/vto/vehicles'], {
+        queryParams: item.legalEntityId ? { entity: item.legalEntityId } : {},
+      });
+      return;
+    }
     await this.router.navigate(
       item.link === 'NOTICES'
         ? ['/notifications']

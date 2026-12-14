@@ -55,6 +55,57 @@
     </section>
   }
 
+  @if (unreported().length) {
+    <section
+      class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
+      [class]="
+        unreportedDue().overdue
+          ? 'border-danger/40 bg-danger/10'
+          : 'border-warning/40 bg-warning/10'
+      "
+      role="status"
+      data-testid="disposal-banner"
+    >
+      <div class="flex items-start gap-3">
+        <ui-icon name="alert" [size]="20" class="mt-0.5 shrink-0" />
+        <div>
+          <p class="text-sm font-semibold">
+            Повідомте ТЦК про відчуження транспорту: {{ unreported().length }} од.
+          </p>
+          <p class="text-sm text-muted">
+            За п. 15 Положення про військово-транспортний обов’язок повідомлення подається протягом
+            {{ noticeDays }} днів з дня відчуження (продажу, списання, передачі).
+            @if (unreportedDue().first; as first) {
+              {{
+                unreportedDue().overdue
+                  ? 'Строк уже минув.'
+                  : 'Найближчий строк — до ' + display(first) + '.'
+              }}
+            }
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        @if (!showDisposed()) {
+          <ui-button (click)="showDisposed.set(true)">Показати</ui-button>
+        }
+        @if (auth.canEdit() && toReport().length) {
+          <ui-button
+            variant="primary"
+            icon="fileText"
+            [busy]="noticeBusy()"
+            [disabled]="noticeBusy()"
+            (click)="formAllNotices()"
+          >
+            Сформувати повідомлення ТЦК{{
+              toReport().length > 1 ? ' (' + toReport().length + ')' : ''
+            }}
+          </ui-button>
+        }
+      </div>
+    </section>
+  }
+
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <ui-checkbox [checked]="showDisposed()" (checkedChange)="showDisposed.set($event)">
       Показати зняті з обліку ({{ disposedCount() }})
@@ -101,6 +152,9 @@
                   <span class="block text-xs text-muted"
                     >знято з обліку {{ display(r.vehicle.disposedAt) }}</span
                   >
+                }
+                @if (r.notice; as n) {
+                  <ui-badge class="mt-1 inline-block" [tone]="n.tone">{{ n.text }}</ui-badge>
                 }
               </td>
               <td class="font-mono whitespace-nowrap">{{ r.vehicle.plateNumber || '—' }}</td>
@@ -173,7 +227,9 @@
   </div>
   <p class="mt-3 text-xs text-muted">
     Дії рядка (⋯): «Редагувати», «Зняти з обліку» (продано, списано, передано — з дати), «Видалити»
-    (лише внесене помилково).
+    (лише внесене помилково). Про знятий з обліку транспорт — «Сформувати повідомлення ТЦК»
+    (протягом
+    {{ noticeDays }} днів).
   </p>
 
   @if (entityId(); as id) {
@@ -187,10 +243,15 @@
     />
   }
 
-  <ui-modal [open]="!!disposing()" heading="Зняти з обліку" (closed)="disposing.set(null)">
+  <ui-modal
+    [open]="!!disposing()"
+    [heading]="disposing()?.disposedAt ? 'Підстава і кому передано' : 'Зняти з обліку'"
+    (closed)="disposing.set(null)"
+  >
     <p class="text-sm text-muted">
       {{ disposing()?.brand }} {{ disposing()?.plateNumber }} — з цієї дати транспорт не потрапляє у
-      відомість (продано, списано, передано).
+      відомість (продано, списано, передано). Протягом {{ noticeDays }} днів про це повідомляють
+      ТЦК.
     </p>
     <ui-form-field
       class="mt-3 block"
@@ -204,6 +265,30 @@
         (valueChange)="disposeDate.set($event)"
       />
     </ui-form-field>
+    <ui-form-field class="mt-3 block" label="Підстава" hint="Для повідомлення ТЦК">
+      <ui-select
+        ariaLabel="Підстава"
+        placeholder="Не вказано"
+        [clearable]="true"
+        [options]="basisOptions"
+        [(value)]="disposeBasis"
+      />
+    </ui-form-field>
+    <ui-form-field
+      class="mt-3 block"
+      label="Кому передано"
+      hint="Найменування (ПІБ) і код нового власника; для списаного — не потрібно"
+    >
+      <input
+        class="input"
+        autocomplete="off"
+        maxlength="500"
+        aria-label="Кому передано"
+        placeholder="ТОВ «…», код ЄДРПОУ"
+        [value]="disposeTo()"
+        (input)="disposeTo.set($any($event.target).value)"
+      />
+    </ui-form-field>
     <div modal-footer>
       <ui-button (click)="disposing.set(null)">Скасувати</ui-button>
       <ui-button
@@ -212,7 +297,7 @@
         [disabled]="disposeSaving() || !!disposeError()"
         (click)="dispose()"
       >
-        Зняти з обліку
+        {{ disposing()?.disposedAt ? 'Зберегти' : 'Зняти з обліку' }}
       </ui-button>
     </div>
   </ui-modal>

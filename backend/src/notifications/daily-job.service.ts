@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { passwordExpiresAt } from '../common/utils/password-policy.utils.js';
@@ -38,6 +38,11 @@ import { QuotaWatchService } from './quota-watch.service.js';
 import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
 import { vtoReminderDue, vtoSentIn } from '../vto/utils/vto-deadline.utils.js';
 import { VTO_REMINDER_KIND } from '../vto/vto.constants.js';
+import { VtoVehicle } from '../vto/entities/vto-vehicle.entity.js';
+import { pendingDisposals } from '../vto/utils/vto-disposal.utils.js';
+import type { VtoPendingDisposal } from '../shared/interfaces/vto.interface.js';
+import { VTO_DISPOSAL_NOTICE_DAYS, VTO_DISPOSAL_REMINDER_KIND } from '../vto/vto.constants.js';
+import { RetentionService } from '../retention/retention.service.js';
 
 /**
  * Runs once a day (Cloud Scheduler → Cloud Run Job «military-registry-daily»):
@@ -46,7 +51,8 @@ import { VTO_REMINDER_KIND } from '../vto/vto.constants.js';
  *  3) the same for reservations;
  *  4) recalculates the reservation quota of every legal entity (+ the e-mail before its decision ends);
  *  5) from 1 June / 1 December and 5 days before the 20th — the statement of the military transport duty (ВТО)
- *     not yet sent for the half-year.
+ *     not yet sent for the half-year;
+ *  6) when RETENTION_DISMISSED_YEARS is set — anonymises the cards past the retention term (RetentionService).
  * Every reminder is sent once (notification_log).
  */
 @Injectable()
@@ -63,6 +69,8 @@ export class DailyJobService {
     private readonly usersService: UsersService,
     @Optional() private readonly quota?: QuotaWatchService,
     @Optional() @InjectRepository(OutgoingLetter) private readonly letters?: Repository<OutgoingLetter>,
+    @Optional() private readonly retention?: RetentionService,
+    @Optional() @InjectRepository(VtoVehicle) private readonly vtoVehicles?: Repository<VtoVehicle>,
   ) {}
 
   async run(today: IsoDate = todayIso()) {
@@ -76,6 +84,8 @@ export class DailyJobService {
       passwords: await this.passwordReminders(),
       quota: (await this.quota?.daily(today)) ?? null,
       vto: await this.vtoReminders(today),
+      vtoDisposal: await this.vtoDisposalReminders(today),
+      retention: (await this.retention?.run(today)) ?? null,
     };
   }
 
@@ -349,6 +359,50 @@ export class DailyJobService {
       reminded++;
     }
     return reminded;
+  }
+
+  /**
+   * The vehicles taken off the books not yet reported to the TCK by a sent notice (p. 15 of the Regulation on the
+   * military transport duty, within 7 days of the disposal) — one letter per legal entity to its users, each vehicle
+   * once (per date of disposal). Counts and dates only: no plates, no new owners, no people.
+   */
+  async vtoDisposalReminders(today: IsoDate = todayIso()) {
+    if (!this.vtoVehicles || !this.letters) return 0;
+    const [vehicles, letters] = await Promise.all([
+      this.vtoVehicles.find({
+        where: { disposedAt: Not(IsNull()) },
+        select: { id: true, legalEntityId: true, type: true, brand: true, plateNumber: true, disposedAt: true },
+        loadEagerRelations: false,
+      }),
+      this.letters.find({
+        where: { type: 'VTO_DISPOSAL_NOTICE', status: 'SENT' },
+        select: { id: true, number: true, date: true, status: true, params: true },
+        loadEagerRelations: false,
+      }),
+    ]);
+    const due: VtoPendingDisposal[] = [];
+    for (const d of pendingDisposals(vehicles, letters, today)) {
+      if (!(await this.notifications.wasSent(VTO_DISPOSAL_REMINDER_KIND, d.vehicleId, d.disposedAt))) due.push(d);
+    }
+    for (const [entityId, items] of groupByEntity(due, (d) => d.legalEntityId)) {
+      const by = items.reduce((min, d) => (d.dueDate < min ? d.dueDate : min), items[0].dueDate);
+      const overdue = items.filter((d) => d.overdue).length;
+      const sent = await this.notifications.notifyUsers(
+        `${await this.prefix(entityId)}Повідомте ТЦК про відчуження транспорту: ${items.length} од.`,
+        `Знято з обліку (продано, списано, передано) транспортних засобів і техніки, про які ТЦК ще не повідомлено: ` +
+          `${items.length}.\n` +
+          `За п. 15 Положення про військово-транспортний обов’язок повідомлення подається у ${VTO_DISPOSAL_NOTICE_DAYS}-денний ` +
+          `строк з дня відчуження — ${overdue ? `строк уже минув для ${overdue} од.` : `найближчий строк — до ${formatUa(by)}`}.\n\n` +
+          `Сформувати повідомлення: ${this.env.appUrl}/vto/vehicles?entity=${entityId}`,
+        entityId,
+      );
+      await this.notifications.markSent(
+        VTO_DISPOSAL_REMINDER_KIND,
+        items.map((d) => ({ refId: d.vehicleId, refDate: d.disposedAt })),
+        sent,
+      );
+    }
+    return due.length;
   }
 
   /** «ТОВ «Приклад»: » before the subject when there are several legal entities. */

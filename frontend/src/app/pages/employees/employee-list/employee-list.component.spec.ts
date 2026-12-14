@@ -8,6 +8,8 @@ import { DictionariesService } from '../../../shared/services/dictionaries.servi
 import { authStub, dictionariesStub, internals, listItem } from '../../../testing/fixtures.testing';
 import { UiToastService } from '@mr/ui';
 import { LettersService } from '../../../shared/services/letters.service';
+import { EmployeesService } from '../../../shared/services/employees.service';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { EmployeeListComponent } from './employee-list.component';
 
 const LIST = {
@@ -32,7 +34,11 @@ const LIST = {
   ],
 } as unknown as EmployeeList;
 
-function render(inputs: Record<string, string> = {}, createChangeNotices = vi.fn()) {
+function render(
+  inputs: Record<string, string> = {},
+  createChangeNotices = vi.fn(),
+  dict: object = dictionariesStub(),
+) {
   const toast = { success: vi.fn(), error: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
@@ -42,7 +48,7 @@ function render(inputs: Record<string, string> = {}, createChangeNotices = vi.fn
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: AuthService, useValue: authStub() },
-      { provide: DictionariesService, useValue: dictionariesStub() },
+      { provide: DictionariesService, useValue: dict },
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -200,5 +206,106 @@ describe('EmployeeListComponent — дві таблиці: працюють і �
     expect(navigate).toHaveBeenCalledWith(['/employees', 'new'], { queryParams: { copy: 'e1' } });
     s.setView('dismissed');
     expect(s.previewItem()).toBeNull();
+  });
+});
+
+describe('EmployeeListComponent — правила військового обліку й опис справи', () => {
+  type RulesState = {
+    documentActions: () => {
+      label: string;
+      disabled?: boolean;
+      hint?: string;
+      run?: () => unknown;
+    }[];
+    toggle: (id: string) => void;
+    selectedRulesSheetUrl: () => string | null;
+    openRules: () => void;
+    rulesOpen: () => boolean;
+    rulesDate: { set: (v: string) => void; (): string };
+    rulesDateError: () => string;
+    acknowledgeRules: () => Promise<void>;
+    items: () => { id: string; warnings: { code: string }[] }[];
+    selected: () => Set<string>;
+  };
+
+  it('меню «Документи»: правила — завжди; аркуш і опис справи — для однієї юрособи', () => {
+    const { fixture } = render({ entity: 'le1' });
+    const s = internals<RulesState>(fixture.componentInstance);
+    const download = vi
+      .spyOn(TestBed.inject(FileDownloadService), 'download')
+      .mockResolvedValue(undefined);
+    const [rules, sheet, inventory] = s.documentActions();
+    expect([rules.label, sheet.label, inventory.label]).toEqual([
+      'Правила військового обліку .docx',
+      'Аркуш ознайомлення .docx',
+      'Опис справи (копії ВОД) .docx',
+    ]);
+    expect(sheet.disabled).toBe(false);
+    void rules.run?.();
+    void sheet.run?.();
+    void inventory.run?.();
+    expect(download.mock.calls.map((c) => c[0])).toEqual([
+      'api/employees/rules.docx',
+      'api/employees/rules-sheet.docx?entity=le1',
+      'api/employees/case-inventory.docx?entity=le1',
+    ]);
+  });
+
+  it('кілька юросіб без фільтра — аркуш і опис справи недоступні з підказкою', () => {
+    const { fixture } = render({}, vi.fn(), {
+      ...dictionariesStub(),
+      severalLegalEntities: () => true,
+    });
+    const [, sheet, inventory] = internals<RulesState>(fixture.componentInstance).documentActions();
+    expect(sheet.disabled).toBe(true);
+    expect(inventory.disabled).toBe(true);
+    expect(sheet.hint).toContain('Оберіть юридичну особу');
+  });
+
+  it('вибрані: аркуш для них (одна юрособа); «Ознайомлені з правилами» — дата, позначка, попередження зникає', async () => {
+    const list = {
+      ...LIST,
+      items: [
+        listItem({ id: 'e1', warnings: [{ level: 'warning', code: 'RULES_NOT_ACKNOWLEDGED' }] }),
+        listItem({ id: 'e4', lastName: 'Дмитренко' }),
+      ],
+    } as unknown as EmployeeList;
+    const { fixture, toast, el } = render();
+    fixture.componentRef.setInput('list', list);
+    fixture.detectChanges();
+    const s = internals<RulesState>(fixture.componentInstance);
+    const acknowledge = vi
+      .spyOn(TestBed.inject(EmployeesService), 'acknowledgeRules')
+      .mockResolvedValue({ updated: 1, unchanged: 0 });
+    s.toggle('e1');
+    fixture.detectChanges();
+    expect(s.selectedRulesSheetUrl()).toBe('api/employees/rules-sheet.docx?ids=e1');
+    expect(el.textContent).toContain('Ознайомлені з правилами');
+    s.openRules();
+    expect(s.rulesOpen()).toBe(true);
+    s.rulesDate.set('2999-01-01');
+    expect(s.rulesDateError()).toBe('Дата ще не настала');
+    await s.acknowledgeRules();
+    expect(acknowledge).not.toHaveBeenCalled();
+    s.rulesDate.set('2026-12-01');
+    await s.acknowledgeRules();
+    expect(acknowledge).toHaveBeenCalledWith(['e1'], '2026-12-01');
+    expect(toast.success).toHaveBeenCalledWith('Позначено ознайомленими: 1');
+    expect(s.rulesOpen()).toBe(false);
+    expect(s.selected().size).toBe(0);
+    expect(s.items().find((i) => i.id === 'e1')?.warnings).toEqual([]);
+  });
+
+  it('помилка сервера — повідомлення, вікно лишається відкритим', async () => {
+    const { fixture, toast } = render();
+    const s = internals<RulesState>(fixture.componentInstance);
+    vi.spyOn(TestBed.inject(EmployeesService), 'acknowledgeRules').mockRejectedValue(
+      new Error('Працівника не знайдено'),
+    );
+    s.toggle('e1');
+    s.openRules();
+    await s.acknowledgeRules();
+    expect(toast.error).toHaveBeenCalled();
+    expect(s.rulesOpen()).toBe(true);
   });
 });

@@ -84,6 +84,8 @@ export interface EmployeeSnapshot {
    * on a past date keeps the live value instead (employeeFromSnapshot).
    */
   isDriver: boolean;
+  /** The day the rules were brought under signature (п. 34). Absent in older versions — read as null. */
+  rulesAcknowledgedAt: IsoDate | null;
   militaryRegistered: boolean;
   registryNumber: string;
   rankCode: number | null;

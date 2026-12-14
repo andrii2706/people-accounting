@@ -14,6 +14,10 @@ export const CARD_GROUPS: Record<string, DashboardCardGroup> = {
     title: (n) => `${n} без військового звання`,
     detail: 'Оберіть звання або «призовник»',
   },
+  RULES_NOT_ACKNOWLEDGED: {
+    title: (n) => `${n} не ознайомлено з правилами військового обліку`,
+    detail: 'Правила й аркуш ознайомлення — у списку працівників (п. 34)',
+  },
 };
 
 /** Problems shown as one task per employee. */

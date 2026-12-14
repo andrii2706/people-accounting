@@ -26,6 +26,7 @@ import { HrSyncModule } from './hr-sync/hr-sync.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { IntegrationModule } from './integration/integration.module.js';
 import { VtoModule } from './vto/vto.module.js';
+import { PwaModule } from './pwa/pwa.module.js';
 
 @Controller('health')
 class HealthController {
@@ -68,6 +69,7 @@ class HealthController {
     HrSyncModule,
     IntegrationModule,
     VtoModule,
+    PwaModule,
   ],
   controllers: [HealthController],
 })

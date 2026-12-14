@@ -1,7 +1,7 @@
-import type { JkPipeEntry } from 'jkurwa';
-import type { KepSigner } from '../../shared/interfaces/kep.interface.js';
+import type { JkOcspResult, JkPipeEntry } from 'jkurwa';
+import type { KepOcspCheck, KepSigner } from '../../shared/interfaces/kep.interface.js';
 import { maskDrfo } from '../../signatures/utils/cms.utils.js';
-import { DSTU_ERRORS } from '../kep.constants.js';
+import type { DstuErrorKind } from '../kep.constants.js';
 
 const EDRPOU_IN_SUBJECT = /NTRUA-(\d{8})/;
 const DRFO_IN_SUBJECT = /TINUA-(\d{10})/;
@@ -30,12 +30,24 @@ export function signerFromDstu(entry: JkPipeEntry, serial: string): KepSigner {
   };
 }
 
-/** The failure of a jkurwa pipe → a message for the user (null — the signature is fine). */
-export function dstuFailure(error: string | undefined, entry: JkPipeEntry | undefined): string | null {
+/** The failure of a jkurwa pipe → why the signature is refused (null — the signature is fine). */
+export function dstuFailure(error: string | undefined, entry: JkPipeEntry | undefined): DstuErrorKind | null {
   if (!error && entry?.signed === true && entry.cert?.verified === true) return null;
-  if (error === 'ENOCERT') return DSTU_ERRORS.noCert;
-  if (error === 'EOCSP') return DSTU_ERRORS.ocspUnavailable;
-  if (entry?.broken_sign) return DSTU_ERRORS.badSignature;
-  if (entry?.broken_cert || entry?.cert?.verified === false) return DSTU_ERRORS.notQualified;
-  return DSTU_ERRORS.badSignature;
+  if (error === 'ENOCERT') return 'noCert';
+  if (error === 'EOCSP') return 'ocspUnavailable';
+  if (entry?.broken_sign) return 'badSignature';
+  if (entry?.broken_cert || entry?.cert?.verified === false) return 'notQualified';
+  return 'badSignature';
+}
+
+/**
+ * The OCSP answers of jkurwa → the status of the certificate. A signed answer other than «good» — REVOKED;
+ * no answer or an answer that does not verify — UNAVAILABLE (jkurwa's own «lax» mode cannot tell them apart).
+ */
+export function ocspOutcome(answers: JkOcspResult[]): KepOcspCheck {
+  const times = answers.map((a) => asDate(a.time)).filter((d): d is Date => d !== null);
+  const at = times.length ? new Date(Math.min(...times.map((d) => d.getTime()))) : null;
+  if (answers.some((a) => a.requestOk && !a.statusOk)) return { status: 'REVOKED', at };
+  if (!answers.length || answers.some((a) => !a.requestOk)) return { status: 'UNAVAILABLE', at: null };
+  return { status: 'GOOD', at };
 }

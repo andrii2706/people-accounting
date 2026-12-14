@@ -1,5 +1,33 @@
-/** VALID — cryptographically verified; DIGEST_MATCH — the document matches (DSTU is verified at czo.gov.ua). */
+/**
+ * The structure check of a signature file: VALID — the document matches and ECDSA/RSA is verified
+ * cryptographically; DIGEST_MATCH — the document matches. Neither covers the chain or the status — see KepStatus.
+ */
 export type SignatureVerification = 'VALID' | 'DIGEST_MATCH' | 'UNVERIFIED';
+
+/**
+ * The full KEP check (the same as the sign-up and the offer): VALID — the chain to a qualified provider and OCSP
+ * «good»; UNKNOWN — the status could not be checked; INVALID — failed; NOT_CHECKED — not possible on the server.
+ */
+export type KepStatus = 'VALID' | 'UNKNOWN' | 'INVALID' | 'NOT_CHECKED';
+
+export type KepOcspStatus = 'GOOD' | 'REVOKED' | 'UNAVAILABLE';
+
+/** The latest full KEP check of a letter signature. */
+export interface LetterSignatureCheck {
+  status: KepStatus;
+  level: 'QUALIFIED' | 'BASIC' | null;
+  reason: string | null;
+  /** Why the status is not VALID — ready for the user. */
+  note: string | null;
+  signerName: string;
+  /** The qualified trust service provider. */
+  provider: string;
+  certificateSerial: string;
+  chainOk: boolean | null;
+  ocspStatus: KepOcspStatus | null;
+  ocspAt: string | null;
+  checkedAt: string;
+}
 
 export type SignatureMethod = 'WIDGET' | 'UPLOAD';
 
@@ -32,6 +60,8 @@ export interface LetterSignature {
   signers: SignerSummary[];
   uploadedByName: string;
   createdAt: string;
+  /** null — added before the full check existed («Перевірити ще раз» runs it). */
+  check: LetterSignatureCheck | null;
 }
 
 /** E-signing state of a letter: frozen document and collected signatures. */

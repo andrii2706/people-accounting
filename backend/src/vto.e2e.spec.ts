@@ -474,6 +474,52 @@ describe('military-registry — транспорт (ВТО): реквізити,
     expect(audit).not.toContain('Водієнко');
   });
 
+  it('відчуження (п. 15, 7 днів): підстава і кому, повідомлення ТЦК зі знімком, надіслано — строк виконано', async (ctx) => {
+    if (!pgAvailable) return ctx.skip();
+    const done: { name: string }[] = await ds.query(`SELECT "name" FROM "migrations"`);
+    expect(done.map((m) => m.name)).toContain('VtoDisposalNotice1793590000000');
+    // the vehicle was taken off the books today by an earlier step
+    const sold = await patch('hr', vto(`/vehicles/${vehicleId}`), {
+      disposalBasis: 'SOLD',
+      disposedTo: 'ТОВ «Покупець», код 40000099',
+    });
+    expect(sold.status, JSON.stringify(sold.body)).toBe(200);
+    expect(sold.body).toMatchObject({
+      disposedAt: today,
+      disposalBasis: 'SOLD',
+      disposedTo: 'ТОВ «Покупець», код 40000099',
+    });
+    // at rest: the new owner is encrypted
+    const [row] = await ds.query(`SELECT "disposedTo" FROM "vto_vehicles" WHERE id = $1`, [vehicleId]);
+    expect(row.disposedTo).toMatch(/^enc:v1:/);
+    const listed = (await get('hr', vto('/vehicles'))).body.find((v: { id: string }) => v.id === vehicleId);
+    expect(listed).toMatchObject({ disposalNotice: null, disposalNoticeDue: expect.any(String) });
+
+    expect((await post('accountant', '/api/letters/vto-disposal', { vehicleIds: [vehicleId] })).status).toBe(403);
+    expect((await post('stranger', '/api/letters/vto-disposal', { vehicleIds: [vehicleId] })).status).toBe(404);
+    const created = await post('hr', '/api/letters/vto-disposal', { vehicleIds: [vehicleId] });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body).toMatchObject({
+      type: 'VTO_DISPOSAL_NOTICE',
+      tckId: TCK,
+      legalEntityId: ENTITY,
+      params: { vtoDisposalRefs: [{ vehicleId, disposedAt: today }] },
+    });
+    expect(created.body.params).not.toHaveProperty('vtoDisposal');
+    const [stored] = await ds.query(`SELECT params FROM "outgoing_letters" WHERE id = $1`, [created.body.id]);
+    expect(stored.params.vtoDisposal).toMatch(/^enc:v1:/);
+    expect(JSON.stringify(stored.params)).not.toContain('Покупець');
+
+    const doc = await download('hr', `/api/letters/${created.body.id}/docx`);
+    expect(doc.status, String(doc.body)).toBe(200);
+    expect(doc.headers['content-type']).toContain(DOCX);
+    expect((await download('hr', `/api/letters/${created.body.id}/inventory`)).status).toBe(200);
+    const sent = await post('hr', `/api/letters/${created.body.id}/mark-sent`, { method: 'HAND' });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    const after = (await get('hr', vto('/vehicles'))).body.find((v: { id: string }) => v.id === vehicleId);
+    expect(after).toMatchObject({ disposalNotice: { id: created.body.id, status: 'SENT' }, disposalNoticeDue: null });
+  });
+
   it('видалення внесеного помилково транспорту', async (ctx) => {
     if (!pgAvailable) return ctx.skip();
     const extra = await post('hr', vto('/vehicles'), { type: 'Причіп', brand: 'Помилковий' });

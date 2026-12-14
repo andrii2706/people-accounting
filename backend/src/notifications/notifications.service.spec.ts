@@ -164,4 +164,22 @@ describe('NotificationsService: надсилання ніколи не лама�
     expect(service.mailConfigured).toBe(true);
     expect(service.accessMailConfigured).toBe(true);
   });
+
+  it('пошту не налаштовано — нагадування не позначається надісланим і йде першим запуском після налаштування', async () => {
+    // the fake query builder stores nothing — watch whether the insert into notification_log is made at all
+    const insert = vi.spyOn(w.db.getRepository(NotificationLog), 'createQueryBuilder');
+    const ref = [{ refId: 'e1', refDate: '2026-12-20' }];
+
+    mail.send = vi.fn(async () => false);
+    const sentOff = await service.notifyUsers('Закінчується відстрочка', 'текст', 'le1');
+    expect(sentOff).toBe(0);
+    await service.markSent('DEFERRAL_ENDING', ref, sentOff);
+    expect(insert).not.toHaveBeenCalled();
+
+    mail.send = vi.fn(async () => true);
+    const sentOn = await service.notifyUsers('Закінчується відстрочка', 'текст', 'le1');
+    expect(sentOn).toBeGreaterThan(0);
+    await service.markSent('DEFERRAL_ENDING', ref, sentOn);
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
 });

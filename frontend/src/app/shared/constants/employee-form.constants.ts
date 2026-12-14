@@ -24,6 +24,7 @@ export const DATE_FIELDS = [
   'mobilizationOrderDate',
   'mobilizedAt',
   'demobilizedAt',
+  'rulesAcknowledgedAt',
 ] as const satisfies readonly (keyof EmployeeFormModel)[];
 
 /**
@@ -66,6 +67,7 @@ export const FIELD_META: Partial<Record<keyof EmployeeFormModel, FieldMeta>> = {
   hireOrderDate: { tab: 'work', label: 'Дата документа про прийняття' },
   positions: { tab: 'work', label: 'Посади' },
   isDriver: { tab: 'work', label: 'Водій (оператор, машиніст)' },
+  rulesAcknowledgedAt: { tab: 'work', label: 'Ознайомлений з правилами військового обліку' },
   dismissalDate: { tab: 'work', label: 'Дата звільнення' },
   dismissalOrderDocName: { tab: 'work', label: 'Документ про звільнення' },
   dismissalOrderNumber: { tab: 'work', label: 'Номер документа про звільнення' },

@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { todayIso } from '../common/utils/dates.utils.js';
 import { fileNamePart } from '../common/utils/file-response.utils.js';
 import { fieldErrors } from '../common/validators/validators.js';
@@ -13,6 +13,7 @@ import { ReportsService } from '../reports/reports.service.js';
 import type { IsoDate } from '../shared/interfaces/common.interface.js';
 import type {
   VtoDeadlineView,
+  VtoDisposalSnapshot,
   VtoDriverView,
   VtoPreview,
   VtoSettingsView,
@@ -23,11 +24,12 @@ import { VtoSettings } from './entities/vto-settings.entity.js';
 import { VtoVehicle } from './entities/vto-vehicle.entity.js';
 import { samePlate } from './utils/vto-plate.utils.js';
 import { latestVtoLetter, nearestVtoPeriod, vtoDaysLeft, vtoSentIn } from './utils/vto-deadline.utils.js';
+import { buildDisposalSnapshot, withDisposalNotices } from './utils/vto-disposal.utils.js';
 import { vtoDriverViews } from './utils/vto-driver.utils.js';
 import { vtoSettingsRow, vtoSettingsView } from './utils/vto-settings.utils.js';
 import { buildVtoSnapshot, vtoOrg, vtoWarnings } from './utils/vto-snapshot.utils.js';
 import { compareVehicles, vtoVehicleNew, vtoVehiclePatch, vtoVehicleView } from './utils/vto-vehicle.utils.js';
-import { VTO_DRIVER_NOT_FOUND, VTO_PLATE_TAKEN, VTO_VEHICLE_NOT_FOUND } from './vto.constants.js';
+import { VTO_DRIVER_NOT_FOUND, VTO_NOT_DISPOSED, VTO_PLATE_TAKEN, VTO_VEHICLE_NOT_FOUND } from './vto.constants.js';
 import type { CreateVtoVehicleDto, UpdateVtoVehicleDto, VtoSettingsDto } from './vto.dto.js';
 
 /** The statement on a date with what it was made of (the preview warns from the same data). */
@@ -55,12 +57,16 @@ export class VtoService {
     private readonly reports: ReportsService,
   ) {}
 
-  /** Every vehicle of the legal entity: the ones it has first, then those taken off the books. */
+  /**
+   * Every vehicle of the legal entity: the ones it has first, then those taken off the books — these with the notice
+   * about the disposal (p. 15) and, while none is sent, its 7-day term.
+   */
   async vehicles(legalEntityId: string): Promise<VtoVehicleView[]> {
     await this.legalEntities.get(legalEntityId);
-    return (await this.vehicleRows(legalEntityId))
-      .map(vtoVehicleView)
-      .sort((a, b) => Number(!!a.disposedAt) - Number(!!b.disposedAt) || compareVehicles(a, b));
+    const [rows, notices] = await Promise.all([this.vehicleRows(legalEntityId), this.disposalLetters(legalEntityId)]);
+    return withDisposalNotices(rows.map(vtoVehicleView), notices).sort(
+      (a, b) => Number(!!a.disposedAt) - Number(!!b.disposedAt) || compareVehicles(a, b),
+    );
   }
 
   async createVehicle(legalEntityId: string, dto: CreateVtoVehicleDto): Promise<VtoVehicleView> {
@@ -198,6 +204,36 @@ export class VtoService {
       sent: vtoSentIn(letters, period),
       lastLetter: latestVtoLetter(letters, period),
     };
+  }
+
+  /**
+   * The notice about the vehicles taken off the books (p. 15: within 7 days of the disposal) and its addressee — the
+   * TCK of the settings of the statement. Every vehicle must be one of the legal entity and taken off the books.
+   */
+  async disposal(
+    legalEntityId: string,
+    vehicleIds: string[],
+  ): Promise<{ snapshot: VtoDisposalSnapshot; tckId: string | null }> {
+    const entity = await this.legalEntities.get(legalEntityId);
+    const ids = [...new Set(vehicleIds)];
+    const rows = await this.vehicleRepo.find({ where: { legalEntityId, id: In(ids) }, relations: { driver: true } });
+    if (rows.length !== ids.length) throw new NotFoundException(VTO_VEHICLE_NOT_FOUND);
+    if (rows.some((r) => !r.disposedAt)) {
+      throw fieldErrors([{ field: 'vehicleIds', message: VTO_NOT_DISPOSED }], 'CreateVtoDisposalLetterDto');
+    }
+    const settings = await this.settings(legalEntityId);
+    const tck = settings.tckId ? await this.tckRepo.findOneBy({ id: settings.tckId }) : null;
+    const snapshot = buildDisposalSnapshot(vtoOrg(entity), tck?.name ?? '', rows.map(vtoVehicleView));
+    return { snapshot, tckId: tck?.id ?? null };
+  }
+
+  /** The «Повідомлення про відчуження» letters of the legal entity (what the vehicles table links to). */
+  private disposalLetters(legalEntityId: string) {
+    return this.letterRepo.find({
+      where: { legalEntityId, type: 'VTO_DISPOSAL_NOTICE' },
+      select: { id: true, number: true, date: true, status: true, params: true, createdAt: true },
+      loadEagerRelations: false,
+    });
   }
 
   private vehicleRows(legalEntityId: string): Promise<VtoVehicle[]> {

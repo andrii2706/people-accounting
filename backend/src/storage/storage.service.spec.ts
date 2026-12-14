@@ -44,6 +44,15 @@ describe('StorageService (локальна тека)', () => {
     await expect(storage.get(key('none.txt'))).rejects.toThrow('Файл не знайдено');
   });
 
+  it('видалити: файла більше немає; видалити відсутній — не помилка', async () => {
+    n++;
+    await storage.put(key('employees/e1/vod.enc'), Buffer.from('x'));
+    await storage.delete(key('employees/e1/vod.enc'));
+    expect(await storage.exists(key('employees/e1/vod.enc'))).toBe(false);
+    await expect(storage.delete(key('employees/e1/vod.enc'))).resolves.toBeUndefined();
+    await expect(storage.delete('../escape.txt')).rejects.toThrow('Некоректний ключ');
+  });
+
   it('ключ поза текою сховища — відмова', async () => {
     await expect(storage.put('../escape.txt', Buffer.from('x'))).rejects.toThrow('Некоректний ключ');
   });

@@ -26,6 +26,7 @@ import {
   NoticeQueryDto,
   CreateReportLetterDto,
   CreateVtoLetterDto,
+  CreateVtoDisposalLetterDto,
   LetterQueryDto,
   MarkSentDto,
   NoticeRegistryQueryDto,
@@ -99,6 +100,17 @@ export class LettersController {
   createVto(@Body() dto: CreateVtoLetterDto, @CurrentUser() user: AuthUser, @EntityScope() scope: Scope) {
     dto.legalEntityId = scopedEntity(scope, dto.legalEntityId) ?? undefined;
     return this.letters.createVtoLetter(dto, user);
+  }
+
+  /** «Повідомлення про відчуження»: the vehicles taken off the books frozen into a new letter (p. 15, 7 days). */
+  @Post('vto-disposal')
+  createVtoDisposal(
+    @Body() dto: CreateVtoDisposalLetterDto,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    dto.legalEntityId = scopedEntity(scope, dto.legalEntityId) ?? undefined;
+    return this.letters.createVtoDisposalLetter(dto, user);
   }
 
   /** Envelope labels for one or many letters (.docx): ?ids=<uuid>,<uuid> */

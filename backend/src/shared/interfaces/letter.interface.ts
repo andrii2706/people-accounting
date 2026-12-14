@@ -1,7 +1,13 @@
 import type { IsoDate } from './common.interface.js';
 import type { ListGroup } from './dictionary.interface.js';
-import type { VtoStatementSnapshot, VtoStatementSummary } from './vto.interface.js';
-export type LetterType = 'CHANGE_NOTICE' | 'LISTS' | 'OPERATIONAL_REPORT' | 'VTO_STATEMENT' | 'OTHER';
+import type {
+  VtoDisposalRef,
+  VtoDisposalSnapshot,
+  VtoStatementSnapshot,
+  VtoStatementSummary,
+} from './vto.interface.js';
+export type LetterType =
+  'CHANGE_NOTICE' | 'LISTS' | 'OPERATIONAL_REPORT' | 'VTO_STATEMENT' | 'VTO_DISPOSAL_NOTICE' | 'OTHER';
 
 /** DRAFT — in preparation; SENT — handed over to the TCK (Ukrposhta, by hand, document management system etc.). */
 export type LetterStatus = 'DRAFT' | 'SENT';
@@ -69,4 +75,11 @@ export interface LetterParams {
   vto?: string | VtoStatementSnapshot;
   /** «Відомість ВТО»: the counts of the statement for the lists and the UI — no personal data. */
   vtoSummary?: VtoStatementSummary;
+  /**
+   * «Повідомлення про відчуження» (VTO_DISPOSAL_NOTICE): the vehicles it reports, frozen when the letter was formed —
+   * encrypted (the new owner may be a person). Read it with readDisposalSnapshot(); never sent through the letter API.
+   */
+  vtoDisposal?: string | VtoDisposalSnapshot;
+  /** VTO_DISPOSAL_NOTICE: which disposals it reports — vehicle ids and dates only (the 7-day term reads them). */
+  vtoDisposalRefs?: VtoDisposalRef[];
 }

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DstuVerifier } from './dstu-verifier.js';
+import { Box, type JkOcspResult } from 'jkurwa';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DstuVerifier, KepRefusal } from './dstu-verifier.js';
 import { DSTU_ERRORS } from './kep.constants.js';
 
 // Test signatures and the test CA list published by ЦЗО (the person «ТЕСТ Тестовий Тест Тестович» is fictional);
@@ -17,6 +18,22 @@ function verifier(caList: Buffer, ocsp: 'strict' | 'lax' = 'lax') {
     throw new Error('offline');
   }) as typeof fetch;
   return new DstuVerifier({ caUrl: CA_URL, caFile: 'nowhere.p7b', ocsp }, fetchFn);
+}
+
+const OCSP_TIME = new Date('2026-12-14T09:00:00Z');
+
+/**
+ * The provider's OCSP answer (no network and no provider's key in tests): jkurwa checks the signature and the
+ * chain for real, only the status it would have fetched is set to `answer`.
+ */
+function answerOcsp(answer: JkOcspResult) {
+  const unwrap = Box.prototype.unwrap;
+  vi.spyOn(Box.prototype, 'unwrap').mockImplementation(async function (this: Box, ...args) {
+    const result = await unwrap.apply(this, args);
+    const last = result.pipe.at(-1);
+    if (args[2]?.ocsp && last) last.ocsp = [answer];
+    return result;
+  });
 }
 
 describe('перевірка КЕП бібліотекою jkurwa (ДСТУ 4145)', () => {
@@ -61,6 +78,39 @@ describe('перевірка КЕП бібліотекою jkurwa (ДСТУ 4145
     await expect(
       verifier(fixture('CZO-CA-LIST.p7s')).verify(SIGNED_TEXT, Buffer.from('not a signature')),
     ).rejects.toThrow(DSTU_ERRORS.notSigned);
+  });
+
+  describe('статус сертифіката (OCSP) — відповідь надавача імітовано поверх справжньої перевірки ланцюжка', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('«good»: check — GOOD із часом відповіді, verify — підписувач', async () => {
+      answerOcsp({ requestOk: true, statusOk: true, time: OCSP_TIME });
+      const v = verifier(fixture('CZO-CA-LIST.p7s'), 'strict');
+      const { signer, ocsp } = await v.check(SIGNED_TEXT, fixture('test-gost-czo.p7s'));
+      expect(signer.fullName).toBe('ТЕСТ Тестовий Тест Тестович');
+      expect(ocsp).toEqual({ status: 'GOOD', at: OCSP_TIME });
+      await expect(v.verify(SIGNED_TEXT, fixture('test-gost-czo.p7s'))).resolves.toHaveProperty('fullName');
+    });
+
+    it('відкликано: check — REVOKED, verify — відмова навіть у м’якому режимі', async () => {
+      answerOcsp({ requestOk: true, statusOk: false, time: OCSP_TIME });
+      const v = verifier(fixture('CZO-CA-LIST.p7s'));
+      expect((await v.check(SIGNED_TEXT, fixture('test-gost-czo.p7s'))).ocsp.status).toBe('REVOKED');
+      await expect(v.verify(SIGNED_TEXT, fixture('test-gost-czo.p7s'))).rejects.toThrow(DSTU_ERRORS.revoked);
+    });
+
+    it('надавач не відповів: check — UNAVAILABLE (рішення за викликачем)', async () => {
+      const { ocsp } = await verifier(fixture('CZO-CA-LIST.p7s')).check(SIGNED_TEXT, fixture('test-gost-czo.p7s'));
+      expect(ocsp).toEqual({ status: 'UNAVAILABLE', at: null });
+    });
+
+    it('ланцюжок не до кваліфікованого надавача — KepRefusal з причиною', async () => {
+      const err = await verifier(fixture('CAList.cer'))
+        .check(SIGNED_TEXT, fixture('test-gost-czo.p7s'))
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(KepRefusal);
+      expect((err as KepRefusal).kind).toBe('notQualified');
+    });
   });
 
   it('czo.gov.ua і копія недоступні — 503', async () => {

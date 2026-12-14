@@ -99,6 +99,8 @@ export interface EmployeeFormModel {
   accountingCategory: string;
   servedInArmy: boolean;
   isDriver: boolean;
+  /** The day the rules of military registration were signed (п. 34) or ''. */
+  rulesAcknowledgedAt: string;
   militaryDocuments: MilitaryDocumentForm[];
   tckId: string;
   /** The legal entity (employer); '' — the server takes the only one. */

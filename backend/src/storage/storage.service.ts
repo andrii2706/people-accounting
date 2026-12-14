@@ -1,5 +1,5 @@
 import { Global, Injectable, Logger, Module, NotFoundException } from '@nestjs/common';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize, resolve, sep } from 'node:path';
 import { loadEnv } from '../config/env.js';
 import type { StoredObject, StorageDriver } from '../shared/interfaces/storage.interface.js';
@@ -44,6 +44,9 @@ class LocalDriver implements StorageDriver {
       () => false,
     );
   }
+  async delete(key: string) {
+    await rm(this.path(key), { force: true });
+  }
 }
 
 class GcsDriver implements StorageDriver {
@@ -77,6 +80,11 @@ class GcsDriver implements StorageDriver {
     const [ok] = await bucket.file(key).exists();
     return ok;
   }
+  async delete(key: string) {
+    const bucket = await this.bucketPromise;
+    // a retention policy of the bucket refuses it before the term ends — the caller decides what to do
+    await bucket.file(key).delete({ ignoreNotFound: true });
+  }
 }
 
 @Injectable()
@@ -104,6 +112,14 @@ export class StorageService {
 
   exists(key: string) {
     return this.driver.exists(key);
+  }
+
+  /**
+   * Removes an object that may be removed: the copies of the military registration documents of a card (the card
+   * deleted, the file removed, the data anonymised). Signed documents and letter proofs are never removed.
+   */
+  delete(key: string) {
+    return this.driver.delete(key);
   }
 }
 

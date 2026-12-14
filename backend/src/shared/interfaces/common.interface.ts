@@ -30,7 +30,9 @@ export type AuditAction =
   | 'REGISTER_REJECTED'
   | 'OFFER_SIGNED'
   /** The code from the app turned on / off / reset. */
-  | 'MFA_CHANGED';
+  | 'MFA_CHANGED'
+  /** The daily job anonymised the cards of those dismissed longer ago than the retention term (count only). */
+  | 'ANONYMISE';
 
 /** Postgres error details of a TypeORM QueryFailedError. */
 export interface PgDriverError {

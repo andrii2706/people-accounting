@@ -18,6 +18,7 @@ import { IsIsoDate, NotFuture } from '../common/validators/validators.js';
 import type { ListGroup } from '../shared/interfaces/dictionary.interface.js';
 import type { LetterType, LetterStatus, SentMethod } from '../shared/interfaces/letter.interface.js';
 import { LETTER_TYPES, NOTICE_STATES, SENT_METHODS } from './letters.constants.js';
+import { VTO_DISPOSAL_MAX_VEHICLES } from '../vto/vto.constants.js';
 
 export class CreateChangeNoticeDto {
   @IsUUID() employeeId: string;
@@ -123,6 +124,25 @@ export class CreateVtoLetterDto {
 
   /** The date the statement is made as of: today or earlier (the cards are not known ahead). */
   @IsIsoDate() @NotFuture() reportDate: string;
+
+  @IsOptional() @IsIsoDate() date?: string;
+  @IsOptional() @IsString() @MaxLength(50, { message: 'Не більше 50 символів' }) number?: string;
+}
+
+/**
+ * «Сформувати повідомлення ТЦК» (Транспорт і техніка): the vehicles taken off the books are frozen into a new letter
+ * VTO_DISPOSAL_NOTICE (p. 15 of the Regulation on the military transport duty — within 7 days of the disposal).
+ */
+export class CreateVtoDisposalLetterDto {
+  /** Sender; required when there are several legal entities. */
+  @IsOptional() @IsUUID('all', { message: 'Оберіть юридичну особу' }) legalEntityId?: string;
+
+  /** The vehicles of the legal entity taken off the books. */
+  @IsArray({ message: 'Оберіть транспорт' })
+  @ArrayMinSize(1, { message: 'Оберіть транспорт' })
+  @ArrayMaxSize(VTO_DISPOSAL_MAX_VEHICLES, { message: `Не більше ${VTO_DISPOSAL_MAX_VEHICLES} одиниць в одному листі` })
+  @IsUUID('all', { each: true, message: 'Оберіть транспорт зі списку' })
+  vehicleIds: string[];
 
   @IsOptional() @IsIsoDate() date?: string;
   @IsOptional() @IsString() @MaxLength(50, { message: 'Не більше 50 символів' }) number?: string;

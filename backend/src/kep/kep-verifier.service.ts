@@ -1,16 +1,16 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { loadEnv } from '../config/env.js';
-import type { KepCheck, KepSigner } from '../shared/interfaces/kep.interface.js';
+import type { KepCheck, KepInspection, KepSigner } from '../shared/interfaces/kep.interface.js';
 import { normalizeSignatureFile, parseAndVerifySignature, SignatureFileError } from '../signatures/utils/cms.utils.js';
-import { DstuVerifier } from './dstu-verifier.js';
+import { DstuVerifier, KepRefusal } from './dstu-verifier.js';
 import { KEP_NOT_CONFIGURED, KEP_NOT_CONFIGURED_MESSAGE } from './kep.constants.js';
 import { certificateFullName } from './utils/person-name.utils.js';
 
 /**
  * Check of a qualified e-signature that identifies a person (the sign-up of a company, the offer).
  *
- * Unlike the signatures under letters (the TCK checks them itself), here the signature IS the proof
- * of who acts, so the check must cover the chain to a qualified provider and the certificate status:
+ * The signature IS the proof of who acts, so the check covers the chain to a qualified provider and the
+ * certificate status (`verify` refuses, `inspect` reports — the same check for the signatures under letters):
  *  • KEP_VERIFIER=dstu — the open-source jkurwa (DSTU 4145): chain to the ЦЗО list, key usage, OCSP;
  *  • KEP_VERIFIER=basic — structure, hash, ECDSA/RSA without the chain — local development only
  *    (env.ts refuses it in production);
@@ -74,12 +74,44 @@ export class KepVerifierService {
     }
   }
 
+  /**
+   * The same full check for a signature that is kept whatever the outcome (the letters): it never throws for
+   * the signature itself, it reports. VALID only when the chain to a qualified provider is built and the provider
+   * confirms the certificate («good») — whatever KEP_OCSP says, no answer is UNKNOWN, not VALID.
+   * `der` — the signature already normalized (DER).
+   */
+  async inspect(document: Buffer, der: Buffer): Promise<KepInspection> {
+    const checkedAt = new Date();
+    const none = { level: null, signer: null, chainOk: null, ocsp: null, checkedAt };
+    if (!this.available) return { ...none, status: 'NOT_CHECKED', reason: 'notConfigured' };
+    if (this.env.kepVerifier !== 'dstu') return { ...none, status: 'NOT_CHECKED', reason: 'basic' };
+    try {
+      const { signer, ocsp } = await this.dstuVerifier().check(document, der);
+      const reason = ocsp.status === 'REVOKED' ? 'revoked' : ocsp.status === 'UNAVAILABLE' ? 'ocspUnavailable' : null;
+      const status = ocsp.status === 'GOOD' ? 'VALID' : ocsp.status === 'REVOKED' ? 'INVALID' : 'UNKNOWN';
+      return { status, level: 'QUALIFIED', signer, chainOk: true, ocsp, reason, checkedAt };
+    } catch (err) {
+      if (err instanceof ServiceUnavailableException) return { ...none, status: 'UNKNOWN', reason: 'noCaList' };
+      if (!(err instanceof KepRefusal)) throw err;
+      // jkurwa knows DSTU 4145 only; several signers in one file are not checked one by one
+      if (err.kind === 'unsupported' || err.kind === 'oneSigner') {
+        return { ...none, status: 'NOT_CHECKED', reason: err.kind };
+      }
+      if (err.kind === 'ocspUnavailable') return { ...none, status: 'UNKNOWN', reason: err.kind };
+      return { ...none, status: 'INVALID', chainOk: err.kind === 'notQualified' ? false : null, reason: err.kind };
+    }
+  }
+
   private viaDstu(document: Buffer, der: Buffer): Promise<KepSigner> {
+    return this.dstuVerifier().verify(document, der);
+  }
+
+  private dstuVerifier(): DstuVerifier {
     this.dstu ??= new DstuVerifier({
       caUrl: this.env.kepCaUrl,
       caFile: this.env.kepCaFile,
       ocsp: this.env.kepOcsp,
     });
-    return this.dstu.verify(document, der);
+    return this.dstu;
   }
 }

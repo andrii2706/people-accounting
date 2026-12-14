@@ -508,8 +508,8 @@ function attachmentLine(s: VtoStatementSnapshot, sheets: number): string {
   return `1. Відомість ${VTO_STATEMENT_SUBJECT} станом на ${formatUaLongPadded(s.reportDate)} року на ${sheets} арк. в 1 прим.`;
 }
 
-/** The requisites of the letter: the organization with the fields frozen in the statement. */
-function frozenOrg(input: Pick<VtoDocumentInput, 'org' | 'snapshot'>): Organization {
+/** The requisites of the letter: the organization with the fields frozen in the statement (or in the notice). */
+export function frozenOrg(input: { org: Organization; snapshot: Pick<VtoStatementSnapshot, 'org'> }): Organization {
   const o = input.snapshot.org;
   return {
     ...input.org,

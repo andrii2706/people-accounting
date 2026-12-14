@@ -12,6 +12,7 @@ import {
 } from '../../military/military-logic.js';
 import { rankCompositionLabel, rankTitleOf } from '../../military/ranks.js';
 import type { Employee } from '../entities/employee.entity.js';
+import { rulesWarning } from '../rules/utils/rules-warning.utils.js';
 import type { IsoDate } from '../../shared/interfaces/common.interface.js';
 import type { MilitaryRecord, EmployeeDerived } from '../../shared/interfaces/employee.interface.js';
 
@@ -60,6 +61,7 @@ export function deriveEmployee(e: Employee, date: IsoDate, alertDays = 30): Empl
     onLists: isOnListsAt(r, date),
     mobilized: isMobilizedAt(r, date),
     reserved: isReservedAt(r, date),
-    warnings: recordWarnings(r, date, alertDays),
+    // п. 34: the rules of military registration under signature — a fact of the employer, not of the record itself
+    warnings: [...recordWarnings(r, date, alertDays), ...rulesWarning(r, e.rulesAcknowledgedAt, date)],
   };
 }

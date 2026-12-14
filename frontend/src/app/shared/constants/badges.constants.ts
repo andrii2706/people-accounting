@@ -1,7 +1,11 @@
 import type { DutyCategory } from '../interfaces/dictionary.interface';
 import type { InboxKind } from '../interfaces/inbox.interface';
 import type { LetterStatus } from '../interfaces/letter.interface';
-import type { SignatureVerification } from '../interfaces/signature.interface';
+import type {
+  KepOcspStatus,
+  KepStatus,
+  SignatureVerification,
+} from '../interfaces/signature.interface';
 import type { BadgeStyle } from '../interfaces/ui.interface';
 
 /** Badge of the registration category (військовозобов’язаний, резервіст, призовник). */
@@ -24,13 +28,44 @@ export const INBOX_KIND_LABELS: Record<InboxKind, string> = {
   DEADLINE: 'Строки',
   TCK: 'Повідомлення ТЦК',
   CARD: 'Дані картки',
+  DUTY: 'Обов’язки роботодавця',
 };
 
-export const SIGNATURE_VERIFICATION_BADGES: Record<SignatureVerification, BadgeStyle> = {
+/**
+ * Badge of the full KEP check of a letter signature — the same meaning as in the sign-up and the offer.
+ * NOT_CHECKED has no badge of its own: the structure check below is shown.
+ */
+export const KEP_CHECK_BADGES: Record<Exclude<KepStatus, 'NOT_CHECKED'>, BadgeStyle> = {
   VALID: {
     label: 'Підпис дійсний',
     cls: 'bg-ok/10 text-ok',
-    hint: 'Документ збігається, підпис перевірено криптографічно.',
+    hint: 'Підпис зроблено саме під цей документ, сертифікат видав кваліфікований надавач, і надавач підтвердив його чинність (OCSP).',
+  },
+  UNKNOWN: {
+    label: 'Не вдалося перевірити статус',
+    cls: 'bg-warning/10 text-warning',
+    hint: 'Підпис зроблено під цей документ, але чинність сертифіката зараз не підтверджено — перевірте ще раз пізніше.',
+  },
+  INVALID: {
+    label: 'Підпис недійсний',
+    cls: 'bg-danger/10 text-danger',
+    hint: 'Ланцюжок до кваліфікованого надавача або статус сертифіката не пройшли перевірку.',
+  },
+};
+
+/** What the provider said about the certificate (OCSP). */
+export const KEP_OCSP_LABELS: Record<KepOcspStatus, string> = {
+  GOOD: 'чинний',
+  REVOKED: 'відкликано',
+  UNAVAILABLE: 'надавач не відповів',
+};
+
+/** Badge of the structure check — shown only when the full KEP check is not possible (never «Підпис дійсний»). */
+export const SIGNATURE_VERIFICATION_BADGES: Record<SignatureVerification, BadgeStyle> = {
+  VALID: {
+    label: 'Документ збігається',
+    cls: 'bg-info/10 text-info',
+    hint: 'Підпис зроблено саме під цей документ і перевірено криптографічно. Ланцюжок до кваліфікованого надавача і статус сертифіката перевіряйте на сервісі ЦЗО.',
   },
   DIGEST_MATCH: {
     label: 'Документ збігається',

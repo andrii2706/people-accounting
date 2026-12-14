@@ -10,6 +10,7 @@ import type {
   PendingChange,
   TckMatch,
 } from '../interfaces/employee.interface';
+import type { EmployeeFile, RulesAcknowledgeResult } from '../interfaces/employee-file.interface';
 
 /**
  * Employees and registration data changes.
@@ -78,5 +79,48 @@ export class EmployeesService {
 
   updateChange(id: string, body: EmployeeChangeUpdate) {
     return firstValueFrom(this.http.patch(`api/employees/changes/${id}`, body));
+  }
+
+  /** «Ознайомлені з правилами військового обліку» on this day (п. 34). */
+  acknowledgeRules(employeeIds: string[], rulesAcknowledgedAt: string) {
+    return firstValueFrom(
+      this.http.post<RulesAcknowledgeResult>('api/employees/rules-acknowledged', {
+        employeeIds,
+        rulesAcknowledgedAt,
+      }),
+    );
+  }
+
+  /** The acknowledgement sheet: the chosen employees, or everyone of the legal entity not acknowledged yet. */
+  rulesSheetUrl(opts: { ids?: string[]; entity?: string }) {
+    const params = new URLSearchParams();
+    if (opts.ids?.length) params.set('ids', opts.ids.join(','));
+    else if (opts.entity) params.set('entity', opts.entity);
+    const q = params.toString();
+    return `api/employees/rules-sheet.docx${q ? `?${q}` : ''}`;
+  }
+
+  /** «Опис справи»: the copies of the military registration documents (п. 37, 38). */
+  caseInventoryUrl(entity: string) {
+    return `api/employees/case-inventory.docx${entity ? `?entity=${entity}` : ''}`;
+  }
+
+  /** The copies of the military registration documents of a card. */
+  files(id: string) {
+    return firstValueFrom(this.http.get<EmployeeFile[]>(`api/employees/${id}/files`));
+  }
+
+  uploadFile(id: string, file: File) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return firstValueFrom(this.http.post<EmployeeFile>(`api/employees/${id}/files`, body));
+  }
+
+  fileUrl(id: string, fileId: string) {
+    return `api/employees/${id}/files/${fileId}`;
+  }
+
+  removeFile(id: string, fileId: string) {
+    return firstValueFrom(this.http.delete<void>(`api/employees/${id}/files/${fileId}`));
   }
 }

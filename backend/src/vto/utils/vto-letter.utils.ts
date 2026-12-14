@@ -36,10 +36,13 @@ export function readVtoSnapshot(
   return plain ? (JSON.parse(plain) as VtoStatementSnapshot) : null;
 }
 
-/** The params as the letter API shows them: the statement itself never leaves the server, its summary does. */
+/**
+ * The params as the letter API shows them: the statement itself never leaves the server, its summary does; nor does
+ * the snapshot of a notice about the disposal (the ids and the dates it reports do).
+ */
 export function publicLetterParams<T extends Record<string, unknown>>(params: T | null | undefined): T {
-  if (!params || !('vto' in params)) return (params ?? {}) as T;
-  const { vto: _vto, ...rest } = params;
+  if (!params || !('vto' in params || 'vtoDisposal' in params)) return (params ?? {}) as T;
+  const { vto: _vto, vtoDisposal: _disposal, ...rest } = params;
   // a letter formed before the summary existed still shows its counts
   const legacy =
     !rest['vtoSummary'] && typeof _vto === 'object' && _vto ? vtoSummary(_vto as VtoStatementSnapshot) : null;

@@ -1,3 +1,5 @@
+import type { KepLevel, KepOcspStatus, KepReason, KepStatus } from './kep.interface.js';
+
 export type SignatureVerification =
   /** The document matches, the signature is cryptographically valid (ECDSA/RSA). */
   | 'VALID'
@@ -68,4 +70,21 @@ export interface ParsedSignatureFile {
 /** An ASN.1 value with a string inside (pkijs/asn1js objects are untyped here). */
 export interface Asn1ValueBlock {
   valueBlock?: { value?: unknown };
+}
+
+/** The latest full KEP check of a letter signature (jkurwa: the chain to a qualified provider, OCSP). */
+export interface LetterSignatureCheckView {
+  status: KepStatus;
+  level: KepLevel | null;
+  reason: KepReason | null;
+  /** Why the status is not VALID — for the user. */
+  note: string | null;
+  signerName: string;
+  /** The qualified trust service provider. */
+  provider: string;
+  certificateSerial: string;
+  chainOk: boolean | null;
+  ocspStatus: KepOcspStatus | null;
+  ocspAt: Date | null;
+  checkedAt: Date;
 }

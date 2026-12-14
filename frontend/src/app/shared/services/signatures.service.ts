@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, type Observable, shareReplay } from 'rxjs';
 import type {
   LetterSignature,
+  LetterSignatureCheck,
   SignatureMethod,
   SigningConfig,
   SigningState,
@@ -47,6 +48,16 @@ export class SignaturesService {
         signature: signatureBase64,
         method,
       }),
+    );
+  }
+
+  /** «Перевірити ще раз»: the full KEP check (the chain, OCSP) of a kept signature now. */
+  recheck(letterId: string, signatureId: string) {
+    return firstValueFrom(
+      this.http.post<LetterSignatureCheck>(
+        `api/letters/${letterId}/signatures/${signatureId}/check`,
+        {},
+      ),
     );
   }
 

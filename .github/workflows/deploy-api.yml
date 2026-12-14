@@ -105,6 +105,9 @@ jobs:
           KEP_MODE: ${{ vars.KEP_MODE }}
           KEP_OCSP: ${{ vars.KEP_OCSP }}
           OFFER_REQUIRED_FOR: ${{ vars.OFFER_REQUIRED_FOR }}
+          ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          RETENTION_DISMISSED_YEARS: ${{ vars.RETENTION_DISMISSED_YEARS }}
         run: |
           # shared by the migration job and the service
           jq -n --arg bucket "$GCP_BUCKET" '{
@@ -129,8 +132,10 @@ jobs:
             jq '. + { KEP_VERIFIER: "dstu" }' "$RUNNER_TEMP/env-service.json" \
               > "$RUNNER_TEMP/env-service.json.kep" && mv "$RUNNER_TEMP/env-service.json.kep" "$RUNNER_TEMP/env-service.json"
           fi
-          # optional: OCSP strict|lax, who signs the offer all|self (defaults: strict, self)
-          for v in KEP_OCSP OFFER_REQUIRED_FOR; do
+          # optional: OCSP strict|lax, who signs the offer all|self (defaults: strict, self);
+          # the Google Play app (TWA) — /.well-known/assetlinks.json, 404 without them (docs/DEPLOYMENT.md § 9);
+          # the retention term of personal data, off without it (docs/SECURITY.md)
+          for v in KEP_OCSP OFFER_REQUIRED_FOR ANDROID_PACKAGE_NAME ANDROID_CERT_SHA256 RETENTION_DISMISSED_YEARS; do
             if [ -n "${!v}" ]; then
               jq --arg k "$v" --arg val "${!v}" '. + { ($k): $val }' "$RUNNER_TEMP/env-service.json" \
                 > "$RUNNER_TEMP/env-service.json.opt" && mv "$RUNNER_TEMP/env-service.json.opt" "$RUNNER_TEMP/env-service.json"

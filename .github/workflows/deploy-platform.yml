@@ -178,6 +178,7 @@ jobs:
           OFFER_REQUIRED_FOR: ${{ vars.OFFER_REQUIRED_FOR }}
           SIGN_WIDGET_SCRIPT_URL: ${{ vars.SIGN_WIDGET_SCRIPT_URL }}
           SIGN_WIDGET_FRAME_URL: ${{ vars.SIGN_WIDGET_FRAME_URL }}
+          RETENTION_DISMISSED_YEARS: ${{ vars.RETENTION_DISMISSED_YEARS }}
         run: |
           # the migration job
           jq -n --arg bucket "$GCP_BUCKET" '{
@@ -191,7 +192,8 @@ jobs:
           else
             jq '. + { KEP_VERIFIER: "dstu" }' "$RUNNER_TEMP/env-extra.json" > "$RUNNER_TEMP/x" && mv "$RUNNER_TEMP/x" "$RUNNER_TEMP/env-extra.json"
           fi
-          for v in MAIL_FROM ACCESS_MAIL_FROM KEP_OCSP OFFER_REQUIRED_FOR SIGN_WIDGET_SCRIPT_URL SIGN_WIDGET_FRAME_URL; do
+          for v in MAIL_FROM ACCESS_MAIL_FROM KEP_OCSP OFFER_REQUIRED_FOR SIGN_WIDGET_SCRIPT_URL SIGN_WIDGET_FRAME_URL \
+            RETENTION_DISMISSED_YEARS; do
             if [ -n "${!v}" ]; then
               jq --arg k "$v" --arg val "${!v}" '. + { ($k): $val }' "$RUNNER_TEMP/env-extra.json" > "$RUNNER_TEMP/x" \
                 && mv "$RUNNER_TEMP/x" "$RUNNER_TEMP/env-extra.json"

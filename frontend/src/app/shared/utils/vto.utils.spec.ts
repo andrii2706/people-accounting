@@ -11,6 +11,9 @@ import {
   conditionTone,
   containersTotal,
   deadlineText,
+  disposalNoticeBadge,
+  disposalsToReport,
+  isDisposalUnreported,
   emptyVehicleForm,
   equipmentToInput,
   formatThousands,
@@ -103,6 +106,10 @@ describe('vto.utils', () => {
       residualValue: 36.2,
       acquiredAt: null,
       disposedAt: null,
+      disposalBasis: null,
+      disposedTo: '',
+      disposalNotice: null,
+      disposalNoticeDue: null,
       driverEmployeeId: null,
       driverName: '',
       notes: '',
@@ -215,5 +222,63 @@ describe('закріплений транспорт картки працівн�
       }),
     ]);
     expect(assignedVehicleText(v({ plateNumber: '' }))).toBe('Вигадана Марка');
+  });
+});
+
+describe('відчуження транспорту: повідомлення ТЦК (п. 15, 7 днів)', () => {
+  const v = (over: Partial<VtoVehicleView> = {}): VtoVehicleView => ({
+    id: 'v1',
+    legalEntityId: 'le1',
+    type: 'Вантажний автомобіль',
+    brand: 'Вигадана Модель',
+    plateNumber: 'ВС1234АА',
+    technicalCondition: '',
+    manufactureYear: null,
+    residualValue: null,
+    acquiredAt: null,
+    disposedAt: '2026-12-10',
+    disposalBasis: 'SOLD',
+    disposedTo: '',
+    disposalNotice: null,
+    disposalNoticeDue: '2026-12-17',
+    driverEmployeeId: null,
+    driverName: '',
+    notes: '',
+    ...over,
+  });
+  const draft = { id: 'l1', number: 'ВО-1', date: '2026-12-11', status: 'DRAFT' as const };
+
+  it('мітка: не повідомлено — до дати, після — строк минув; чернетка; надіслано', () => {
+    expect(
+      disposalNoticeBadge(v({ disposedAt: null, disposalNoticeDue: null }), '2026-12-12'),
+    ).toBeNull();
+    expect(disposalNoticeBadge(v(), '2026-12-12')).toEqual({
+      text: 'Не повідомлено ТЦК · до 17.12.2026',
+      tone: 'warning',
+    });
+    expect(disposalNoticeBadge(v(), '2026-12-18')).toEqual({
+      text: 'Не повідомлено ТЦК · строк минув 17.12.2026',
+      tone: 'danger',
+    });
+    expect(disposalNoticeBadge(v({ disposalNotice: draft }), '2026-12-12')?.text).toBe(
+      'Чернетка повідомлення № ВО-1 · до 17.12.2026',
+    );
+    expect(
+      disposalNoticeBadge(
+        v({ disposalNotice: { ...draft, status: 'SENT' }, disposalNoticeDue: null }),
+        '2026-12-12',
+      ),
+    ).toEqual({ text: 'ТЦК повідомлено (лист № ВО-1)', tone: 'ok' });
+  });
+
+  it('до повідомлення «для всіх» — лише без жодного листа', () => {
+    const list = [
+      v(),
+      v({ id: 'v2', disposalNotice: draft }),
+      v({ id: 'v3', disposalNotice: { ...draft, status: 'SENT' } }),
+      v({ id: 'v4', disposedAt: null }),
+    ];
+    expect(list.filter(isDisposalUnreported).map((x) => x.id)).toEqual(['v1', 'v2']);
+    expect(disposalsToReport(list).map((x) => x.id)).toEqual(['v1']);
   });
 });
