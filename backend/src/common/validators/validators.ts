@@ -7,7 +7,8 @@ import { VALIDATION_DEFAULT_MESSAGES } from '../constants/validation.constants.j
 import { hasCyrillic } from '../utils/text.utils.js';
 import { applyDecorators } from '@nestjs/common';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
-import { MESSAGE } from '../../military/employee-rules.js';
+import { Transform } from 'class-transformer';
+import { MESSAGE, PATTERN, normalizePhone } from '../../military/employee-rules.js';
 
 const isEmpty = (v: unknown) => v === undefined || v === null || v === '';
 
@@ -85,12 +86,12 @@ function labelled(list: FieldError[], request?: string): FieldError[] {
 }
 
 /** The same 400 as the ValidationPipe — for rules checked in services on the merged entity. */
-export function fieldErrors(list: FieldError[]) {
+export function fieldErrors(list: FieldError[], request?: string) {
   return new BadRequestException({
     statusCode: 400,
     error: 'Bad Request',
-    message: readable(list),
-    errors: labelled(list),
+    message: readable(list, request),
+    errors: labelled(list, request),
   });
 }
 
@@ -122,3 +123,14 @@ export const Pattern = (re: RegExp, message: string) => Rule((v: string) => re.t
 /** Optional string of at most `max` characters. */
 export const OptionalStr = (max: number) =>
   applyDecorators(IsOptional(), IsString(), MaxLength(max, { message: MESSAGE.tooLong(max) }));
+
+/**
+ * Optional phone: any typed form is normalized to «+<country code><digits>» before the check,
+ * so only the digits after the country code are stored.
+ */
+export const PhoneField = (max = 20) =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? normalizePhone(value) : value)),
+    OptionalStr(max),
+    Rule((v: string) => PATTERN.phoneE164.test(v), MESSAGE.phoneE164),
+  );

@@ -1,3 +1,4 @@
+import { AuthService } from '../../../shared/services/auth.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,13 +12,14 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import type {
   EmployeeList,
   EmployeeListItem,
   EmployeeView,
 } from '../../../shared/interfaces/employee.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
+import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { NavigationStateService } from '../../../shared/services/navigation-state.service';
 import { ReportsService } from '../../../shared/services/reports.service';
@@ -28,23 +30,56 @@ import {
   EMPLOYEE_LIST_PAGE_SIZE,
   EMPLOYEE_VIEWS,
 } from '../../../shared/constants/employee.constants';
+import { todayIso } from '../../../shared/utils/date.utils';
 import {
   hasDanger,
+  isDismissed,
   initials,
+  dismissalNoticeText,
   matchesView,
   statusBadges,
   warningCount,
 } from '../../../shared/utils/employee-list.utils';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiIconComponent,
+  UiMenuComponent,
+  UiToastService,
+} from '@mr/ui';
+import { LettersService } from '../../../shared/services/letters.service';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
+import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
+import { lettersCreatedMessage } from '../../../shared/utils/notice-letter.utils';
 
+/**
+ * Employee list. Data comes from employeeListResolver (everyone, dismissed included); the search, group and
+ * category live in the URL (a filtered list can be bookmarked). The tabs filter the loaded list in the browser,
+ * so switching them is instant and every tab shows its count.
+ */
 @Component({
   selector: 'app-employee-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, UaDatePipe, EmployeePreviewComponent, InViewDirective],
+  imports: [
+    RouterLink,
+    UiIconComponent,
+    UiMenuComponent,
+    UaDatePipe,
+    EmployeePreviewComponent,
+    InViewDirective,
+    LegalEntityFilterComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
+  ],
   templateUrl: './employee-list.component.html',
 })
 export class EmployeeListComponent {
+  protected readonly auth = inject(AuthService);
   protected readonly dict = inject(DictionariesService);
   private readonly reportsService = inject(ReportsService);
+  private readonly lettersService = inject(LettersService);
+  protected readonly files = inject(FileDownloadService);
+  private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
   private readonly updateQuery = injectQueryParamsUpdate();
   protected readonly isLoading = inject(NavigationStateService).isNavigating;
@@ -55,12 +90,15 @@ export class EmployeeListComponent {
   readonly status = input<string, string | undefined>('', { transform: orEmpty });
   readonly group = input<string, string | undefined>('', { transform: orEmpty });
   readonly category = input<string, string | undefined>('', { transform: orEmpty });
+  /** ?entity= — employees of one legal entity. */
+  readonly entity = input<string, string | undefined>('', { transform: orEmpty });
   readonly view = input<string, string | undefined>('', { transform: orEmpty });
   /** Old links: ?warnings=1 is the «Потребують уваги» tab. */
   readonly warnings = input<string, string | undefined>('', { transform: orEmpty });
 
   protected readonly views = EMPLOYEE_VIEWS;
   protected readonly currentView = computed<EmployeeView>(() => {
+    // old links: ?status=dismissed is the «Звільнені» tab
     if (this.status() === 'dismissed') return 'dismissed';
     if (this.warnings() === '1') return 'attention';
     const v = this.view() as EmployeeView;
@@ -70,11 +108,16 @@ export class EmployeeListComponent {
   /** Search box text — local; it reaches the URL with a debounce. */
   protected readonly searchText = linkedSignal(() => this.search());
 
-  /** Employees of the current list (dismissed or working), before the tab filter. */
+  /** Everyone matching the search / group / category, before the tab filter. */
   private readonly loaded = computed(() => this.list().items);
-  protected readonly items = computed(() =>
-    this.loaded().filter((e) => matchesView(e, this.currentView())),
-  );
+  protected readonly items = computed(() => {
+    const today = todayIso();
+    return this.loaded().filter((e) => matchesView(e, this.currentView(), today));
+  });
+  protected readonly workingCount = computed(() => {
+    const today = todayIso();
+    return this.loaded().filter((e) => !isDismissed(e, today)).length;
+  });
   /**
    * Rows are drawn in portions of EMPLOYEE_LIST_PAGE_SIZE: a thousand rows at once is ~30 000 DOM nodes and seconds of work
    * on an office laptop. The next portion is added when the end of the table scrolls into view.
@@ -92,19 +135,37 @@ export class EmployeeListComponent {
 
   protected readonly counts = computed(() => {
     const all = this.loaded();
-    const working = this.currentView() !== 'dismissed';
-    return new Map<EmployeeView, number | null>(
+    const today = todayIso();
+    return new Map<EmployeeView, number>(
       EMPLOYEE_VIEWS.map((v) => [
         v.value,
-        v.value === 'dismissed' || !working
-          ? null
-          : all.filter((e) => matchesView(e, v.value)).length,
+        all.filter((e) => matchesView(e, v.value, today)).length,
       ]),
     );
   });
-  protected readonly onListsCount = computed(() => this.loaded().filter((e) => e.onLists).length);
+  /** Working employees on the registration lists (the dismissed are counted separately). */
+  protected readonly onListsCount = computed(() => {
+    const today = todayIso();
+    return this.loaded().filter((e) => e.onLists && !isDismissed(e, today)).length;
+  });
 
-  protected readonly exportUrl = computed(() => this.reportsService.listsDocxUrl());
+  /** «Звільнені» as an .xlsx (the same search and legal entity). */
+  protected readonly dismissedXlsxUrl = computed(() => {
+    const params = new URLSearchParams();
+    if (this.entity()) params.set('legalEntityId', this.entity());
+    if (this.search()) params.set('search', this.search());
+    const q = params.toString();
+    return `api/employees/dismissed.xlsx${q ? `?${q}` : ''}`;
+  });
+  protected readonly dismissedView = computed(() => this.currentView() === 'dismissed');
+  protected readonly dismissalNoticeText = dismissalNoticeText;
+
+  /** The full lists need one legal entity: the filter, or the only one there is. */
+  protected readonly exportUrl = computed(() =>
+    this.dict.severalLegalEntities() && !this.entity()
+      ? null
+      : this.reportsService.listsDocxUrl({ entity: this.entity() }),
+  );
 
   /** Selected rows (bulk actions); reset when the list changes. */
   protected readonly selected = linkedSignal<EmployeeListItem[], ReadonlySet<string>>({
@@ -117,9 +178,43 @@ export class EmployeeListComponent {
   protected readonly allSelected = computed(
     () => this.items().length > 0 && this.items().every((i) => this.selected().has(i.id)),
   );
-  protected readonly selectedExtractUrl = computed(() =>
-    this.reportsService.listsDocxUrl(undefined, [...this.selected()]),
-  );
+  /** An extract is formed for one legal entity — the selected people must belong to the same one. */
+  protected readonly selectedExtractUrl = computed(() => {
+    const ids = this.selected();
+    const entities = new Set(
+      this.loaded()
+        .filter((e) => ids.has(e.id))
+        .map((e) => e.legalEntityId),
+    );
+    if (entities.size > 1) return null;
+    const [entity] = entities;
+    return this.reportsService.listsDocxUrl({ ids: [...ids], entity: entity ?? '' });
+  });
+
+  /** «Сформувати лист ТЦК» is being made for the selected employees. */
+  protected readonly creatingLetter = signal(false);
+
+  /**
+   * «Сформувати лист ТЦК»: the notices about the pending changes of the selected employees — one letter per legal
+   * entity and TCK. One letter opens at once; several — the list of the notice letters. Employees without changes
+   * are left out (the toast says how many).
+   */
+  protected async createLetter() {
+    const ids = [...this.selected()];
+    if (!ids.length || this.creatingLetter()) return;
+    this.creatingLetter.set(true);
+    try {
+      const letters = await this.lettersService.createChangeNotices(ids);
+      this.selected.set(new Set());
+      this.toast.success(lettersCreatedMessage(letters, ids.length));
+      if (letters.length === 1) await this.router.navigate(['/letters', letters[0].id]);
+      else await this.router.navigate(['/letters'], { queryParams: { type: 'CHANGE_NOTICE' } });
+    } catch (err) {
+      this.toast.error(apiErrorMessage(err));
+    } finally {
+      this.creatingLetter.set(false);
+    }
+  }
 
   /** Employee shown in the side panel. */
   protected readonly previewId = signal<string | null>(null);
@@ -167,11 +262,7 @@ export class EmployeeListComponent {
 
   protected setView(view: EmployeeView) {
     this.previewId.set(null);
-    void this.updateQuery({
-      status: view === 'dismissed' ? 'dismissed' : '',
-      view: view === 'all' || view === 'dismissed' ? '' : view,
-      warnings: '',
-    });
+    void this.updateQuery({ status: '', view: view === 'all' ? '' : view, warnings: '' });
   }
 
   protected setGroup(group: string) {
@@ -180,6 +271,10 @@ export class EmployeeListComponent {
 
   protected setCategory(category: string) {
     void this.updateQuery({ category });
+  }
+
+  protected setEntity(entity: string) {
+    void this.updateQuery({ entity });
   }
 
   protected toggle(id: string) {
@@ -196,6 +291,28 @@ export class EmployeeListComponent {
 
   protected clearSelection() {
     this.selected.set(new Set());
+  }
+
+  /** The «⋯» menu of a row (a click on the row itself opens the preview too). */
+  protected employeeActions(item: EmployeeListItem, previewed: boolean): MenuAction[] {
+    const actions: MenuAction[] = [
+      {
+        label: previewed ? 'Сховати перегляд' : 'Переглянути',
+        icon: 'eye',
+        run: () => this.preview(item),
+      },
+    ];
+    if (this.auth.canEdit())
+      actions.push(
+        { label: 'Редагувати', icon: 'edit', run: () => this.edit(item) },
+        {
+          label: 'Копіювати',
+          icon: 'copy',
+          hint: 'Нова картка з тими самими даними',
+          run: () => this.copy(item),
+        },
+      );
+    return actions;
   }
 
   protected preview(item: EmployeeListItem) {

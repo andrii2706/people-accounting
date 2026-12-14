@@ -2,19 +2,27 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CategoryBadgeComponent } from '../../../shared/components/category-badge/category-badge.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import type {
   EmployeeDetails,
   EmployeeListItem,
 } from '../../../shared/interfaces/employee.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
+import { PhonePipe } from '../../../shared/pipes/phone.pipe';
 import { initials, statusBadges } from '../../../shared/utils/employee-list.utils';
+import { UiButtonLinkDirective, UiIconComponent } from '@mr/ui';
 
 /** Side panel of the employee list: the main facts of a card without leaving the list. */
 @Component({
   selector: 'app-employee-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, CategoryBadgeComponent, UaDatePipe],
+  imports: [
+    RouterLink,
+    UiIconComponent,
+    CategoryBadgeComponent,
+    UaDatePipe,
+    PhonePipe,
+    UiButtonLinkDirective,
+  ],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   templateUrl: './employee-preview.component.html',
 })
@@ -24,7 +32,7 @@ export class EmployeePreviewComponent {
   readonly closed = output<void>();
 
   protected readonly details = httpResource<EmployeeDetails>(
-    () => `/api/employees/${this.item().id}`,
+    () => `api/employees/${this.item().id}`,
   );
   protected readonly d = computed(() => (this.details.hasValue() ? this.details.value() : null));
 

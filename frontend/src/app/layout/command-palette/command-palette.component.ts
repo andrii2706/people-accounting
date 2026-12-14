@@ -1,3 +1,4 @@
+import { REPORT_NAMES } from '../../shared/constants/lists.constants';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -11,16 +12,16 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { IconComponent } from '../../shared/components/icon/icon.component';
 import type { EmployeeListItem } from '../../shared/interfaces/employee.interface';
 import type { IconName, PaletteEntry } from '../../shared/interfaces/ui.interface';
 import { EmployeesService } from '../../shared/services/employees.service';
+import { UiIconComponent } from '@mr/ui';
 
 /** Global search (Ctrl K): employees by name, РНОКПП, personnel number, plus quick actions. */
 @Component({
   selector: 'app-command-palette',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent],
+  imports: [UiIconComponent],
   templateUrl: './command-palette.component.html',
 })
 export class CommandPaletteComponent {
@@ -61,16 +62,37 @@ export class CommandPaletteComponent {
     {
       id: 'a-lists',
       icon: 'table',
-      title: 'Списки (Дод. 5)',
+      title: REPORT_NAMES.lists,
       hint: 'Звітність',
       go: () => this.open(['/reports/lists']),
     },
     {
       id: 'a-operational',
       icon: 'file',
-      title: 'Відомість (Дод. 12)',
+      title: REPORT_NAMES.operational,
       hint: 'Звітність',
       go: () => this.open(['/reports/operational']),
+    },
+    {
+      id: 'a-extracts',
+      icon: 'copy',
+      title: REPORT_NAMES.extracts,
+      hint: 'Звітність',
+      go: () => this.open(['/reports/extracts']),
+    },
+    {
+      id: 'a-entities',
+      icon: 'building',
+      title: 'Юридичні особи',
+      hint: 'Налаштування',
+      go: () => this.open(['/settings']),
+    },
+    {
+      id: 'a-tck',
+      icon: 'flag',
+      title: 'Довідник ТЦК',
+      hint: 'Довідники',
+      go: () => this.open(['/tck']),
     },
   ];
 

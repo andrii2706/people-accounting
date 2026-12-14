@@ -12,6 +12,8 @@ export interface ImportRow {
   values: ImportValues;
   /** Problems found while reading the file; kept until the user edits the field. */
   issues: ImportFieldError[];
+  /** What the check changed (e.g. the VOS of a soldier cut to 3 digits): shown, does not block. */
+  notes?: ImportFieldError[];
 }
 
 export interface CheckedImportRow extends ImportRow {
@@ -59,4 +61,12 @@ export interface ImportEditField {
 /** Body of a 400 from the import commit: rows re-checked by the server. */
 export interface ImportCommitErrorBody {
   rows?: CheckedImportRow[];
+}
+
+/** Options of the import commit. */
+export interface ImportCommitOptions {
+  hireNotices: HireNoticesMode;
+  fileName?: string;
+  /** All imported employees belong to this legal entity ('' — the only one there is). */
+  legalEntityId?: string;
 }

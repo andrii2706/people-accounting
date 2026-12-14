@@ -14,6 +14,7 @@ export type AuditAction =
   | 'UPDATE'
   | 'DELETE'
   | 'DISMISS'
+  | 'RESTORE'
   | 'VIEW'
   | 'EXPORT'
   | 'SEND'
@@ -24,7 +25,12 @@ export type AuditAction =
   | 'LOGOUT'
   | 'PASSWORD_CHANGED'
   | 'PASSWORD_RESET'
-  | 'USER_UPDATED';
+  | 'USER_UPDATED'
+  | 'REGISTER'
+  | 'REGISTER_REJECTED'
+  | 'OFFER_SIGNED'
+  /** The code from the app turned on / off / reset. */
+  | 'MFA_CHANGED';
 
 /** Postgres error details of a TypeORM QueryFailedError. */
 export interface PgDriverError {
@@ -54,4 +60,9 @@ export interface FileResult {
 export interface ListItemLabels {
   title: string;
   fields: Record<string, string>;
+}
+
+/** A Nest HttpException seen from outside an HTTP request (CLI jobs): its body with readable lines. */
+export interface HttpErrorLike {
+  response?: { message?: string | string[] };
 }

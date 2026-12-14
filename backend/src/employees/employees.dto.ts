@@ -10,20 +10,31 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Max,
   MaxLength,
-  Min,
+  ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { IsIsoDate, Rule } from '../common/validators/validators.js';
 import { MAX_LENGTH, MESSAGE, PATTERN } from '../military/employee-rules.js';
-import type { MaritalStatus, FamilyRelation, ChangeType } from '../shared/interfaces/dictionary.interface.js';
+import type {
+  MaritalStatus,
+  FamilyRelation,
+  ChangeType,
+  CompositionKey,
+} from '../shared/interfaces/dictionary.interface.js';
+import {
+  CUSTOM_RANK_COMPOSITIONS,
+  isConscriptRank,
+  isOfficerRank,
+  RANK_CODES,
+  RANK_OTHER_CODE,
+} from '../military/ranks.js';
 import { DateField } from '../common/validators/validators.js';
 import { EmployeeStr } from './utils/employee-dto.utils.js';
 import { FAMILY_RELATIONS } from './employees.constants.js';
 import { PastDate } from '../common/validators/validators.js';
-import { Pattern } from '../common/validators/validators.js';
+import { Pattern, PhoneField } from '../common/validators/validators.js';
 import { passportType } from './utils/employee-dto.utils.js';
 import { rankOf } from './utils/employee-dto.utils.js';
 import { MARITAL_STATUS_CODES } from './employees.constants.js';
@@ -102,6 +113,14 @@ export class EmployeeEducationDto {
 export class ChangeMetaDto {
   @IsOptional() @IsIsoDate() effectiveDate?: string;
   @EmployeeStr('changeBasis') basis?: string;
+  /** false — record the change, but do not queue a notice to the TCK about it. */
+  @IsOptional() @IsBoolean() notify?: boolean;
+}
+
+/** Fill in the TCK of the employees whose military document was issued by it. */
+export class AssignTckDto {
+  @IsUUID('4', { message: 'Оберіть ТЦК' }) tckId: string;
+  @IsArray() @ArrayMaxSize(1000) @IsUUID('4', { each: true }) employeeIds: string[];
 }
 
 export class CreateEmployeeDto {
@@ -123,7 +142,7 @@ export class CreateEmployeeDto {
   @EmployeeStr('middleName') @Pattern(PATTERN.name, MESSAGE.name) middleName?: string;
   @EmployeeStr('rnokpp') @Pattern(PATTERN.rnokpp, MESSAGE.rnokpp) rnokpp?: string;
   @PastDate() birthDate?: string | null;
-  @EmployeeStr('phone') @Pattern(PATTERN.phone, MESSAGE.phone) phone?: string;
+  @PhoneField() phone?: string;
   @EmployeeStr('email') @Pattern(PATTERN.email, MESSAGE.email) email?: string;
   @EmployeeStr('registeredAddress') registeredAddress?: string;
   @EmployeeStr('actualAddress') actualAddress?: string;
@@ -219,25 +238,47 @@ export class CreateEmployeeDto {
   @EmployeeStr('dismissalOrderNumber') dismissalOrderNumber?: string;
   @DateField() dismissalOrderDate?: string | null;
 
+  /** «Водій (оператор, машиніст)» — the statement of the military transport duty counts them. */
+  @IsOptional() @IsBoolean({ message: 'Вкажіть, чи працівник водій (оператор, машиніст)' }) isDriver?: boolean;
+
   @IsOptional() @IsBoolean() militaryRegistered?: boolean;
   @EmployeeStr('registryNumber') @Pattern(PATTERN.registryNumber, MESSAGE.registryNumber) registryNumber?: string;
 
   @IsOptional()
   @ValidateIf((o: CreateEmployeeDto) => o.rankCode !== null)
   @IsInt({ message: 'Невідоме звання' })
-  @Min(0, { message: 'Невідоме звання' })
-  @Max(22, { message: 'Невідоме звання' })
+  @IsIn(RANK_CODES, { message: 'Невідоме звання' })
   rankCode?: number | null;
+
+  /** «Інше звання»: the title as written in the document — required with that rank, cleared with any other. */
+  @ValidateIf((o: CreateEmployeeDto) => o.rankCode === RANK_OTHER_CODE)
+  @ValidateBy({
+    name: 'rankCustom',
+    validator: {
+      validate: (v: unknown) => typeof v === 'string' && !!v.trim() && v.trim().length <= MAX_LENGTH.rankCustom,
+      defaultMessage: (args) =>
+        typeof args?.value === 'string' && args.value.trim().length > MAX_LENGTH.rankCustom
+          ? MESSAGE.tooLong(MAX_LENGTH.rankCustom)
+          : 'Вкажіть звання, як у документі',
+    },
+  })
+  rankCustom?: string | null;
+
+  /** «Інше звання»: its composition — required with that rank, cleared with any other. */
+  @ValidateIf((o: CreateEmployeeDto) => o.rankCode === RANK_OTHER_CODE)
+  @IsIn(CUSTOM_RANK_COMPOSITIONS, { message: 'Оберіть склад' })
+  rankCustomComposition?: CompositionKey | null;
 
   @IsOptional() @IsBoolean() navy?: boolean;
   @EmployeeStr('vos')
   @Rule((v: string, dto) => {
     const r = rankOf(dto);
-    return r === null || r === undefined || r < 12 || PATTERN.vosOfficer.test(v);
+    return !r || !isOfficerRank(r) || PATTERN.vosOfficer.test(v);
   }, MESSAGE.vosOfficer)
   @Rule((v: string, dto) => {
     const r = rankOf(dto);
-    return r === null || r === undefined || r === 0 || r >= 12 || PATTERN.vosOther.test(v);
+    // a longer VOS of a soldier / sergeant is accepted and cut to its first 3 characters on save
+    return !r || isConscriptRank(r) || isOfficerRank(r) || PATTERN.vosOther.test(v);
   }, MESSAGE.vosOther)
   vos?: string;
   @EmployeeStr('trainingProfile') trainingProfile?: string;
@@ -259,6 +300,11 @@ export class CreateEmployeeDto {
   tckId?: string | null;
 
   @PastDate() tckRegisteredAt?: string | null;
+
+  /** The legal entity (employer); may be omitted when there is only one. */
+  @IsOptional()
+  @IsUUID('all', { message: 'Оберіть юридичну особу' })
+  legalEntityId?: string;
   @EmployeeStr('fitness') fitness?: string;
   @EmployeeStr('fitnessBasis') fitnessBasis?: string;
   @PastDate() fitnessDate?: string | null;
@@ -285,6 +331,8 @@ export class CreateEmployeeDto {
   @DateField() deferralUntil?: string | null;
   /** Deferral «до завершення мобілізації» instead of a date. */
   @IsOptional() @IsBoolean() deferralUntilMobilizationEnd?: boolean;
+  /** Works part-time — not counted in the reservation quota (only with a deferral). */
+  @IsOptional() @IsBoolean() partTimeNotInQuota?: boolean;
   @EmployeeStr('reserveTeamNumber') reserveTeamNumber?: string;
   @PastDate() mobilizationOrderDate?: string | null;
   @EmployeeStr('militaryServiceInfo') militaryServiceInfo?: string;
@@ -323,6 +371,7 @@ export class EmployeeQueryDto {
   @IsOptional() @IsIn(['G1', 'G1R', 'G2', 'G2R', 'G3', 'G3R', 'G4', 'G4R', 'NONE']) group?: string;
   @IsOptional() @IsIn(['LIABLE', 'RESERVIST', 'CONSCRIPT']) category?: string;
   @IsOptional() @IsUUID() tckId?: string;
+  @IsOptional() @IsUUID() legalEntityId?: string;
   @IsOptional() @IsIn(['true', 'false']) withWarnings?: string;
   @IsOptional() @IsIsoDate() date?: string;
 }

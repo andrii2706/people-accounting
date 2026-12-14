@@ -1,0 +1,41 @@
+<ol class="space-y-1.5" [attr.aria-label]="ariaLabel() || null">
+  @for (item of items(); track item.value; let i = $index, first = $first, last = $last) {
+    <li
+      class="flex cursor-grab items-center gap-2 rounded-lg border bg-surface px-2 py-1.5 text-sm transition-colors select-none active:cursor-grabbing"
+      [class]="
+        over() === i && dragging() !== i
+          ? 'border-brand-600 bg-brand-600/5'
+          : dragging() === i
+            ? 'border-line opacity-50'
+            : 'border-line'
+      "
+      draggable="true"
+      (dragstart)="start($event, i)"
+      (dragover)="enter($event, i)"
+      (dragenter)="enter($event, i)"
+      (drop)="drop($event, i)"
+      (dragend)="end()"
+    >
+      <ui-icon name="grip" [size]="16" class="text-muted" />
+      <span class="w-5 text-xs text-muted tabular-nums">{{ i + 1 }}.</span>
+      <span class="flex-1">{{ item.label }}</span>
+      <ui-icon-button
+        type="button"
+        [disabled]="first"
+        [label]="'Вище: ' + item.label"
+        (click)="move(i, i - 1)"
+        buttonClass="disabled:cursor-default disabled:opacity-30"
+      >
+        <ui-icon name="chevronDown" [size]="16" class="rotate-180" />
+      </ui-icon-button>
+      <ui-icon-button
+        icon="chevronDown"
+        type="button"
+        [disabled]="last"
+        [label]="'Нижче: ' + item.label"
+        (click)="move(i, i + 1)"
+        buttonClass="disabled:cursor-default disabled:opacity-30"
+      />
+    </li>
+  }
+</ol>

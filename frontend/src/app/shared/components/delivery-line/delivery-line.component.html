@@ -1,0 +1,23 @@
+@let l = letter();
+@if (state() !== 'draft' && !l.external) {
+  <p class="text-xs text-muted">
+    передано {{ l.sentAt | uaDate }}{{ method() ? ' · ' + method() : '' }}
+  </p>
+}
+@switch (state()) {
+  @case ('received') {
+    <p class="flex items-center gap-1 text-xs font-medium text-ok">
+      <ui-icon name="check" [size]="14" /> отримано ТЦК: {{ received() }}
+    </p>
+  }
+  @case ('proof') {
+    <p class="flex items-center gap-1 text-xs text-muted">
+      <ui-icon name="paperclip" [size]="14" /> є підтвердження відправлення ({{ l.proofCount }})
+    </p>
+  }
+  @case ('sent') {
+    @if (!l.external) {
+      <p class="text-xs text-warning">немає підтвердження отримання</p>
+    }
+  }
+}

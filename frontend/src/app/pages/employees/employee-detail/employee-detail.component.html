@@ -2,7 +2,7 @@
   <a
     routerLink="/employees"
     class="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
-    ><app-icon name="arrowLeft" [size]="16" /> Усі працівники</a
+    ><ui-icon name="arrowLeft" [size]="16" /> Усі працівники</a
   >
 
   <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -14,12 +14,12 @@
           [title]="dict.groupTitle(e.derived.listGroup)"
         />
         @if (e.dismissalDate) {
-          <span class="rounded-full bg-[#fbe9e7] px-2 py-0.5 text-xs font-medium text-danger"
+          <span class="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger"
             >звільнений {{ e.dismissalDate | uaDate }}</span
           >
         }
         @if (e.derived.mobilized) {
-          <span class="rounded-full bg-[#e6eef7] px-2 py-0.5 text-xs font-medium text-info"
+          <span class="rounded-full bg-info/10 px-2 py-0.5 text-xs font-medium text-info"
             >мобілізований</span
           >
         }
@@ -30,46 +30,131 @@
         }
       </div>
       <h1 class="text-2xl font-semibold tracking-tight">{{ e.derived.fullName }}</h1>
-      <p class="mt-1 text-sm text-muted">
-        {{ e.position || 'посада не вказана' }}
-        @if (e.derived.rankTitle) {
-          · {{ e.derived.rankTitle }}
+      <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        <span>
+          {{ e.position || 'посада не вказана' }}
+          @if (e.derived.rankTitle) {
+            · {{ e.derived.rankTitle }}
+          }
+        </span>
+        @if (e.personnelNumber) {
+          <span
+            class="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700 tabular-nums"
+            >таб. № {{ e.personnelNumber }}</span
+          >
         }
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
       @if (extractUrl(); as url) {
-        <a class="btn btn-secondary" [href]="url" download
-          ><app-icon name="download" /> Витяг зі списків</a
+        <a uiButton="secondary" [href]="url" download
+          ><ui-icon name="download" /> Витяг зі списків</a
         >
       }
       <a
-        [routerLink]="['/employees', 'new']"
-        [queryParams]="{ copy: e.id }"
-        class="btn btn-secondary cursor-pointer"
-        title="Нова картка з тією ж посадою, званням, ВОС і ТЦК"
-        ><app-icon name="copy" /> Копіювати</a
+        uiButton="secondary"
+        [routerLink]="['/employees', e.id, 'history']"
+        title="Якими були дані картки на обрану дату; повернення попередніх даних"
+        ><ui-icon name="clock" /> Дані на дату</a
       >
-      <a [routerLink]="['/employees', e.id, 'edit']" class="btn btn-primary"
-        ><app-icon name="edit" /> Редагувати</a
-      >
+      @if (auth.canEdit()) {
+        <a
+          uiButton="secondary"
+          [routerLink]="['/employees', 'new']"
+          [queryParams]="{ copy: e.id }"
+          title="Нова картка з тією ж посадою, званням, ВОС і ТЦК"
+          ><ui-icon name="copy" /> Копіювати</a
+        >
+        <a uiButton="primary" [routerLink]="['/employees', e.id, 'edit']"
+          ><ui-icon name="edit" /> Редагувати</a
+        >
+      }
     </div>
   </header>
 
+  <section class="card mb-6 overflow-x-auto" aria-labelledby="staff-notices-title">
+    <header class="px-5 pt-5 pb-2">
+      <h2 id="staff-notices-title" class="font-semibold">
+        Повідомлення до ТЦК про прийняття, переведення, звільнення
+      </h2>
+      <p class="mt-1 text-sm text-muted">
+        Номер і дата повідомлення потрапляють у графу 18 списків і витягів.
+      </p>
+    </header>
+    @if (staffNotices().length) {
+      <table class="table-base">
+        <thead>
+          <tr>
+            <th>Подія</th>
+            <th title="Дата події">Дата</th>
+            <th title="Повідомлення до ТЦК: вихідний номер і дата">Повідомлення</th>
+            <th class="w-12"><span class="sr-only">Дії</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of staffNotices(); track r.key) {
+            <tr>
+              <td class="min-w-48">
+                <p class="font-medium">{{ r.title }}</p>
+                @if (r.detail) {
+                  <p class="text-xs text-muted">{{ r.detail }}</p>
+                }
+              </td>
+              <td class="whitespace-nowrap tabular-nums">{{ r.date | uaDate }}</td>
+              <td>
+                @for (n of r.notices; track n.id) {
+                  <div class="py-0.5">
+                    <p class="flex flex-wrap items-center gap-x-2 whitespace-nowrap">
+                      <a
+                        [routerLink]="['/letters', n.letter.id]"
+                        class="text-brand-600 hover:underline"
+                        >вих. № {{ n.letter.number }} від {{ n.letter.date | uaDate }}</a
+                      >
+                      <app-letter-status [status]="n.letter.status" />
+                    </p>
+                    <app-delivery-line [letter]="n.letter" />
+                  </div>
+                } @empty {
+                  <span
+                    class="text-sm"
+                    [class]="r.overdue ? 'font-medium text-danger' : 'text-warning'"
+                  >
+                    {{ r.overdue ? 'не внесено, строк минув' : 'не внесено' }}
+                  </span>
+                }
+              </td>
+              <td class="text-right">
+                @let actions = staffNoticeActions(r);
+                @if (actions.length) {
+                  <ui-menu [actions]="actions" [label]="'Дії: ' + r.title" />
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="px-5 pb-5 text-sm text-muted">Дата прийняття не вказана — заповніть її в картці.</p>
+    }
+  </section>
+
   @if (pendingChanges().length) {
-    <section class="mb-6 rounded-xl border border-warning/40 bg-[#fdf9f2] p-5">
+    <section class="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-5">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 class="flex items-center gap-2 font-semibold text-warning">
-          <app-icon name="bell" /> Не повідомлено ТЦК: {{ pendingChanges().length }}
+          <ui-icon name="bell" /> Не повідомлено ТЦК: {{ pendingChanges().length }}
         </h2>
-        <button
-          type="button"
-          class="btn btn-primary cursor-pointer"
-          [disabled]="busy()"
-          (click)="createNotice()"
-        >
-          <app-icon name="file" /> Сформувати повідомлення (Дод. 4)
-        </button>
+        @if (auth.canEdit()) {
+          <ui-button
+            variant="primary"
+            [busy]="busy()"
+            [disabled]="busy()"
+            (click)="createNotice()"
+            icon="file"
+          >
+            Сформувати повідомлення (Дод. 4)
+          </ui-button>
+        }
       </div>
       <ul class="divide-y divide-warning/15">
         @for (c of pendingChanges(); track c.id) {
@@ -92,14 +177,16 @@
                 }
               </p>
             </div>
-            <button
-              type="button"
-              class="btn btn-ghost py-1 text-xs cursor-pointer"
-              (click)="skipChange(c.id)"
-              title="Не включати в повідомлення"
-            >
-              Не повідомляти
-            </button>
+            @if (auth.canEdit()) {
+              <ui-button
+                variant="ghost"
+                size="sm"
+                (click)="skipChange(c.id)"
+                title="Не включати в повідомлення"
+              >
+                Не повідомляти
+              </ui-button>
+            }
           </li>
         }
       </ul>
@@ -119,17 +206,76 @@
         <dl class="space-y-2.5 text-sm">
           @for (row of s.rows; track row.label) {
             <div>
-              <dt class="text-xs text-muted">{{ row.label }}</dt>
-              <dd class="break-words whitespace-pre-line" [class.text-muted]="!row.value">
-                {{ row.value || '—' }}
+              <dt class="flex items-start justify-between gap-2 text-xs text-muted">
+                <span>{{ row.label }}</span>
+                @if (row.action; as a) {
+                  <button
+                    type="button"
+                    class="-mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-[13px] font-semibold text-brand-700 hover:underline"
+                    (click)="openDialog(a.dialog)"
+                  >
+                    <ui-icon name="edit" [size]="13" /> {{ a.label }}
+                  </button>
+                }
+              </dt>
+              <dd>
+                <span class="flex items-start justify-between gap-3">
+                  @if (row.link && row.value) {
+                    <a
+                      class="min-w-0 break-words text-brand-600 hover:underline"
+                      [routerLink]="row.link.path"
+                      [queryParams]="row.link.queryParams"
+                      >{{ row.value }}</a
+                    >
+                  } @else {
+                    <span
+                      class="min-w-0 break-words whitespace-pre-line"
+                      [class.text-muted]="!row.value || row.muted"
+                      >{{ row.value || '—' }}</span
+                    >
+                  }
+                  @if (row.since) {
+                    <span class="shrink-0 text-xs whitespace-nowrap text-muted tabular-nums">{{
+                      row.since
+                    }}</span>
+                  }
+                </span>
+                @if (row.note) {
+                  <span class="mt-0.5 block text-xs text-muted">{{ row.note }}</span>
+                }
+                @if (row.earlier?.length) {
+                  <ul
+                    class="mt-1.5 space-y-0.5 rounded-lg bg-sunken px-2.5 py-1.5 text-xs text-muted"
+                  >
+                    @for (line of row.earlier; track line) {
+                      <li>{{ line }}</li>
+                    }
+                  </ul>
+                }
               </dd>
             </div>
           }
         </dl>
+        @if (s.title === 'Особиста інформація' && contactHistory().length) {
+          <button
+            type="button"
+            class="mt-3 inline-flex cursor-pointer items-center gap-1.5 text-sm text-brand-700 hover:underline"
+            [attr.aria-expanded]="showContactHistory()"
+            (click)="showContactHistory.set(!showContactHistory())"
+          >
+            <ui-icon name="clock" [size]="14" /> Історія контактів, адрес і паспорта ·
+            {{ contactHistory().length }}
+          </button>
+          @if (showContactHistory()) {
+            <ul class="mt-2 space-y-1 text-xs text-muted">
+              @for (line of contactHistory(); track $index) {
+                <li class="break-words">{{ line }}</li>
+              }
+            </ul>
+          }
+        }
         @if (s.title === 'Особиста інформація' && e.familyMembers.length) {
-          <h3 class="mt-4 mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
-            Члени сім’ї
-          </h3>
+          <h3 class="mt-4 mb-2 text-xs font-semibold text-muted">Члени сім’ї</h3>
           <ul class="space-y-1 text-sm">
             @for (m of e.familyMembers; track m.id) {
               <li>
@@ -152,24 +298,30 @@
       <thead>
         <tr>
           <th>Зміна</th>
-          <th>Нове значення</th>
+          <th title="Нове значення">Значення</th>
           <th>Діє з</th>
           <th>Підстава</th>
-          <th>Повідомлення</th>
+          <th title="Повідомлення до ТЦК">Повідомлення</th>
         </tr>
       </thead>
       <tbody>
         @for (c of e.changes; track c.id) {
           <tr>
             <td class="font-medium whitespace-nowrap">{{ c.typeLabel }}</td>
-            <td class="max-w-[320px] text-muted">{{ c.newValue || '—' }}</td>
+            <td class="max-w-[320px] text-muted">
+              <span class="line-clamp-2 break-words" [title]="c.newValue">{{
+                c.newValue || '—'
+              }}</span>
+            </td>
             <td class="whitespace-nowrap tabular-nums">{{ c.effectiveDate | uaDate }}</td>
-            <td class="max-w-[260px] text-muted">{{ c.basis || '—' }}</td>
+            <td class="max-w-[260px] text-xs text-muted">
+              <span class="line-clamp-2 break-words" [title]="c.basis">{{ c.basis || '—' }}</span>
+            </td>
             <td>
               @if (c.letter) {
                 <a
                   [routerLink]="['/letters', c.letter.id]"
-                  class="mr-2 text-brand-600 hover:underline"
+                  class="mr-2 whitespace-nowrap text-brand-600 hover:underline"
                   >вих. № {{ c.letter.number }}</a
                 >
                 <app-letter-status [status]="c.letter.status" />
@@ -190,22 +342,38 @@
   </section>
 
   <section class="card mt-6 overflow-x-auto">
-    <h2 class="px-5 pt-5 pb-3 font-semibold">Повідомлення до ТЦК</h2>
+    <header class="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3">
+      <h2 class="font-semibold">Повідомлення до ТЦК</h2>
+      @if (!externalOpen() && auth.canEdit()) {
+        <ui-button
+          variant="ghost"
+          size="sm"
+          title="Повідомлення, надіслане до ТЦК ще до системи: номер і дата — як на папері"
+          (click)="openExternal()"
+          icon="plus"
+        >
+          Додати старе повідомлення
+        </ui-button>
+      }
+    </header>
     <table class="table-base">
       <thead>
         <tr>
-          <th>№ повідомлення</th>
           <th>Зміна</th>
           <th>Діє з</th>
-          <th>Лист</th>
-          <th></th>
+          <th title="Вихідний лист до ТЦК">Лист</th>
+          <th class="w-12"><span class="sr-only">Дії</span></th>
         </tr>
       </thead>
       <tbody>
         @for (n of notices(); track n.id) {
           <tr>
-            <td class="font-mono font-semibold whitespace-nowrap">{{ n.number }}</td>
-            <td class="font-medium">{{ n.typeLabel }}</td>
+            <td class="font-medium">
+              {{ n.typeLabel }}
+              @if (n.letter.external) {
+                <p class="text-xs font-normal text-muted">внесено вручну</p>
+              }
+            </td>
             <td class="whitespace-nowrap tabular-nums">{{ n.effectiveDate | uaDate }}</td>
             <td class="whitespace-nowrap">
               <a
@@ -214,20 +382,18 @@
                 >вих. № {{ n.letter.number }} від {{ n.letter.date | uaDate }}</a
               >
               <app-letter-status [status]="n.letter.status" />
+              <app-delivery-line [letter]="n.letter" />
             </td>
             <td class="text-right">
-              <a
-                class="btn btn-ghost px-2"
-                [href]="lettersService.noticeDocxUrl(n.id)"
-                download
-                title="Повідомлення (Додаток 4) .docx"
-                ><app-icon name="download"
-              /></a>
+              @let actions = noticeActions(n);
+              @if (actions.length) {
+                <ui-menu [actions]="actions" [label]="'Дії: лист № ' + n.letter.number" />
+              }
             </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="py-8 text-center text-sm text-muted">
+            <td colspan="4" class="py-8 text-center text-sm text-muted">
               Повідомлень до ТЦК ще не формували
             </td>
           </tr>
@@ -237,14 +403,9 @@
   </section>
 
   <section class="mt-6">
-    <button
-      type="button"
-      class="btn btn-ghost px-0 cursor-pointer"
-      (click)="showAudit.set(!showAudit())"
-    >
-      <app-icon name="clock" />
+    <ui-button class="-ml-3.5" variant="ghost" (click)="showAudit.set(!showAudit())" icon="clock">
       {{ showAudit() ? 'Сховати історію змін' : 'Історія змін картки (хто, коли, що змінив)' }}
-    </button>
+    </ui-button>
     @if (showAudit()) {
       <div class="card mt-2 divide-y divide-line">
         @for (a of audit.value(); track a.id) {
@@ -272,6 +433,15 @@
                 }
               </ul>
             }
+            @if (a.versionId) {
+              <a
+                class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"
+                [routerLink]="['/employees', e.id, 'history']"
+                [queryParams]="{ version: a.versionId }"
+                ><ui-icon name="eye" [size]="14" /> Версія № {{ a.versionNumber }}: відкрити,
+                порівняти{{ auth.canEdit() ? ', повернути' : '' }}</a
+              >
+            }
           </div>
         } @empty {
           <p class="px-5 py-4 text-sm text-muted">
@@ -282,11 +452,121 @@
     }
   </section>
 
-  @if (auth.isAdmin()) {
-    <div class="mt-10 border-t border-line pt-4">
-      <button type="button" class="btn btn-danger cursor-pointer" (click)="remove()">
-        Видалити картку
-      </button>
+  <app-contacts-dialog
+    [employee]="e"
+    [open]="dialog() === 'contacts'"
+    (closed)="dialog.set(null)"
+    (saved)="dialogSaved()"
+  />
+  <app-passport-dialog
+    [employee]="e"
+    [open]="dialog() === 'passport'"
+    (closed)="dialog.set(null)"
+    (saved)="dialogSaved()"
+  />
+  <app-tck-dialog
+    [employee]="e"
+    [open]="dialog() === 'tck'"
+    (closed)="dialog.set(null)"
+    (saved)="dialogSaved()"
+  />
+  @if (externalOpen()) {
+    <div
+      class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
+      (click)="closeOnBackdrop($event)"
+    >
+      <form
+        class="card grid max-h-[90vh] w-full max-w-2xl gap-3 overflow-y-auto p-5 sm:p-6 md:grid-cols-3"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="external-title"
+        (keydown.escape)="externalOpen.set(false)"
+        (submit)="saveExternal($event)"
+        novalidate
+      >
+        <h2 id="external-title" class="text-lg font-semibold md:col-span-3">
+          {{ externalTitle() }}
+        </h2>
+        <p class="text-xs text-muted md:col-span-3">
+          Повідомлення вже надіслали до ТЦК (поштою, нарочно, через Дію). Внесіть його вихідний
+          номер і дату — як на папері. Повідомлення про прийняття, переведення і звільнення
+          потрапить у графу 18 списків і витягів, а зміна піде з черги.
+        </p>
+        <ui-form-field
+          label="Вихідний № повідомлення"
+          [required]="true"
+          [field]="externalForm.number"
+        >
+          <input class="input font-mono" autofocus [formField]="externalForm.number" />
+        </ui-form-field>
+        <ui-form-field label="Дата повідомлення" [required]="true" [field]="externalForm.date">
+          <ui-date-input [formField]="externalForm.date" ariaLabel="Дата повідомлення" />
+        </ui-form-field>
+        <ui-form-field label="Про що повідомляли">
+          <ui-select
+            ariaLabel="Тип повідомлення"
+            [options]="externalTypes"
+            [value]="externalModel().changeType"
+            (valueChange)="setExternalType($event)"
+          />
+        </ui-form-field>
+        <ui-form-field
+          label="Дата зміни"
+          hint="Наказ / подія; без неї — дата листа"
+          [field]="externalForm.effectiveDate"
+        >
+          <ui-date-input [formField]="externalForm.effectiveDate" ariaLabel="Дата зміни" />
+        </ui-form-field>
+        <ui-form-field class="md:col-span-2" label="ТЦК та СП" [field]="externalForm.tckId">
+          <ui-select
+            [clearable]="true"
+            ariaLabel="ТЦК"
+            placeholder="ТЦК працівника"
+            [options]="tckOptions()"
+            [formField]="externalForm.tckId"
+          />
+        </ui-form-field>
+        <ui-form-field
+          class="md:col-span-3"
+          label="Зміст"
+          hint="Коротко, напр. «про прийняття на посаду інженера»"
+          [field]="externalForm.description"
+        >
+          <input class="input" [formField]="externalForm.description" />
+        </ui-form-field>
+        @if (pendingChanges().length) {
+          <fieldset class="md:col-span-3">
+            <legend class="mb-1 text-sm font-medium">Що з черги вже повідомлено цим листом</legend>
+            <div class="flex flex-col gap-1">
+              @for (c of pendingChanges(); track c.id) {
+                <label class="flex cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    class="size-4 cursor-pointer accent-brand-600"
+                    [checked]="coveredChanges().has(c.id)"
+                    (change)="toggleCovered(c.id)"
+                  />
+                  {{ c.typeLabel }} · з {{ c.effectiveDate | uaDate }}
+                  @if (c.newValue) {
+                    <span class="text-muted">— {{ c.newValue }}</span>
+                  }
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
+        <div class="flex gap-2 md:col-span-3">
+          <ui-button
+            variant="primary"
+            [busy]="externalForm().submitting()"
+            type="submit"
+            [disabled]="externalForm().submitting()"
+          >
+            Внести повідомлення
+          </ui-button>
+          <ui-button variant="ghost" (click)="externalOpen.set(false)"> Скасувати </ui-button>
+        </div>
+      </form>
     </div>
   }
 }

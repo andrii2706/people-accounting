@@ -1,29 +1,37 @@
-<app-page-header
+<ui-page-header
   eyebrow="Налаштування"
   title="Користувачі"
-  subtitle="Доступ до персональних даних мають лише облікові записи зі списку. Усі дії записуються в журнал."
+  [subtitle]="
+    auth.isAdmin()
+      ? 'Усі облікові записи. Кожен, крім головного адміністратора, бачить лише свою юрособу. Усі дії записуються в журнал.'
+      : 'Облікові записи вашої юрособи. Адміністратора юрособи призначає головний адміністратор. Усі дії записуються в журнал.'
+  "
 >
-  <a routerLink="/settings" class="btn btn-ghost"><app-icon name="arrowLeft" /> Назад</a>
-</app-page-header>
+  <a uiButton="ghost" routerLink="/settings"><ui-icon name="arrowLeft" /> Назад</a>
+</ui-page-header>
 
 @if (issuedPassword(); as issued) {
-  <section class="mb-6 rounded-xl border border-warning/40 bg-[#fdf9f2] p-5" role="alert">
+  <section class="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-5" role="alert">
     <p class="font-semibold text-warning">Тимчасовий пароль для «{{ issued.user }}»</p>
     <p class="mt-1 text-sm text-muted">
-      Показується лише зараз. Передайте його особисто або телефоном, не електронною поштою.
-      Користувач змінить його при першому вході.
+      @if (issued.mailedTo) {
+        Лист з паролем надіслано на <b>{{ issued.mailedTo }}</b
+        >. Тут пароль показується лише зараз — на випадок, якщо лист не дійде.
+      } @else {
+        Пошту для доступів не налаштовано — лист не надіслано. Пароль показується лише зараз:
+        передайте його особисто або телефоном.
+      }
+      @if (issued.expiresAt) {
+        Діє до {{ issued.expiresAt | uaDateTime }}; при першому вході користувач змінить пароль.
+      }
     </p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       <code
         class="rounded-lg border border-line bg-surface px-3 py-2 font-mono text-base tracking-wider"
         >{{ issued.password }}</code
       >
-      <button type="button" class="btn btn-secondary cursor-pointer" (click)="copyPassword()">
-        Копіювати
-      </button>
-      <button type="button" class="btn btn-ghost cursor-pointer" (click)="issuedPassword.set(null)">
-        Сховати
-      </button>
+      <ui-button (click)="copyPassword()"> Копіювати </ui-button>
+      <ui-button variant="ghost" (click)="issuedPassword.set(null)"> Сховати </ui-button>
     </div>
   </section>
 }
@@ -34,30 +42,124 @@
       <thead>
         <tr>
           <th>Користувач</th>
+          @if (auth.isAdmin()) {
+            <th>Юрособа</th>
+          }
           <th>Роль</th>
-          <th>Останній вхід</th>
+          <th [title]="cols.lastLogin.full">{{ cols.lastLogin.short }}</th>
           <th>Стан</th>
-          <th title="Нагадування на пошту">Листи</th>
-          <th class="text-right">Дії</th>
+          <th [title]="cols.notify.full">{{ cols.notify.short }}</th>
+          <th class="w-12"><span class="sr-only">Дії</span></th>
         </tr>
       </thead>
       <tbody>
         @for (u of users(); track u.id) {
           <tr>
             <td>
-              <p class="font-medium">{{ u.fullName }}</p>
-              <p class="text-xs text-muted">{{ u.email }}</p>
+              @if (editModel().id === u.id) {
+                <form class="w-64 space-y-2" (submit)="saveEdit($event, u)" novalidate>
+                  <ui-form-field label="Ім’я та прізвище" [field]="editForm.fullName">
+                    <input class="input" [formField]="editForm.fullName" />
+                  </ui-form-field>
+                  <ui-form-field
+                    label="Email для входу"
+                    hint="Після зміни — вхід з новою адресою"
+                    [field]="editForm.email"
+                  >
+                    <input
+                      class="input"
+                      type="email"
+                      autocomplete="off"
+                      [formField]="editForm.email"
+                    />
+                  </ui-form-field>
+                  <div class="flex gap-2">
+                    <ui-button
+                      variant="primary"
+                      size="sm"
+                      [busy]="editForm().submitting()"
+                      type="submit"
+                      [disabled]="editForm().submitting()"
+                    >
+                      Зберегти
+                    </ui-button>
+                    <ui-button variant="ghost" size="sm" (click)="cancelEdit()">
+                      Скасувати
+                    </ui-button>
+                  </div>
+                </form>
+              } @else {
+                <p class="font-medium">{{ u.fullName }}</p>
+                <p class="text-xs text-muted">{{ u.email }}</p>
+                @if (!canManage(u)) {
+                  <p class="text-xs text-muted">керує головний адміністратор</p>
+                }
+              }
             </td>
+            @if (auth.isAdmin()) {
+              <td>
+                @if (u.role === 'ADMIN') {
+                  <span class="text-sm text-muted">усі юрособи</span>
+                } @else {
+                  <ui-select
+                    class="w-48"
+                    ariaLabel="Юридична особа"
+                    placeholder="не прив’язано"
+                    [clearable]="u.role === 'DIRECTOR'"
+                    [options]="entityOptions()"
+                    [value]="u.legalEntityId ?? ''"
+                    (valueChange)="setEntity(u, $any($event))"
+                  />
+                }
+              </td>
+            }
             <td>
-              <app-select
-                class="w-44"
-                ariaLabel="Роль"
-                [clearable]="false"
-                [options]="roleOptions"
-                [value]="u.role"
-                [disabled]="u.id === auth.user()?.id"
-                (valueChange)="setRole(u, $any($event))"
-              />
+              @if (canManage(u)) {
+                <ui-select
+                  class="w-48"
+                  ariaLabel="Роль"
+                  [options]="roleOptions()"
+                  [value]="u.role"
+                  [disabled]="u.id === auth.user()?.id"
+                  (valueChange)="setRole(u, $any($event))"
+                />
+              } @else {
+                <span class="text-sm">{{ roleLabel(u.role) }}</span>
+              }
+              @if (modulesEdit().id === u.id) {
+                <fieldset class="mt-2 w-56 space-y-1.5 rounded-lg border border-line p-2.5">
+                  <legend class="px-1 text-xs font-medium text-muted">Модулі</legend>
+                  @for (a of apps; track a.id) {
+                    <label class="flex cursor-pointer items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        class="size-4 cursor-pointer accent-brand-600"
+                        [checked]="modulesEdit().modules.includes(a.id)"
+                        [disabled]="a.id === 'oblik' && u.id === auth.user()?.id"
+                        (change)="toggleEditModule(a.id)"
+                      />
+                      <span>{{ a.title }}</span>
+                      @if (!a.ready) {
+                        <span class="text-xs text-muted">незабаром</span>
+                      }
+                    </label>
+                  }
+                  <div class="flex gap-2 pt-1">
+                    <ui-button variant="primary" size="sm" (click)="saveModules(u)">
+                      Зберегти
+                    </ui-button>
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="modulesEdit.set({ id: '', modules: [] })"
+                    >
+                      Скасувати
+                    </ui-button>
+                  </div>
+                </fieldset>
+              } @else {
+                <p class="mt-1 text-xs text-muted">{{ modulesLabel(u) }}</p>
+              }
             </td>
             <td class="text-sm whitespace-nowrap text-muted">
               {{ u.lastLoginAt | uaDateTime: 'ще не входив' }}
@@ -65,60 +167,71 @@
             <td class="space-y-1">
               @if (!u.isActive) {
                 <span
-                  class="inline-flex rounded-full bg-[#fbe9e7] px-2 py-0.5 text-xs font-medium text-danger"
+                  class="inline-flex rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger"
                   >заблокований</span
                 >
               } @else if (lockedIds().has(u.id)) {
                 <span
-                  class="inline-flex rounded-full bg-[#f6ecdf] px-2 py-0.5 text-xs font-medium text-warning"
+                  class="inline-flex rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning"
                   >вхід тимчасово заблоковано</span
                 >
               } @else {
                 <span
-                  class="inline-flex rounded-full bg-[#e3f1e5] px-2 py-0.5 text-xs font-medium text-ok"
+                  class="inline-flex rounded-full bg-ok/10 px-2 py-0.5 text-xs font-medium text-ok"
                   >активний</span
                 >
               }
+              <p
+                class="text-xs"
+                [class.text-ok]="u.mfaEnabledAt"
+                [class.text-muted]="!u.mfaEnabledAt"
+              >
+                {{ u.mfaEnabledAt ? 'вхід з кодом' : 'код ще не налаштовано' }}
+              </p>
               @if (u.mustChangePassword) {
-                <p class="text-xs text-muted">тимчасовий пароль</p>
+                @if (expired(u)) {
+                  <p
+                    class="text-xs font-medium text-warning"
+                    title="Старий пароль не діє — натисніть «Скинути пароль»"
+                  >
+                    тимчасовий пароль прострочено
+                  </p>
+                } @else if (u.temporaryPasswordExpiresAt) {
+                  <p class="text-xs text-muted">
+                    тимчасовий пароль до {{ u.temporaryPasswordExpiresAt | uaDateTime }}
+                  </p>
+                } @else {
+                  <p class="text-xs text-muted">має змінити пароль</p>
+                }
+              } @else if (u.passwordChangedAt) {
+                <p class="text-xs text-muted">
+                  пароль змінено {{ u.passwordChangedAt | uaDateTime }}
+                </p>
               }
             </td>
             <td>
-              <input
-                type="checkbox"
-                class="size-4 accent-brand-600"
-                [attr.aria-label]="'Нагадування на пошту для ' + u.fullName"
-                [checked]="u.notify ?? true"
-                [disabled]="!u.isActive"
-                (change)="setNotify(u, $any($event.target).checked)"
-              />
-            </td>
-            <td class="text-right whitespace-nowrap">
-              @if (lockedIds().has(u.id)) {
-                <button
-                  type="button"
-                  class="btn btn-ghost py-1 text-xs cursor-pointer"
-                  (click)="unlock(u)"
+              @if (u.role === 'ACCOUNTANT') {
+                <!-- the reminders are about the employees: the accountant never gets them -->
+                <span class="text-faint" title="Бухгалтер не отримує нагадувань про працівників"
+                  >—</span
                 >
-                  Розблокувати вхід
-                </button>
+              } @else {
+                <input
+                  type="checkbox"
+                  class="size-4 cursor-pointer accent-brand-600"
+                  [attr.aria-label]="'Нагадування на пошту для ' + u.fullName"
+                  [checked]="u.notify ?? true"
+                  [disabled]="!u.isActive || !canManage(u)"
+                  (change)="setNotify(u, $any($event.target).checked)"
+                />
               }
-              <button
-                type="button"
-                class="btn btn-ghost py-1 text-xs cursor-pointer"
-                (click)="resetPassword(u)"
-              >
-                Скинути пароль
-              </button>
-              @if (u.id !== auth.user()?.id) {
-                <button
-                  type="button"
-                  class="btn py-1 text-xs cursor-pointer"
-                  [class]="u.isActive ? 'btn-danger' : 'btn-secondary'"
-                  (click)="toggle(u)"
-                >
-                  {{ u.isActive ? 'Заблокувати' : 'Активувати' }}
-                </button>
+            </td>
+            <td class="text-right">
+              @if (canManage(u)) {
+                @let actions = userActions(u);
+                @if (actions.length) {
+                  <ui-menu [actions]="actions" [label]="'Дії: ' + u.fullName" />
+                }
               }
             </td>
           </tr>
@@ -129,27 +242,27 @@
 
   <form class="card space-y-4 p-5" (submit)="create($event)" novalidate>
     <h2 class="font-semibold">Новий користувач</h2>
-    <app-form-field
+    <ui-form-field
       label="Ім’я та прізвище"
       [required]="true"
       hint="Видно в журналі дій і в листах"
       [field]="userForm.fullName"
     >
       <input class="input" [formField]="userForm.fullName" />
-    </app-form-field>
-    <app-form-field
+    </ui-form-field>
+    <ui-form-field
       label="Email"
       [required]="true"
       hint="Логін для входу, напр. hr@company.ua"
       [field]="userForm.email"
     >
       <input class="input" type="email" autocomplete="off" [formField]="userForm.email" />
-    </app-form-field>
-    <app-form-field
+    </ui-form-field>
+    <ui-form-field
       label="Тимчасовий пароль"
       [required]="true"
       [field]="userForm.password"
-      hint="Щонайменше 12 символів, літери й цифри, без частини email. Користувач змінить його при першому вході."
+      hint="Щонайменше 12 символів: латинські літери, цифри й символи, без пробілів і частини email. Діє обмежений час (зазвичай 72 год.) — користувач змінить його при першому вході."
     >
       <input
         class="input"
@@ -157,24 +270,45 @@
         autocomplete="new-password"
         [formField]="userForm.password"
       />
-    </app-form-field>
-    <app-form-field
+    </ui-form-field>
+    <ui-form-field
       label="Роль"
-      hint="Адміністратор керує користувачами й реквізитами; кадровик — працівниками"
+      [hint]="
+        auth.isAdmin()
+          ? 'Адміністратор юрособи й директор керують своєю юрособою; відповідальний — веде облік; бухгалтер — лише оплата, без працівників'
+          : 'Відповідальний веде облік; директор ще й керує юрособою та її користувачами; бухгалтер бачить лише оплату й реквізити — без працівників'
+      "
     >
-      <app-select
-        ariaLabel="Роль"
-        [clearable]="false"
-        [options]="roleOptions"
-        [formField]="$any(userForm.role)"
-      />
-    </app-form-field>
-    <button
+      <ui-select ariaLabel="Роль" [options]="roleOptions()" [formField]="$any(userForm.role)" />
+    </ui-form-field>
+    @if (auth.isAdmin() && userModel().role !== 'ADMIN') {
+      <ui-form-field
+        label="Юридична особа"
+        [required]="userModel().role !== 'DIRECTOR'"
+        [hint]="
+          userModel().role === 'DIRECTOR'
+            ? 'Можна не обирати — директор сам додасть свою юрособу після входу'
+            : 'Обліковий запис бачитиме лише дані цієї юрособи'
+        "
+        [field]="userForm.legalEntityId"
+      >
+        <ui-select
+          [clearable]="true"
+          ariaLabel="Юридична особа"
+          placeholder="Оберіть юрособу"
+          [options]="entityOptions()"
+          [formField]="$any(userForm.legalEntityId)"
+        />
+      </ui-form-field>
+    }
+    <ui-button
+      class="w-full"
+      variant="primary"
+      [busy]="userForm().submitting()"
       type="submit"
-      class="btn btn-primary w-full cursor-pointer"
       [disabled]="userForm().submitting()"
     >
       Створити
-    </button>
+    </ui-button>
   </form>
 </div>

@@ -1,0 +1,86 @@
+<ol
+  cdkDropList
+  cdkDropListLockAxis="y"
+  class="space-y-1.5"
+  [attr.aria-label]="ariaLabel()"
+  (cdkDropListDropped)="dropped($event)"
+>
+  @for (item of items(); track item.value; let i = $index, first = $first, last = $last) {
+    <li
+      cdkDrag
+      cdkDragLockAxis="y"
+      cdkDragBoundary="ol"
+      class="priority-row flex items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pr-1 pl-1.5 text-sm"
+      [attr.data-row]="item.value"
+    >
+      <span
+        cdkDragHandle
+        class="flex shrink-0 cursor-grab touch-none items-center self-stretch rounded px-1 text-muted hover:bg-sunken hover:text-ink active:cursor-grabbing"
+        title="Перетягніть, щоб змінити порядок"
+      >
+        <ui-icon name="grip" [size]="16" />
+      </span>
+      <span
+        class="grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums"
+        [class]="
+          toggleable() && !item.on ? 'bg-sunken text-muted' : 'bg-brand-600/10 text-brand-700'
+        "
+        aria-hidden="true"
+        >{{ position(i) }}</span
+      >
+      <span
+        class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 leading-tight"
+        [class.opacity-60]="toggleable() && !item.on"
+      >
+        <span class="font-medium">{{ item.label }}</span>
+        @if (item.hint) {
+          <span class="text-xs text-muted">{{ item.hint }}</span>
+        }
+      </span>
+      @if (toggleable()) {
+        <input
+          type="checkbox"
+          role="switch"
+          class="app-switch mx-1"
+          [attr.aria-label]="item.label"
+          [checked]="item.on"
+          (change)="switch(item, $event)"
+        />
+      }
+      <ui-icon-button
+        data-arrow="up"
+        type="button"
+        icon="chevronUp"
+        size="sm"
+        [disabled]="first"
+        [label]="'Вище: ' + item.label"
+        (click)="move(i, i - 1, 'up')"
+        buttonClass="disabled:cursor-default disabled:opacity-30"
+      />
+      <ui-icon-button
+        data-arrow="down"
+        type="button"
+        icon="chevronDown"
+        size="sm"
+        [disabled]="last"
+        [label]="'Нижче: ' + item.label"
+        (click)="move(i, i + 1, 'down')"
+        buttonClass="disabled:cursor-default disabled:opacity-30"
+      />
+
+      <div
+        *cdkDragPlaceholder
+        class="priority-row h-12 rounded-lg border-2 border-dashed border-brand-600/50 bg-brand-600/5"
+      ></div>
+      <ng-template cdkDragPreview [matchSize]="true">
+        <div
+          class="flex items-center gap-2 rounded-lg border border-brand-600 bg-surface py-1.5 pr-3 pl-1.5 text-sm shadow-lg"
+        >
+          <span class="px-1 text-brand-600"><ui-icon name="grip" [size]="16" /></span>
+          <span class="font-medium">{{ item.label }}</span>
+        </div>
+      </ng-template>
+    </li>
+  }
+</ol>
+<p class="sr-only" aria-live="polite" [id]="id + '-status'">{{ announcement() }}</p>

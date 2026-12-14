@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IconComponent } from '../../shared/components/icon/icon.component';
 import { LIST_SECTION_ORDER } from '../../shared/constants/lists.constants';
 import type { Dashboard } from '../../shared/interfaces/report.interface';
 import { UaDatePipe } from '../../shared/pipes/ua-date.pipe';
@@ -8,11 +7,19 @@ import { AuthService } from '../../shared/services/auth.service';
 import { DictionariesService } from '../../shared/services/dictionaries.service';
 import { InboxService } from '../../shared/services/inbox.service';
 import { buildTasks, upcomingTerms } from '../../shared/utils/dashboard-tasks.utils';
+import { percentText } from '../../shared/utils/legal-entity.utils';
+import { UiButtonLinkDirective, UiIconComponent, UiSkeletonListComponent } from '@mr/ui';
 
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, UaDatePipe],
+  imports: [
+    UiSkeletonListComponent,
+    RouterLink,
+    UiIconComponent,
+    UaDatePipe,
+    UiButtonLinkDirective,
+  ],
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent {
@@ -35,8 +42,9 @@ export class DashboardComponent {
           : hour < 18
             ? 'Доброго дня'
             : 'Доброго вечора';
-    const name = this.auth.user()?.fullName.split(' ')[0];
-    return name ? `${hello}, ${name}` : hello;
+    // «Доброго дня, п. Галино» — the vocative comes from the server; without it — no name rather than «Галина»
+    const address = this.auth.user()?.address;
+    return address ? `${hello}, ${address}` : hello;
   });
 
   /** «Що зробити сьогодні» — from the same notifications as the bell. */
@@ -85,10 +93,17 @@ export class DashboardComponent {
     }));
   });
 
+  protected readonly percent = percentText;
+
   /** Share of the reservation quota used (for the bar). */
   protected readonly quotaShare = computed(() => {
     const r = this.data()?.reservation;
     if (!r?.quota) return 0;
     return Math.min(100, (r.reservedCompany / r.quota) * 100);
   });
+
+  /** Legal entities whose criticality is over — no new reservations under their quota. */
+  protected readonly expiredQuotas = computed(() =>
+    (this.data()?.reservation.entities ?? []).filter((q) => q.quota !== null && q.expired),
+  );
 }

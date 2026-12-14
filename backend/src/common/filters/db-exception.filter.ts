@@ -25,7 +25,9 @@ export class DbExceptionFilter implements ExceptionFilter {
     };
     const known = code ? map[code] : undefined;
     if (!known) {
-      this.logger.error(error.message, error.stack);
+      // the message of the database may hold values — only its code and the frames of the stack go to the log
+      const frames = error.stack?.split('\n').slice(1).join('\n');
+      this.logger.error(`Database error ${code ?? 'unknown'}`, frames ? `QueryFailedError\n${frames}` : undefined);
       res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ statusCode: 500, message: 'Внутрішня помилка бази даних' });
       return;
     }

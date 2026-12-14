@@ -4,10 +4,13 @@ import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthGuard } from '../common/guards/auth.guard.js';
+import { SsoController } from './sso.controller.js';
 import { loadEnv } from '../config/env.js';
 import { User } from '../users/user.entity.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
+import { MfaService } from './mfa.service.js';
+import { PortalKeysService } from './portal-keys.service.js';
 import { SessionService } from './session.service.js';
 
 @Global()
@@ -28,12 +31,15 @@ import { SessionService } from './session.service.js';
       errorMessage: 'Забагато спроб. Зачекайте хвилину й спробуйте знову.',
     }),
   ],
-  controllers: [AuthController],
+  // SsoController — the entrance from the portal (SSO); its own sign-in stays in AuthController
+  controllers: [AuthController, SsoController],
   providers: [
     SessionService,
+    MfaService,
+    PortalKeysService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [JwtModule, SessionService],
+  exports: [JwtModule, SessionService, MfaService, PortalKeysService],
 })
 export class AuthModule {}

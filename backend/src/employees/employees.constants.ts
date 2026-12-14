@@ -1,8 +1,7 @@
 import type { ChangeRule } from '../shared/interfaces/employee.interface.js';
 import type { Employee } from './entities/employee.entity.js';
-import { militaryDocText, passportText, rankText } from '../military/employee-format.js';
-import { dateUa, deferralText, joinParts, reservationText } from './utils/employee-text.utils.js';
-import type { FamilyRelation } from '../shared/interfaces/dictionary.interface.js';
+import { passportText } from '../military/employee-format.js';
+import type { ChangeType, FamilyRelation } from '../shared/interfaces/dictionary.interface.js';
 import type { MaritalStatus } from '../shared/interfaces/dictionary.interface.js';
 
 /** Import: hiring / dismissal notices are queued for dates within this many days back (mode RECENT). */
@@ -29,6 +28,15 @@ export const NULLABLE_DATES = new Set<keyof Employee>([
   'demobilizedAt',
 ]);
 
+/**
+ * What the TCK is notified about (Annex 4 of Procedure No. 1487, the grounds since 27.06.2026, unchanged on
+ * 13.08.2026): the surname, name, patronymic; the details of the Ukrainian passport; the registered or the actual
+ * address; the position (a transfer or a new name of the position) — and the hiring and the dismissal
+ * (added separately). The military data (rank, VOS, the document, the TCK, fitness, deferral, reservation…)
+ * the employer does not report: they come from the TCK and are only written into the lists. The foreign passport,
+ * education and marital status are not reported since Resolution No. 812 of 10.06.2026.
+ * The other types stay in ChangeType for the history of earlier notices.
+ */
 export const CHANGE_RULES: ChangeRule[] = [
   { type: 'LAST_NAME', value: (e) => e.lastName },
   { type: 'FIRST_NAME', value: (e) => e.firstName },
@@ -37,30 +45,13 @@ export const CHANGE_RULES: ChangeRule[] = [
   { type: 'REGISTERED_ADDRESS', value: (e) => e.registeredAddress, requireValue: true },
   { type: 'ACTUAL_ADDRESS', value: (e) => e.actualAddress, requireValue: true },
   { type: 'PASSPORT', value: passportText, requireValue: true },
-  { type: 'REGISTRY_NUMBER', value: (e) => e.registryNumber ?? '', requireValue: true },
-  { type: 'RANK', value: (e) => rankText(e) },
-  { type: 'VOS', value: (e) => e.vos ?? '' },
-  { type: 'MILITARY_DOC', value: (e) => militaryDocText(e) },
-  { type: 'TCK', value: (e) => e.tck?.name ?? '', requireValue: true },
-  { type: 'FITNESS', value: (e) => joinParts([e.fitness, e.fitnessBasis], ' ') },
-  {
-    type: 'MILITARY_SERVICE',
-    value: (e) =>
-      joinParts([
-        e.servedInArmy ? 'проходив(-ла) військову службу' : '',
-        e.mobilizedAt ? `призван${e.gender === 'F' ? 'а' : 'ий'} на військову службу з ${dateUa(e.mobilizedAt)}` : '',
-      ]),
-  },
-  { type: 'DEFERRAL', value: deferralText },
-  { type: 'RESERVATION', value: reservationText },
-  { type: 'RESERVE_SERVICE', value: (e) => (e.reserveTeamNumber ? `команда № ${e.reserveTeamNumber}` : '') },
-  {
-    type: 'MOBILIZATION_ORDER',
-    value: (e) => (e.mobilizationOrderDate ? `від ${dateUa(e.mobilizationOrderDate)}` : ''),
-  },
-  // Foreign passport, education and marital status are no longer reported (Resolution No. 812 of 10.06.2026);
-  // the types stay in ChangeType for the history of earlier notices.
 ];
+
+/** Contacts and addresses whose changes are kept with the date they happened (employee_field_history). */
+export const HISTORY_CONTACT_FIELDS = ['phone', 'email', 'registeredAddress', 'actualAddress'] as const;
+
+/** The change types the TCK is notified about — the rules above plus the hiring and the dismissal. */
+export const NOTICE_CHANGE_TYPES: ChangeType[] = [...CHANGE_RULES.map((r) => r.type), 'HIRE', 'DISMISSAL'];
 
 export const FIELD_LABELS: Record<string, string> = {
   fullName: 'ПІБ',
@@ -106,9 +97,12 @@ export const FIELD_LABELS: Record<string, string> = {
   dismissalOrderDocName: 'Документ про звільнення',
   dismissalOrderNumber: 'Номер наказу про звільнення',
   dismissalOrderDate: 'Дата наказу про звільнення',
+  isDriver: 'Водій (оператор, машиніст)',
   militaryRegistered: 'На військовому обліку',
   registryNumber: 'Номер у реєстрі «Оберіг»',
   rankCode: 'Військове звання',
+  rankCustom: 'Звання (як у документі)',
+  rankCustomComposition: 'Склад (інше звання)',
   navy: 'Корабельний склад (ВМС)',
   vos: 'ВОС',
   trainingProfile: 'Склад (профіль підготовки)',
@@ -116,6 +110,7 @@ export const FIELD_LABELS: Record<string, string> = {
   militaryDocuments: 'Військово-облікові документи',
   servedInArmy: 'Проходив військову службу',
   tckId: 'ТЦК та СП',
+  legalEntityId: 'Юридична особа',
   tckRegisteredAt: 'На обліку в ТЦК з',
   fitness: 'Придатність',
   fitnessBasis: 'Графа, пункт наказу',
@@ -132,6 +127,7 @@ export const FIELD_LABELS: Record<string, string> = {
   deferralMobilizationBasis: 'Відстрочка від мобілізації',
   deferralUntil: 'Відстрочка до',
   deferralUntilMobilizationEnd: 'Відстрочка до завершення мобілізації',
+  partTimeNotInQuota: 'Сумісник — не враховується у квоту бронювання',
   reserveTeamNumber: 'Служба в резерві — № команди',
   mobilizationOrderDate: 'Мобілізаційне розпорядження від',
   militaryServiceInfo: 'Відомості про військову службу',
@@ -141,12 +137,15 @@ export const FIELD_LABELS: Record<string, string> = {
   readmissionOrder: 'Наказ про допуск до роботи',
   notes: 'Примітки',
   dismissalBasis: 'Підстава звільнення',
+  restoredFrom: 'Повернуто дані',
+  restoreReason: 'Причина повернення',
 };
 
 export const ACTION_LABELS: Record<string, string> = {
   CREATE: 'Створено картку',
   UPDATE: 'Змінено дані',
   DISMISS: 'Звільнено',
+  RESTORE: 'Повернуто попередні дані',
   DELETE: 'Видалено',
   VIEW: 'Переглянуто',
   EXPORT: 'Вивантажено',
@@ -157,3 +156,7 @@ export const MARITAL_STATUS_CODES: MaritalStatus[] = ['SINGLE', 'MARRIED', 'DIVO
 
 /** Allowed relations of family members. */
 export const FAMILY_RELATIONS: FamilyRelation[] = ['HUSBAND', 'WIFE', 'SON', 'DAUGHTER'];
+
+/** Fields that identify the person and are not edited once the card exists (except by an administrator). */
+export const IDENTITY_FIELDS = ['personnelNumber', 'rnokpp', 'birthDate'] as const;
+export const IDENTITY_LOCKED = 'Не змінюється після створення картки — виправити може адміністратор';

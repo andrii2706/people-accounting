@@ -10,12 +10,22 @@ import { DictionariesModule } from './dictionaries/dictionaries.module.js';
 import { EmployeesModule } from './employees/employees.module.js';
 import { LettersModule } from './letters/letters.module.js';
 import { OrganizationModule } from './organization/organization.module.js';
+import { LegalEntitiesModule } from './legal-entities/legal-entities.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { SignaturesModule } from './signatures/signatures.module.js';
 import { StorageModule } from './storage/storage.service.js';
 import { UsersModule } from './users/users.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { InboxModule } from './inbox/inbox.module.js';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module.js';
+import { KepModule } from './kep/kep.module.js';
+import { SignupModule } from './signup/signup.module.js';
+import { EntityDatabasesModule } from './entity-databases/entity-databases.module.js';
+import { BillingModule } from './billing/billing.module.js';
+import { HrSyncModule } from './hr-sync/hr-sync.module.js';
+import { SecurityModule } from './security/security.module.js';
+import { IntegrationModule } from './integration/integration.module.js';
+import { VtoModule } from './vto/vto.module.js';
 
 @Controller('health')
 class HealthController {
@@ -38,16 +48,26 @@ class HealthController {
     }),
     AuditModule,
     NotificationsModule,
+    SecurityModule,
     StorageModule,
     AuthModule,
     UsersModule,
     OrganizationModule,
+    LegalEntitiesModule,
     DictionariesModule,
     EmployeesModule,
     ReportsModule,
     LettersModule,
     SignaturesModule,
     InboxModule,
+    BillingModule,
+    KepModule,
+    SignupModule,
+    SubscriptionsModule,
+    EntityDatabasesModule,
+    HrSyncModule,
+    IntegrationModule,
+    VtoModule,
   ],
   controllers: [HealthController],
 })

@@ -36,7 +36,12 @@ const employee = {
   militaryDocuments: [{ type: 'військовий квиток', number: '000001', series: 'АА' }],
 };
 
-function setup(readKeys: string[] = []) {
+function setup(
+  readKeys: string[] = [],
+  entities: unknown[] = [],
+  staff: unknown[] = [employee],
+  fetchRequests: unknown[] = [],
+) {
   const repo = (rows: unknown[]) => ({ find: () => Promise.resolve(rows) });
   const pending = [
     { id: 'c1', type: 'ADDRESS', effectiveDate: '2026-09-10', employee, letterId: null, skipped: false },
@@ -45,12 +50,29 @@ function setup(readKeys: string[] = []) {
     find: () => Promise.resolve(readKeys.map((key) => ({ key }))),
   };
   const org = { get: () => Promise.resolve({ alertDays: 30, notifyDeadlineDays: 7 }) };
-  return new InboxService(repo([employee]) as never, repo(pending) as never, reads as never, org as never);
+  return new InboxService(
+    repo(staff) as never,
+    repo(pending) as never,
+    reads as never,
+    repo(entities) as never,
+    org as never,
+    repo(fetchRequests) as never,
+  );
 }
+
+/** The main administrator: notifications about every legal entity (fictional account). */
+const ADMIN = {
+  id: 'u1',
+  email: 'admin@example.com',
+  fullName: 'Адміністратор',
+  role: 'ADMIN',
+  legalEntityId: null,
+  mustChangePassword: false,
+} as const;
 
 describe('InboxService — сповіщення по працівниках', () => {
   it('строки, повідомлення ТЦК і дані картки; спершу непрочитані й небезпечні', async () => {
-    const view = await setup().list('u1', TODAY);
+    const view = await setup().list(ADMIN, TODAY);
     const kinds = view.items.map((i) => `${i.kind}:${i.level}`);
     expect(kinds).toContain('DEADLINE:warning');
     expect(kinds).toContain('TCK:danger'); // зміна адреси від 10.09 — строк до 05.10 минув
@@ -60,12 +82,81 @@ describe('InboxService — сповіщення по працівниках', ()
   });
 
   it('ключ стабільний: та сама відстрочка — той самий ключ, прочитане не повертається', async () => {
-    const first = await setup().list('u1', TODAY);
+    const first = await setup().list(ADMIN, TODAY);
     const deferral = first.items.find((i) => i.kind === 'DEADLINE')!;
     expect(deferral.key).toBe('DEFERRAL_EXPIRING:e1:2026-11-13');
     // наступного дня текст «через N днів» змінюється, а ключ — ні
-    const next = await setup([deferral.key]).list('u1', '2026-11-04');
+    const next = await setup([deferral.key]).list(ADMIN, '2026-11-04');
     expect(next.items.find((i) => i.kind === 'DEADLINE')).toMatchObject({ key: deferral.key, read: true });
     expect(next.unread).toBe(next.items.length - 1);
+  });
+
+  it('обліковий запис без юрособи не отримує сповіщень', async () => {
+    const view = await setup().list({ ...ADMIN, role: 'DIRECTOR' }, TODAY);
+    expect(view).toMatchObject({ items: [], unread: 0 });
+  });
+});
+
+describe('InboxService — the reservation quota', () => {
+  const entity = {
+    id: 'le1',
+    fullName: 'ТОВ «Вигадана компанія»',
+    shortName: 'Вигадана компанія',
+    reservationQuotaPercent: 50,
+    reservationQuotaValidUntil: '2026-11-10',
+  };
+  const reserved = {
+    ...employee,
+    id: 'e2',
+    legalEntityId: 'le1',
+    reserved: true,
+    reservationUntil: '2026-12-31',
+    deferralUntil: null,
+  };
+
+  it('exceeded and the decision ending — on top, linking to the quota page', async () => {
+    const view = await setup([], [entity], [reserved]).list(ADMIN, TODAY);
+    const quota = view.items.filter((i) => i.kind === 'QUOTA');
+    expect(quota.map((i) => [i.key, i.level, i.link, i.legalEntityId])).toEqual([
+      ['QUOTA:le1:over:1', 'danger', 'QUOTA', 'le1'],
+      ['QUOTA:le1:ends:2026-11-10', 'warning', 'QUOTA', 'le1'],
+    ]);
+    expect(quota[0].message).toContain('перевищено на 1');
+    expect(quota[0].message).not.toContain('Приклад');
+  });
+
+  it('nothing while the quota holds', async () => {
+    const view = await setup(
+      [],
+      [{ ...entity, reservationQuotaValidUntil: null }],
+      [{ ...reserved, reserved: false }],
+    ).list(ADMIN, TODAY);
+    expect(view.items.some((i) => i.kind === 'QUOTA')).toBe(false);
+  });
+});
+
+describe('InboxService: запити на повторне отримання з 1С', () => {
+  const entity = { id: 'le1', shortName: 'ТОВ «Вигадана»', fullName: '', reservationQuotaPercent: null };
+  const request = { id: 'r1', legalEntityId: 'le1', status: 'PENDING', requestedById: 'u-hr', expiresAt: null };
+  const as = (role: string, id = 'u-x') => ({ ...ADMIN, id, role, legalEntityId: role === 'ADMIN' ? null : 'le1' });
+
+  it('директор і головний адміністратор бачать завдання — без причини й без імен', async () => {
+    for (const role of ['DIRECTOR', 'ADMIN']) {
+      const view = await setup([], [entity], [], [request]).list(as(role) as never, TODAY);
+      const item = view.items.find((i) => i.kind === 'APPROVAL');
+      expect(item).toMatchObject({ key: 'HR_FETCH:le1:r1', link: 'HR_SYNC', legalEntityId: 'le1' });
+      expect(item?.employeeName).toBe('ТОВ «Вигадана»');
+      expect(item?.message).toContain('повторне отримання даних з 1С');
+    }
+  });
+
+  it('відповідальний за облік не бачить; адміністратор не бачить власного запиту', async () => {
+    const hr = await setup([], [entity], [], [request]).list(as('HR') as never, TODAY);
+    expect(hr.items.some((i) => i.kind === 'APPROVAL')).toBe(false);
+    const own = await setup([], [entity], [], [{ ...request, requestedById: 'u-a' }]).list(
+      as('ADMIN', 'u-a') as never,
+      TODAY,
+    );
+    expect(own.items.some((i) => i.kind === 'APPROVAL')).toBe(false);
   });
 });

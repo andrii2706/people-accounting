@@ -1,12 +1,36 @@
+import type { KeyObject } from 'node:crypto';
+import type { UserRole } from './auth.interface.js';
 export interface AppEnv {
   nodeEnv: string;
   isProduction: boolean;
+  /**
+   * The payment closes the module (the plan, the paid period, a debt). Always in production (and on Cloud Run);
+   * locally off — everything is open for testing (ENFORCE_PAYMENT=true turns it on to test the closing).
+   */
+  enforcePayment: boolean;
+  /**
+   * The bank of the seller whose statement is read twice a working day (BANK_PROVIDER); '' — not connected (the
+   * vendor uploads a statement file). dir — locally only: the statement files of BANK_DIR.
+   */
+  bankProvider: string;
+  bankDir: string;
+  /** The readings run by a timer of this process, or by POST api/internal/bank/tick (Cloud Scheduler). */
+  bankTick: 'interval' | 'external';
+  /** The token of the external tick (the header X-Bank-Token). */
+  bankTickToken: string;
   port: number;
   databaseUrl: string;
   dbMigrationsRun: boolean;
   dbLogging: boolean;
 
   jwtSecret: string;
+  /**
+   * The ES256 key that signs the sessions shared by all applications of the domain (SESSION_SIGNING_KEY);
+   * null — HS256 with JWT_SECRET as before (only this application can check the session).
+   */
+  sessionSigningKey: KeyObject | null;
+  /** The id of the key in JWKS (derived from the public key). */
+  sessionKeyId: string;
   cookieName: string;
   cookieSecure: boolean;
   /** The session ends after N minutes of inactivity. */
@@ -48,8 +72,55 @@ export interface AppEnv {
   smtpUrl: string;
   /** Sender: «Військовий облік <hr@company.ua>». */
   mailFrom: string;
+  /** Mailbox for the letters with a temporary password (falls back to smtpUrl / mailFrom). */
+  accessSmtpUrl: string;
+  accessMailFrom: string;
+  /** How long a temporary password is valid, hours. */
+  temporaryPasswordHours: number;
+  /** How long a password of the roles below is valid, days (0 — forever). */
+  passwordMaxAgeDays: number;
+  passwordExpiryRoles: UserRole[];
+  /** A letter «your password expires» this many days before. */
+  passwordReminderDays: number;
+  /** A link to set a new password is valid this many hours. */
+  passwordLinkHours: number;
   /** Public address of the app for links in e-mails. */
   appUrl: string;
   /** Where the daily job looks for the presidential decrees on mobilization. */
   decreeSourceUrl: string;
+  /** The fallback: the list of presidential decrees (president.gov.ua); empty — off. */
+  decreeFallbackUrl: string;
+  /** Self sign-up of directors (SELF_SIGNUP_ENABLED). */
+  selfSignupEnabled: boolean;
+  /** Own databases of the legal entities may be in private networks / on localhost (development). */
+  allowPrivateDbHosts: boolean;
+  /** How a qualified e-signature is checked for the sign-up and the offer ('' — not configured). */
+  kepVerifier: KepVerifierKind;
+  /** KEP_VERIFIER=dstu: where the list of qualified providers' certificates is taken (czo.gov.ua). */
+  kepCaUrl: string;
+  /** …and the copy bundled into the image by the deploy, used when czo.gov.ua does not answer. */
+  kepCaFile: string;
+  /** Certificate status (OCSP): strict — no answer means no; lax — only «revoked» refuses. */
+  kepOcsp: KepOcspMode;
+  /** Who must sign the offer once KEP is on: every legal entity or only the self-registered ones. */
+  offerRequiredFor: OfferScope;
+  /** ЄДР lookup URL with {code}; empty — lookup off. */
+  companyRegistryUrl: string;
+  /** The roles that sign in with a code from an authenticator app after the password (MFA_REQUIRED_ROLES). */
+  mfaRequiredRoles: UserRole[];
+  /** The name the app shows next to the codes. */
+  mfaIssuer: string;
+  /** The cookie that tells a known browser from a new one. */
+  deviceCookieName: string;
+  /** Downloaded files per account: per hour and per day (0 — no limit). */
+  exportLimitPerHour: number;
+  exportLimitPerDay: number;
+  /** Employee cards opened by one account within an hour before the administrators get a letter (0 — off). */
+  massViewPerHour: number;
+  /** More addresses for the security letters (besides the administrators). */
+  securityAlertEmails: string[];
 }
+
+export type KepVerifierKind = 'dstu' | 'basic' | '';
+export type KepOcspMode = 'strict' | 'lax';
+export type OfferScope = 'all' | 'self';

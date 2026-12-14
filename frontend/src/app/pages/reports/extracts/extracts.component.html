@@ -1,0 +1,160 @@
+<ui-page-header
+  eyebrow="Додаток 5 до Порядку · витяги для звірок"
+  title="Витяги зі списків персонального обліку для звірок"
+  subtitle="Кожному ТЦК — витяг для звірки лише про осіб, які перебувають у ньому на обліку. Оберіть, які списки включити."
+>
+  <label class="flex items-center gap-2 text-sm">
+    <span class="text-muted">Станом на</span>
+    <ui-date-input
+      class="w-40"
+      ariaLabel="Станом на дату"
+      [value]="reportDate()"
+      (valueChange)="setDate($event)"
+    />
+  </label>
+  <app-legal-entity-filter
+    placeholder="Оберіть юрособу"
+    [value]="entity()"
+    (changed)="setEntity($event)"
+  />
+</ui-page-header>
+
+<div class="mb-4">
+  <app-report-switch [date]="reportDate()" />
+</div>
+
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <span class="text-sm text-muted">У витяг:</span>
+  <div class="segmented" role="group" aria-label="Списки у витягу">
+    @for (o of sectionOptions; track o.value) {
+      <button
+        type="button"
+        class="segmented-item"
+        [attr.aria-pressed]="sections().has(o.value)"
+        [title]="o.hint ?? ''"
+        (click)="toggleSection(o.value)"
+      >
+        <span
+          class="grid size-4 place-items-center rounded border"
+          [class]="
+            sections().has(o.value)
+              ? 'border-brand-600 bg-brand-600 text-on-brand'
+              : 'border-line-strong bg-surface'
+          "
+          aria-hidden="true"
+        >
+          @if (sections().has(o.value)) {
+            <ui-icon name="check" [size]="11" />
+          }
+        </span>
+        {{ o.label }}
+      </button>
+    }
+  </div>
+  @if (isLoading()) {
+    <span class="text-xs text-muted">оновлення…</span>
+  }
+</div>
+
+@if (perEntity()) {
+  <p class="mb-4 rounded-xl border border-line bg-sunken/60 px-4 py-3 text-sm" role="status">
+    Юридичних осіб кілька — кожен рядок є витягом від імені юрособи, де працюють ці люди. Щоб бачити
+    лише одну, оберіть її вгорі.
+  </p>
+}
+
+<div class="card overflow-x-auto">
+  <table class="table-base">
+    <thead>
+      <tr>
+        <th>ТЦК та СП</th>
+        @for (s of sectionOrder; track s) {
+          <th
+            class="text-right whitespace-nowrap"
+            [class.opacity-40]="!sections().has(s)"
+            [title]="sectionTitle[s]"
+          >
+            {{ sectionShort[s] }}
+          </th>
+        }
+        <th class="text-right" title="Осіб у витягу з обраних списків">Разом</th>
+        <th title="Останній зареєстрований витяг цьому ТЦК">Останній лист</th>
+        <th class="w-12"><span class="sr-only">Дії</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (r of rows(); track rowKey(r.item)) {
+        <tr>
+          <td class="min-w-56">
+            @if (r.item.tckId) {
+              <span class="font-medium" [title]="r.item.tckName">{{ r.tck.name }}</span>
+              <p class="text-xs text-muted">
+                {{ r.tck.place }}
+                @if (perEntity() && r.item.legalEntityName) {
+                  {{ r.tck.place ? '·' : '' }} від {{ r.item.legalEntityName }}
+                }
+              </p>
+            } @else {
+              <span class="font-medium text-warning">ТЦК не вказано</span>
+              <p class="text-xs text-muted">
+                Заповніть ТЦК у картках — інакше витяг нікуди надіслати
+              </p>
+            }
+            @if (r.item.tckId && r.count && withoutEntity(r.item)) {
+              <p class="text-xs text-warning">У картках не вказано юрособу</p>
+            }
+          </td>
+          @for (s of sectionOrder; track s) {
+            <td class="text-right tabular-nums" [class.opacity-40]="!sections().has(s)">
+              {{ r.item.sections[s] || '—' }}
+            </td>
+          }
+          <td class="text-right font-semibold tabular-nums">{{ r.count }}</td>
+          <td class="text-sm whitespace-nowrap">
+            @if (r.item.lastLetter; as l) {
+              <a
+                class="font-medium text-brand-600 hover:underline"
+                [routerLink]="['/letters', l.id]"
+                title="Відкрити лист"
+                >№ {{ l.number }}</a
+              >
+              <p class="text-xs text-muted">
+                {{ l.date | uaDate }} · {{ l.status === 'SENT' ? 'передано' : 'чернетка' }}
+              </p>
+            } @else if (r.item.tckId) {
+              <span class="text-xs text-muted">—</span>
+            }
+          </td>
+          <td class="text-right">
+            @if (rowActions(r.item, r.count); as actions) {
+              @if (actions.length) {
+                <ui-menu [actions]="actions" [label]="'Дії: ' + r.item.tckName" />
+              }
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="8" class="py-10 text-center text-sm text-muted">
+            На цю дату у списках нікого немає.
+          </td>
+        </tr>
+      }
+    </tbody>
+    @if (rows().length) {
+      <tfoot>
+        <tr class="border-t border-line font-semibold">
+          <td>Разом</td>
+          @for (s of sectionOrder; track s) {
+            <td class="text-right tabular-nums" [class.opacity-40]="!sections().has(s)">
+              {{ totals()[s] }}
+            </td>
+          }
+          <td class="text-right tabular-nums">{{ grandTotal() }}</td>
+          <td></td>
+          <td></td>
+        </tr>
+      </tfoot>
+    }
+  </table>
+</div>

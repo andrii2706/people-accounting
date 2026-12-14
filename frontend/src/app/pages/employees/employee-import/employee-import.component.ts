@@ -8,9 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { isElectronicDocType } from '../../../shared/validators/employee-rules';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type {
   CheckedImportRow,
   ImportCommitErrorBody,
@@ -20,11 +18,10 @@ import type {
   HireNoticesMode,
 } from '../../../shared/interfaces/employee-import.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
+import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { EmployeeImportService } from '../../../shared/services/employee-import.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { addDaysIso, todayIso } from '../../../shared/utils/date.utils';
 import {
   IMPORT_ALWAYS_SHOWN,
@@ -32,6 +29,17 @@ import {
   IMPORT_RECENT_NOTICE_DAYS,
 } from '../../../shared/constants/employee-import.constants';
 import { importRowStatus } from '../../../shared/utils/employee-import.utils';
+import { splitTck } from '../../../shared/utils/lists-view.utils';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiDateInputComponent,
+  UiIconComponent,
+  UiMenuComponent,
+  UiPageHeaderComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Import of many employees from a file (.xlsx / .csv, e.g. a 1C report).
@@ -42,13 +50,23 @@ import { importRowStatus } from '../../../shared/utils/employee-import.utils';
 @Component({
   selector: 'app-employee-import',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, IconComponent, RouterLink, UaDatePipe, DateInputComponent],
+  imports: [
+    UiPageHeaderComponent,
+    UiIconComponent,
+    RouterLink,
+    UaDatePipe,
+    UiDateInputComponent,
+    LegalEntityFilterComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
+    UiMenuComponent,
+  ],
   templateUrl: './employee-import.component.html',
 })
 export class EmployeeImportComponent {
   private readonly importer = inject(EmployeeImportService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   protected readonly dictionaries = inject(DictionariesService);
 
   protected readonly templateUrl = this.importer.templateUrl;
@@ -62,6 +80,8 @@ export class EmployeeImportComponent {
   protected readonly filter = signal<ImportRowFilter>('all');
   /** TCK notices about hiring: only the recently hired by default (people hired long ago were reported). */
   protected readonly hireNotices = signal<HireNoticesMode>('RECENT');
+  /** The legal entity of all imported employees; with several it must be chosen. */
+  protected readonly legalEntityId = signal('');
   protected readonly recentDays = IMPORT_RECENT_NOTICE_DAYS;
   private readonly recentSince = addDaysIso(todayIso(), -IMPORT_RECENT_NOTICE_DAYS);
   /** How many of the selected rows will get a notice in each mode. */
@@ -90,6 +110,7 @@ export class EmployeeImportComponent {
   });
 
   protected readonly status = importRowStatus;
+  protected readonly splitTck = splitTck;
   protected readonly counts = computed(() => {
     const c = { all: 0, ready: 0, error: 0, duplicate: 0 };
     for (const r of this.rows()) {
@@ -185,6 +206,19 @@ export class EmployeeImportComponent {
     this.expanded.update((n) => (n === row.rowNumber ? null : row.rowNumber));
   }
 
+  /** The menu of a row: open or close its editor. */
+  protected rowActions(row: CheckedImportRow): MenuAction[] {
+    const open = this.expanded() === row.rowNumber;
+    return [
+      {
+        label: open ? 'Згорнути редагування' : 'Редагувати рядок',
+        icon: open ? 'chevronUp' : 'edit',
+        hint: open ? undefined : 'Виправити значення перед імпортом',
+        run: () => this.toggleExpanded(row),
+      },
+    ];
+  }
+
   /** Fields shown in the editor of a row. */
   protected fieldsOf(row: CheckedImportRow) {
     const withError = new Set(row.errors.map((e) => e.field));
@@ -196,6 +230,19 @@ export class EmployeeImportComponent {
   protected errorsOf(row: CheckedImportRow, field: string) {
     return row.errors.filter((e) => e.field === field).map((e) => e.message);
   }
+
+  /** What the check changed in the field (the VOS cut to 3 digits) — not an error. */
+  protected notesOf(row: CheckedImportRow, field: string) {
+    return (row.notes ?? []).filter((e) => e.field === field).map((e) => e.message);
+  }
+
+  /** The ranks of the editor: the current ones, then the old titles («Інше звання» is typed in the card). */
+  protected readonly currentRanks = computed(() =>
+    this.dictionaries.ranks().filter((r) => !r.legacy),
+  );
+  protected readonly legacyRanks = computed(() =>
+    this.dictionaries.ranks().filter((r) => r.legacy && !r.custom),
+  );
 
   protected text(row: CheckedImportRow, key: string): string {
     const v = row.values[key];
@@ -227,6 +274,7 @@ export class EmployeeImportComponent {
           ...r,
           values,
           issues: r.issues.filter((i) => i.field !== key),
+          notes: r.notes?.filter((i) => i.field !== key),
           errors: r.errors.filter((e) => e.field !== key),
           fullName: [values['lastName'], values['firstName'], values['middleName']]
             .filter(Boolean)
@@ -273,7 +321,11 @@ export class EmployeeImportComponent {
     if (!rows.length || this.dirty()) return;
     this.busy.set(true);
     try {
-      const result = await this.importer.commit(rows, this.hireNotices(), this.preview()?.fileName);
+      const result = await this.importer.commit(rows, {
+        hireNotices: this.hireNotices(),
+        fileName: this.preview()?.fileName,
+        legalEntityId: this.legalEntityId(),
+      });
       this.toast.success(
         `Імпортовано працівників: ${result.created}` +
           (result.notices ? `, створено повідомлень ТЦК: ${result.notices}` : ''),

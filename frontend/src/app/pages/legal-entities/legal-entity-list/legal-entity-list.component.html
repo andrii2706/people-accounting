@@ -1,0 +1,150 @@
+<ui-page-header
+  eyebrow="Налаштування"
+  title="Юридичні особи"
+  subtitle="Кожен працівник належить юрособі: списки, відомості й листи до ТЦК формуються від її імені, з її керівником і відповідальним. Квота бронювання й адреси нагадувань — теж у юрособі."
+>
+  @if (auth.isAdmin()) {
+    <a
+      uiButton="ghost"
+      routerLink="/settings/system"
+      title="Строки попереджень і строк мобілізації — однакові для всіх юросіб"
+      ><ui-icon name="settings" /> Загальні параметри</a
+    >
+  }
+  @if (auth.isEntityManager()) {
+    <a uiButton="secondary" routerLink="/settings/users"><ui-icon name="users" /> Користувачі</a>
+    <a
+      uiButton="secondary"
+      routerLink="/settings/security"
+      title="Невдалі входи, нові пристрої, масові вивантаження, заблоковані файли"
+      ><ui-icon name="shield" /> Безпека</a
+    >
+  }
+  @if (auth.isAdmin()) {
+    <a
+      uiButton="secondary"
+      routerLink="/settings/signups"
+      title="Хто й коли реєстрував юрособи з КЕП, відхилені спроби"
+      ><ui-icon name="signature" /> Реєстрації</a
+    >
+  }
+  @if (auth.canAddEntity()) {
+    <a uiButton="primary" routerLink="/settings/legal-entities/new"
+      ><ui-icon name="plus" /> Додати юрособу</a
+    >
+  }
+</ui-page-header>
+
+<div class="card overflow-x-auto">
+  <table class="table-base">
+    <thead>
+      <tr>
+        <th [title]="headers.name.full">{{ headers.name.short }}</th>
+        <th [title]="headers.edrpou.full">{{ headers.edrpou.short }}</th>
+        <th [title]="headers.head.full">{{ headers.head.short }}</th>
+        <th [title]="headers.responsible.full">{{ headers.responsible.short }}</th>
+        <th class="text-right" [title]="headers.quota.full">{{ headers.quota.short }}</th>
+        <th class="text-right" [title]="headers.employees.full">{{ headers.employees.short }}</th>
+        <th class="w-12"><span class="sr-only">Дії</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (e of entities(); track e.id) {
+        <tr>
+          <td>
+            @if (auth.isEntityManager()) {
+              <a
+                [routerLink]="['/settings/legal-entities', e.id]"
+                class="font-medium hover:text-brand-600"
+                >{{ name(e) }}</a
+              >
+            } @else {
+              <span class="font-medium">{{ name(e) }}</span>
+            }
+            @if (e.shortName && e.fullName !== e.shortName) {
+              <p class="max-w-[360px] truncate text-xs text-muted" [title]="e.fullName">
+                {{ e.fullName }}
+              </p>
+            }
+          </td>
+          <td class="font-mono whitespace-nowrap">{{ e.edrpou }}</td>
+          <td>
+            @if (e.headName) {
+              <p class="font-medium">{{ e.headName }}</p>
+              <p class="max-w-60 truncate text-xs text-muted" [title]="e.headPosition">
+                {{ e.headPosition }}
+              </p>
+            } @else {
+              <span class="text-xs font-medium text-warning"
+                >не вказано — документи без підпису</span
+              >
+            }
+          </td>
+          <td>
+            @if (e.responsibleName) {
+              <p class="font-medium">{{ e.responsibleName }}</p>
+              <p class="max-w-60 truncate text-xs text-muted" [title]="e.responsiblePosition">
+                {{ e.responsiblePosition || '—' }}
+              </p>
+            } @else {
+              <span class="text-xs font-medium text-warning">не призначено</span>
+            }
+          </td>
+          <td class="text-right whitespace-nowrap tabular-nums">
+            @if (e.quota.quota !== null) {
+              <a
+                class="hover:underline"
+                [class.text-danger]="e.quota.exceeded"
+                [routerLink]="['/settings/legal-entities', e.id, 'quota']"
+                [attr.aria-label]="
+                  'Квота: заброньовано ' + e.quota.reservedCompany + ' з ' + e.quota.quota
+                "
+                >{{ e.quota.reservedCompany }} з {{ e.quota.quota }}</a
+              >
+              <p
+                class="text-xs"
+                [class]="e.quota.exceeded ? 'text-danger' : 'text-muted'"
+                [title]="quotaHint(e)"
+              >
+                @if (e.quota.exceeded) {
+                  перевищено ·
+                } @else if (e.quota.expired) {
+                  критичність закінчилась ·
+                } @else {
+                  вільно {{ e.quota.available }} ·
+                }
+                {{ percent(e.quota.percent!) }}% від {{ e.quota.base }} в/з
+              </p>
+              @if (e.quota.validUntil) {
+                <p class="text-xs" [class]="e.quota.expired ? 'text-danger' : 'text-muted'">
+                  критичність до {{ e.quota.validUntil | uaDate }}
+                </p>
+              }
+            } @else {
+              {{ e.quota.reservedCompany }}
+              <p class="text-xs text-muted">квоту не задано</p>
+            }
+          </td>
+          <td class="text-right tabular-nums">
+            {{ e.employees }}
+            @if (e.allEmployees > e.employees) {
+              <p class="text-xs text-muted">+ {{ e.allEmployees - e.employees }} звільн.</p>
+            }
+          </td>
+          <td class="text-right whitespace-nowrap">
+            @let actions = entityActions(e);
+            @if (actions.length) {
+              <ui-menu [actions]="actions" [label]="'Дії: ' + name(e)" />
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="py-10 text-center text-sm text-muted">
+            Юридичних осіб ще немає — додайте першу, щоб формувати документи.
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

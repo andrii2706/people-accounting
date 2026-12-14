@@ -9,6 +9,7 @@ import {
   formToPayload,
   normalizeTime,
   reportableChanges,
+  driverMarkChanged,
 } from './employee-form.utils';
 
 const TODAY = '2026-11-02';
@@ -31,6 +32,51 @@ describe('employee form model', () => {
       expect(p['vos']).toBe('100915А');
     });
 
+    it('«Інше звання»: назва й склад лише з ним; ВОС за складом звання', () => {
+      const ranks = [
+        {
+          code: 2,
+          army: 'солдат',
+          navy: 'матрос',
+          ageLimit: 60,
+          composition: 'PRIVATE' as const,
+          compositionLabel: '',
+        },
+        {
+          code: 14,
+          army: 'ст. лейтенант',
+          navy: 'ст. лейтенант',
+          ageLimit: 60,
+          composition: 'JUNIOR_OFFICER' as const,
+          compositionLabel: '',
+        },
+      ];
+      const pay = (patch: Partial<EmployeeFormModel>) =>
+        formToPayload(form(patch), false, ranks) as unknown as Record<string, unknown>;
+      const other = pay({
+        rankCode: '-99',
+        rankCustom: ' кадет ',
+        rankCustomComposition: 'PRIVATE',
+        vos: '999097',
+      });
+      expect([
+        other['rankCode'],
+        other['rankCustom'],
+        other['rankCustomComposition'],
+        other['vos'],
+      ]).toEqual([-99, 'кадет', 'PRIVATE', '999']);
+      const soldier = pay({ rankCustom: 'кадет', rankCustomComposition: 'PRIVATE', vos: '999097' });
+      expect([soldier['rankCustom'], soldier['rankCustomComposition'], soldier['vos']]).toEqual([
+        null,
+        null,
+        '999',
+      ]);
+      expect(pay({ rankCode: '14', vos: '999097' })['vos']).toBe('999097');
+      expect(
+        pay({ rankCode: '-99', rankCustomComposition: 'SENIOR_OFFICER', vos: '999097' })['vos'],
+      ).toBe('999097');
+    });
+
     it('наступна ВЛК — лише разом з відстрочкою', () => {
       const vlk = { fitnessDate: '2026-05-01', nextVlkDate: '2026-11-01' };
       expect(payload(vlk)['nextVlkDate']).toBeNull();
@@ -47,6 +93,15 @@ describe('employee form model', () => {
           deferralMobilizationBasis: 'п. 9',
         })['nextVlkDate'],
       ).toBeNull();
+    });
+
+    it('«сумісник — не у квоті» — лише разом з відстрочкою', () => {
+      const deferral = { deferralKind: 'MOBILIZATION' as const, deferralMobilizationBasis: 'п. 9' };
+      expect(payload({ ...deferral, partTimeNotInQuota: true })['partTimeNotInQuota']).toBe(true);
+      expect(payload({ partTimeNotInQuota: true })['partTimeNotInQuota']).toBe(false);
+      expect(
+        payload({ ...deferral, reserved: true, partTimeNotInQuota: true })['partTimeNotInQuota'],
+      ).toBe(false);
     });
 
     it('ID-картка не має серії', () => {
@@ -194,6 +249,15 @@ describe('employee form model', () => {
     expect(reportableChanges(null, before)).toEqual([]);
   });
 
+  it('позначка «Водій»: не зміна для ТЦК, але змінена на збереженій картці — питає дату', () => {
+    const before = form();
+    const ticked = { ...before, isDriver: !before.isDriver };
+    expect(reportableChanges(before, ticked)).toEqual([]);
+    expect(driverMarkChanged(before, ticked)).toBe(true);
+    expect(driverMarkChanged(before, { ...before, notes: 'x' })).toBe(false);
+    expect(driverMarkChanged(null, ticked)).toBe(false);
+  });
+
   it('час: «915», «9.15», «09:15» → «09:15»', () => {
     expect(normalizeTime('915')).toBe('09:15');
     expect(normalizeTime('9.15')).toBe('09:15');
@@ -213,3 +277,61 @@ function emptyDocument() {
     generatedTime: '',
   };
 }
+
+describe('прийняття вводиться один раз', () => {
+  const position = (patch: Partial<EmployeeFormModel['positions'][number]> = {}) => ({
+    position: 'інженер',
+    department: '',
+    since: '',
+    orderDocName: '',
+    orderNumber: '',
+    orderDate: '',
+    ...patch,
+  });
+
+  it('перша посада бере дату й наказ прийняття, переведення — свої', () => {
+    const p = payload({
+      hireDate: '2026-11-01',
+      hireOrderDocName: 'наказ',
+      hireOrderNumber: '15-к',
+      hireOrderDate: '2026-10-30',
+      positions: [
+        position({ since: '2020-01-01', orderNumber: 'старий' }),
+        position({ position: 'старший інженер', since: '2026-12-01', orderNumber: '20-к' }),
+      ],
+    });
+    expect(p['positions']).toEqual([
+      expect.objectContaining({
+        since: '2026-11-01',
+        orderNumber: '15-к',
+        orderDate: '2026-10-30',
+      }),
+      expect.objectContaining({ since: '2026-12-01', orderNumber: '20-к' }),
+    ]);
+  });
+
+  it('стара картка без дати прийняття: дата й наказ з першої посади піднімаються в «Прийняття»', () => {
+    const m = employeeToForm(
+      {
+        hireDate: null,
+        hireOrderDocName: '',
+        positions: [
+          {
+            position: 'інженер',
+            since: '2019-05-01',
+            orderDocName: 'розпорядження',
+            orderNumber: '7',
+            orderDate: '2019-04-30',
+          },
+        ],
+      } as unknown as Employee,
+      TODAY,
+    );
+    expect(m).toMatchObject({
+      hireDate: '2019-05-01',
+      hireOrderDocName: 'розпорядження',
+      hireOrderNumber: '7',
+      hireOrderDate: '2019-04-30',
+    });
+  });
+});

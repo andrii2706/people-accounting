@@ -3,7 +3,7 @@
   "version": 1,
   "cli": {
     "packageManager": "npm",
-    "analytics": "a3413da5-776b-4c2b-a24f-ba7e07972eb2"
+    "analytics": "0dfc0061-d5c6-4c14-bca4-5a8ac30e317c"
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -52,15 +52,11 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ],
+            "styles": ["src/styles.css"],
             "server": "src/main.server.ts",
             "outputMode": "server",
             "security": {
-              "allowedHosts": [
-                "localhost"
-              ]
+              "allowedHosts": ["localhost"]
             },
             "ssr": {
               "entry": "src/server.ts"
@@ -71,7 +67,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
+                  "maximumWarning": "720kB",
                   "maximumError": "1MB"
                 },
                 {
@@ -94,24 +90,51 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "gateway": {
+              "baseHref": "/oblik/"
             }
           },
           "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "port": 4301
+          },
           "configurations": {
             "production": {
               "buildTarget": "frontend:build:production"
             },
             "development": {
               "buildTarget": "frontend:build:development"
+            },
+            "gateway": {
+              "buildTarget": "frontend:build:development,gateway",
+              "servePath": "/oblik/"
             }
           },
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "setupFiles": ["src/test-setup.ts"],
+            "coverageInclude": ["src/app/**/*.ts"],
+            "coverageExclude": [
+              "src/app/**/*.spec.ts",
+              "src/app/testing/**",
+              "src/app/shared/interfaces/**",
+              "src/app/**/*.routes.ts"
+            ],
+            "coverageReporters": ["text-summary", "html", "json-summary"],
+            "coverageThresholds": {
+              "statements": 82,
+              "branches": 70,
+              "functions": 80,
+              "lines": 83
+            }
+          }
         }
       }
     }

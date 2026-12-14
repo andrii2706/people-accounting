@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { entityScope } from '../common/utils/entity-scope.utils.js';
+import type { AuthUser, Scope } from '../shared/interfaces/auth.interface.js';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { formatUa, todayIso } from '../common/utils/dates.utils.js';
 import { deriveEmployee } from '../employees/utils/employee-view.utils.js';
@@ -14,10 +16,17 @@ import type { InboxItem, InboxView } from '../shared/interfaces/inbox.interface.
 import { InboxRead } from './inbox-read.entity.js';
 import { INBOX_DEADLINE_CODES } from './inbox.constants.js';
 import { INBOX_KIND_ORDER } from './inbox.constants.js';
-import { INBOX_LEVEL_ORDER } from './inbox.constants.js';
+import { INBOX_LEVEL_ORDER, INBOX_QUOTA_ENDS_DAYS } from './inbox.constants.js';
+import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
+import { entityQuota, quotaStanding } from '../legal-entities/utils/quota.utils.js';
+import { addDays } from '../common/utils/dates.utils.js';
+import { HrSyncFetchRequest } from '../hr-sync/entities/hr-sync-fetch-request.entity.js';
+import { canDecide } from '../hr-sync/utils/hr-fetch.utils.js';
 
 /**
- * In-app notifications about employees: deadlines, unreported changes for the TCK, problems in the card.
+ * In-app notifications about employees: deadlines, unreported changes for the TCK, problems in the card —
+ * about the reservation quota of the legal entity (exceeded, the decision ends) and — for the director and the
+ * main administrator — about the requests for a repeat fetch of 1C that wait for their decision.
  * They are computed from the current data (the same checks as the warnings in the card), so they disappear
  * by themselves once the data is fixed; only the «read» mark of each user is stored.
  */
@@ -27,11 +36,17 @@ export class InboxService {
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
     @InjectRepository(EmployeeChange) private readonly changes: Repository<EmployeeChange>,
     @InjectRepository(InboxRead) private readonly reads: Repository<InboxRead>,
+    @InjectRepository(LegalEntity) private readonly entities: Repository<LegalEntity>,
     private readonly org: OrganizationService,
+    @InjectRepository(HrSyncFetchRequest) private readonly fetchRequests: Repository<HrSyncFetchRequest>,
   ) {}
 
-  async list(userId: string, date: IsoDate = todayIso()): Promise<InboxView> {
-    const items = await this.compute(date);
+  /** Notifications about the employees of the user's legal entity (the main administrator — of all). */
+  async list(user: AuthUser, date: IsoDate = todayIso()): Promise<InboxView> {
+    const userId = user.id;
+    // an account without a legal entity (a director who has not added his yet) has nothing to be notified about
+    if (user.role !== 'ADMIN' && !user.legalEntityId) return { items: [], unread: 0, date };
+    const items = await this.compute(date, entityScope(user), user);
     const read = new Set(
       (await this.reads.find({ where: { userId, key: In(items.map((i) => i.key)) }, select: { key: true } })).map(
         (r) => r.key,
@@ -60,23 +75,27 @@ export class InboxService {
   }
 
   /** Marks everything current as read and forgets marks of notifications that no longer exist. */
-  async markAllRead(userId: string): Promise<void> {
-    const keys = (await this.compute(todayIso())).map((i) => i.key);
+  async markAllRead(user: AuthUser): Promise<void> {
+    const userId = user.id;
+    if (user.role !== 'ADMIN' && !user.legalEntityId) return;
+    const keys = (await this.compute(todayIso(), entityScope(user), user)).map((i) => i.key);
     await this.reads.delete(keys.length ? { userId, key: Not(In(keys)) } : { userId });
     await this.markRead(userId, keys);
   }
 
-  private async compute(date: IsoDate): Promise<InboxItem[]> {
-    const [org, employees, pending] = await Promise.all([
+  private async compute(date: IsoDate, scope: Scope, user: AuthUser): Promise<InboxItem[]> {
+    const [org, employees, pending, entities] = await Promise.all([
       this.org.get(),
-      this.employees.find({ relations: { militaryDocuments: true } }),
+      this.employees.find({ where: scope ? { legalEntityId: scope } : {}, relations: { militaryDocuments: true } }),
       this.changes.find({
-        where: { letterId: IsNull(), skipped: false },
+        where: { letterId: IsNull(), skipped: false, ...(scope ? { employee: { legalEntityId: scope } } : {}) },
         relations: { employee: true },
         order: { effectiveDate: 'ASC' },
       }),
+      this.entities.find({ where: scope ? { id: scope } : {} }),
     ]);
-    const items: InboxItem[] = [];
+    const items: InboxItem[] = this.quotaItems(entities, employees, date);
+    items.push(...(await this.approvalItems(entities, scope, user)));
 
     for (const e of employees) {
       const d = deriveEmployee(e, date, org.alertDays);
@@ -114,6 +133,69 @@ export class InboxService {
         link: 'NOTICES',
         read: false,
       });
+    }
+    return items;
+  }
+
+  /**
+   * The requests for a repeat fetch of 1C that this user decides (the director; the main administrator — not
+   * his own). No reason and no names here — they are on the page of the integration.
+   */
+  private async approvalItems(entities: LegalEntity[], scope: Scope, user: AuthUser): Promise<InboxItem[]> {
+    if (user.role !== 'DIRECTOR' && user.role !== 'ADMIN') return [];
+    const pending = await this.fetchRequests.find({
+      where: { status: 'PENDING', ...(scope ? { legalEntityId: scope } : {}) },
+    });
+    const names = new Map(entities.map((e) => [e.id, e.shortName || e.fullName]));
+    return pending
+      .filter((r) => canDecide(user, r))
+      .map((r) => ({
+        key: `HR_FETCH:${r.legalEntityId}:${r.id}`,
+        kind: 'APPROVAL' as const,
+        level: 'warning' as const,
+        employeeId: '',
+        employeeName: names.get(r.legalEntityId) ?? '',
+        message: 'Є запит на повторне отримання даних з 1С — погодьте його або відхиліть.',
+        link: 'HR_SYNC' as const,
+        legalEntityId: r.legalEntityId,
+        read: false,
+      }));
+  }
+
+  /**
+   * The reservation quota of every legal entity of the scope: exceeded (a new notification when the exceeding
+   * grows) and the decision ending in 14 days. Numbers only — the names are on the quota page.
+   */
+  private quotaItems(entities: LegalEntity[], employees: Employee[], date: IsoDate): InboxItem[] {
+    const standing = employees.map((e) => quotaStanding(e, date));
+    const items: InboxItem[] = [];
+    for (const entity of entities) {
+      const q = entityQuota(entity, standing, date);
+      const base = {
+        kind: 'QUOTA' as const,
+        employeeId: '',
+        employeeName: entity.shortName || entity.fullName,
+        link: 'QUOTA' as const,
+        legalEntityId: entity.id,
+        read: false,
+      };
+      if (q.exceeded && q.quota !== null) {
+        const over = q.reservedCompany - q.quota;
+        items.push({
+          ...base,
+          key: `QUOTA:${entity.id}:over:${over}`,
+          level: 'danger',
+          message: `Квоту бронювання перевищено на ${over}: місць ${q.quota}, заброньовано підприємством ${q.reservedCompany}. Перевірте бронювання або подайте документи на збільшення квоти.`,
+        });
+      }
+      if (q.quota !== null && q.validUntil && !q.expired && q.validUntil <= addDays(date, INBOX_QUOTA_ENDS_DAYS)) {
+        items.push({
+          ...base,
+          key: `QUOTA:${entity.id}:ends:${q.validUntil}`,
+          level: 'warning',
+          message: `Рішення про квоту бронювання діє до ${formatUa(q.validUntil)}. Подайте документи на продовження заздалегідь.`,
+        });
+      }
     }
     return items;
   }

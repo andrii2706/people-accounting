@@ -6,7 +6,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { loadEnv } from '../config/env.js';
 import { LetterSignature } from '../letters/entities/letter-signature.entity.js';
 import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
-import { DOCX_MIME, P7S_MIME } from '../common/constants/mime.constants.js';
+import { documentMime, P7S_MIME } from '../common/constants/mime.constants.js';
 import { LettersService } from '../letters/letters.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { parseAndVerifySignature, SignatureFileError } from './utils/cms.utils.js';
@@ -15,6 +15,7 @@ import type { SignatureMethod, SignatureVerification } from '../shared/interface
 import { sha256 } from '../common/utils/hash.utils.js';
 import { VERIFICATION_RANK } from './signatures.constants.js';
 import { signerSummary } from './utils/signature-summary.utils.js';
+import { UploadGuardService } from '../security/upload-guard.service.js';
 
 /**
  * Qualified e-signing of letters.
@@ -37,6 +38,7 @@ export class SignaturesService {
     private readonly lettersService: LettersService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
+    private readonly uploads: UploadGuardService,
   ) {}
 
   config() {
@@ -63,8 +65,9 @@ export class SignaturesService {
 
     const { buffer, filename } = await this.lettersService.document(id);
     const hash = sha256(buffer);
-    const key = `letters/${letter.year}/${letter.id}/document-${hash.slice(0, 16)}.docx`;
-    if (!(await this.storage.exists(key))) await this.storage.put(key, buffer, DOCX_MIME);
+    const ext = /\.zip$/i.test(filename) ? 'zip' : 'docx';
+    const key = `letters/${letter.year}/${letter.id}/document-${hash.slice(0, 16)}.${ext}`;
+    if (!(await this.storage.exists(key))) await this.storage.put(key, buffer, documentMime(filename));
 
     await this.dataSource.transaction(async (m) => {
       const locked = await m
@@ -123,6 +126,7 @@ export class SignaturesService {
     const { letter, buffer: document } = await this.frozenDocument(id);
     const file = Buffer.from(base64, 'base64');
     if (!file.length) throw new BadRequestException('Порожній файл підпису');
+    await this.uploads.assertSafe(file, 'signature.p7s', 'signature', { user });
 
     let parsed;
     try {

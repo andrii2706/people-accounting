@@ -1,8 +1,32 @@
 import { fieldErrors } from '../../common/validators/validators.js';
 import { EDUCATION_LEVELS } from '../../military/dictionaries.js';
 import { isConscript } from '../../military/military-logic.js';
+import { CUSTOM_RANK_COMPOSITIONS, isConscriptRank, isCustomRank } from '../../military/ranks.js';
+import { vosForRank } from '../../military/utils/vos.utils.js';
+import type { FieldError } from '../../shared/interfaces/common.interface.js';
+import type { EmployeePosition } from '../entities/employee-position.entity.js';
 import type { Employee } from '../entities/employee.entity.js';
 import { dateUa, joinParts } from './employee-text.utils.js';
+
+/**
+ * «Інше звання» keeps its title (trimmed) and composition — both required; any other rank clears them.
+ * The VOS of a soldier, sergeant or petty officer is kept as its first 3 characters (a 6-digit code from 1C is
+ * cut, not rejected); a conscript keeps what was typed (it is never printed).
+ */
+export function applyRank(e: Employee) {
+  if (!isCustomRank(e.rankCode)) {
+    e.rankCustom = null;
+    e.rankCustomComposition = null;
+  } else {
+    e.rankCustom = e.rankCustom?.trim() || null;
+    const errors: FieldError[] = [];
+    if (!e.rankCustom) errors.push({ field: 'rankCustom', message: 'Вкажіть звання, як у документі' });
+    if (!e.rankCustomComposition || !CUSTOM_RANK_COMPOSITIONS.includes(e.rankCustomComposition))
+      errors.push({ field: 'rankCustomComposition', message: 'Оберіть склад' });
+    if (errors.length) throw fieldErrors(errors);
+  }
+  if (e.vos && !isConscriptRank(e)) e.vos = vosForRank(e.vos, e);
+}
 
 /**
  * Reservation is used only when "Заброньований" is chosen explicitly: then its term is required
@@ -38,6 +62,7 @@ export function applyDeferral(e: Employee) {
     e.deferralMobilizationBasis = '';
     e.deferralUntil = null;
     e.deferralUntilMobilizationEnd = false;
+    e.partTimeNotInQuota = false;
     e.nextVlkDate = null;
     return;
   }
@@ -55,22 +80,44 @@ export function applyDeferral(e: Employee) {
   if (e.deferralUntilMobilizationEnd) e.deferralUntil = null;
   // the next ВЛК is tracked only for a deferral
   const hasDeferral = !!(e.deferralConscriptionBasis?.trim() || e.deferralMobilizationBasis?.trim());
+  // «сумісник — не в квоті» is a mark of a person with a deferral
+  if (!hasDeferral) e.partTimeNotInQuota = false;
   if (!hasDeferral && !e.deferralUntil && !e.deferralUntilMobilizationEnd) e.nextVlkDate = null;
 }
 
 /** The latest position (by date) is the current one; its data is mirrored into the employee card. */
+/**
+ * The hiring is typed once: the position the person was hired for (the earliest one) takes the date and the
+ * order of the hiring. A card without a hiring date keeps what its first position says.
+ */
+export function hireIntoFirstPosition(e: Employee) {
+  if (!e.hireDate) return;
+  const first = [...(e.positions ?? [])].sort((a, b) => (a.since ?? '').localeCompare(b.since ?? ''))[0];
+  if (!first) return;
+  first.since = e.hireDate;
+  first.orderDocName = e.hireOrderDocName ?? '';
+  first.orderNumber = e.hireOrderNumber ?? '';
+  first.orderDate = e.hireOrderDate ?? null;
+}
+
 export function applyPositions(e: Employee) {
+  hireIntoFirstPosition(e);
   const positions = [...(e.positions ?? [])].sort((a, b) => (a.since ?? '').localeCompare(b.since ?? ''));
   const current = positions.at(-1);
   if (!current) return;
   e.position = current.position;
   e.department = current.department ?? '';
   e.positionSince = current.since ?? null;
-  e.positionOrder = joinParts(
+  e.positionOrder = positionOrderText(current);
+}
+
+/** The order of an appointment as the card keeps it: «наказ № 6к від 29.06.2026 р.». */
+export function positionOrderText(p: Pick<EmployeePosition, 'orderDocName' | 'orderNumber' | 'orderDate'>): string {
+  return joinParts(
     [
-      current.orderDocName || current.orderNumber || current.orderDate ? current.orderDocName || 'наказ' : '',
-      current.orderNumber ? `№ ${current.orderNumber}` : '',
-      current.orderDate ? `від ${dateUa(current.orderDate)}` : '',
+      p.orderDocName || p.orderNumber || p.orderDate ? p.orderDocName || 'наказ' : '',
+      p.orderNumber ? `№ ${p.orderNumber}` : '',
+      p.orderDate ? `від ${dateUa(p.orderDate)}` : '',
     ],
     ' ',
   );

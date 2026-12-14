@@ -89,13 +89,20 @@ export interface EmployeeFormModel {
   militaryRegistered: boolean;
   registryNumber: string;
   rankCode: string;
+  /** «Інше звання»: the title as written in the document. */
+  rankCustom: string;
+  /** «Інше звання»: its composition (CompositionKey) or ''. */
+  rankCustomComposition: string;
   navy: boolean;
   vos: string;
   trainingProfile: string;
   accountingCategory: string;
   servedInArmy: boolean;
+  isDriver: boolean;
   militaryDocuments: MilitaryDocumentForm[];
   tckId: string;
+  /** The legal entity (employer); '' — the server takes the only one. */
+  legalEntityId: string;
   tckRegisteredAt: string;
   fitness: string;
   fitnessBasis: string;
@@ -111,6 +118,8 @@ export interface EmployeeFormModel {
   deferralMobilizationBasis: string;
   deferralUntil: string;
   deferralUntilMobilizationEnd: boolean;
+  /** Works part-time — not counted in the reservation quota (only with a deferral). */
+  partTimeNotInQuota: boolean;
   /** Form only: which deferral the person has (one of the two). */
   deferralKind: DeferralKind;
   reserveTeamNumber: string;

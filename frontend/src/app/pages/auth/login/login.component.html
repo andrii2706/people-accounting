@@ -1,74 +1,253 @@
-<div class="grid min-h-screen lg:grid-cols-[1fr_520px]">
-  <section
-    class="relative hidden overflow-hidden bg-brand-900 p-12 text-brand-100 lg:flex lg:flex-col lg:justify-between"
-  >
-    <div class="flex items-center gap-3">
-      <span class="grid size-10 place-items-center rounded-lg bg-brand-500/30"
-        ><app-icon name="shield" [size]="22"
-      /></span>
-      <span class="text-sm font-semibold tracking-wide text-white">Військовий облік</span>
-    </div>
-    <div class="max-w-lg">
-      <h1 class="text-4xl leading-tight font-semibold text-white">
-        Облік призовників, військовозобов’язаних та резервістів
-      </h1>
-      <p class="mt-4 text-brand-100">
-        Картки працівників, списки за Додатком 13, відомість оперативного обліку та повідомлення ТЦК
-        — без ручних формул і копіювання між аркушами.
-      </p>
-    </div>
-    <p class="text-xs text-brand-200">Порядок, затверджений постановою КМУ від 30.12.2022 № 1487</p>
-    <div
-      class="pointer-events-none absolute -right-24 -bottom-24 size-96 rounded-full border-[48px] border-brand-500/10"
-    ></div>
-  </section>
+<aside
+  class="ui-auth-hero hidden w-[46%] max-w-[760px] shrink-0 flex-col px-12 py-10 lg:flex xl:px-16"
+  aria-label="Про модуль"
+>
+  <!-- the deep panel of the module: the light and the dots come from .ui-auth-hero (@mr/ui) -->
 
-  <section class="flex items-center justify-center p-6 sm:p-12">
-    <form class="w-full max-w-sm" (submit)="onSubmit($event)" novalidate>
-      <h2 class="text-2xl font-semibold tracking-tight">Вхід</h2>
-      <p class="mt-1 mb-8 text-sm text-muted">
-        Увійдіть обліковим записом, який видав адміністратор.
-      </p>
+  <div class="relative flex items-center gap-3">
+    <ui-app-icon app="oblik" [size]="40" />
+    <div class="leading-tight">
+      <p class="text-[15px] font-semibold">Військовий облік</p>
+      <p class="text-[12px] text-white/55">персональний облік на підприємстві</p>
+    </div>
+  </div>
 
-      @if (reason() === 'idle') {
-        <p
-          class="-mt-4 mb-6 rounded-lg border border-warning/30 bg-[#fdf9f2] px-3 py-2 text-sm text-warning"
-          role="status"
-        >
-          Ви не працювали в системі 10 хвилин, тому сеанс завершено. Увійдіть знову — відкриється
-          сторінка, на якій ви були.
-        </p>
+  <div class="relative my-auto py-8">
+    <app-login-preview class="mx-auto max-w-[560px]" />
+  </div>
+
+  <div class="relative max-w-[560px]">
+    <h2 class="ui-title text-[30px] leading-[1.18]">
+      Облік призовників, військовозобов’язаних та резервістів
+    </h2>
+    <ul class="mt-6 space-y-3">
+      @for (name of reportNames; track name) {
+        <li class="flex items-start gap-3 text-[15px] text-white/80">
+          <span
+            class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-white/10"
+            aria-hidden="true"
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+          </span>
+          {{ name }}
+        </li>
       }
-      <div class="space-y-4">
-        <app-form-field label="Email" [field]="loginForm.email" [required]="true">
-          <input class="input" type="email" autocomplete="username" [formField]="loginForm.email" />
-        </app-form-field>
-        <app-form-field label="Пароль" [field]="loginForm.password" [required]="true">
-          <input
-            class="input"
-            type="password"
-            autocomplete="current-password"
-            [formField]="loginForm.password"
+    </ul>
+    <p class="mt-6 text-[12px] text-white/50">
+      Порядок, затверджений постановою КМУ від 30.12.2022 № 1487
+    </p>
+  </div>
+</aside>
+
+<main id="main" tabindex="-1" class="outline-none flex min-w-0 flex-1 flex-col">
+  <header class="flex items-center gap-3 px-5 pt-5 sm:px-8 lg:hidden">
+    <ui-app-icon app="oblik" [size]="36" />
+    <span class="text-[15px] font-semibold">Військовий облік</span>
+  </header>
+
+  <div class="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
+    @switch (step()) {
+      @case ('code') {
+        <form
+          method="post"
+          class="w-full max-w-[400px]"
+          (submit)="$event.preventDefault(); sendCode()"
+          novalidate
+        >
+          <h1 class="text-[30px] leading-tight font-semibold tracking-tight">Код з телефону</h1>
+          <ng-container *ngTemplateOutlet="account" />
+          <p class="mt-5 text-[15px] text-muted">
+            @if (recovery()) {
+              Введіть один із резервних кодів, які ви зберегли, коли вмикали вхід з кодом. Кожен діє
+              один раз.
+            } @else {
+              Відкрийте застосунок кодів (Google Authenticator, Microsoft Authenticator…) і введіть
+              6 цифр для «Військовий облік».
+            }
+          </p>
+          <label class="label mt-6" for="login-code">{{
+            recovery() ? 'Резервний код' : 'Код із застосунку'
+          }}</label>
+          <ui-code-input
+            inputId="login-code"
+            [recovery]="recovery()"
+            [invalid]="!!error()"
+            [describedBy]="error() ? 'login-error' : ''"
+            [(value)]="code"
           />
-        </app-form-field>
-      </div>
-
-      @if (error()) {
-        <p
-          class="mt-4 rounded-lg border border-danger/20 bg-[#fdf1ef] px-3 py-2 text-sm text-danger"
-          role="alert"
-        >
-          {{ error() }}
-        </p>
+          @if (error()) {
+            <ui-alert id="login-error" class="mt-5">{{ error() }}</ui-alert>
+          }
+          <ui-button
+            class="mt-5 w-full"
+            variant="primary"
+            [busy]="busy()"
+            type="submit"
+            [disabled]="busy() || !codeReady()"
+            buttonClass="h-11 text-[15px]"
+          >
+            {{ busy() ? 'Перевіряємо…' : 'Увійти' }}
+          </ui-button>
+          <ui-button class="mt-4 -ml-3" variant="ghost" size="sm" (click)="toggleRecovery()">
+            {{ recovery() ? 'Ввести код з застосунку' : 'Немає телефону? Резервний код' }}
+          </ui-button>
+          @if (recovery()) {
+            <p class="mt-3 text-[13px] leading-relaxed text-muted">
+              Немає ні телефона, ні резервних кодів — попросіть адміністратора скинути вхід з кодом
+              (Налаштування → Користувачі). Під час наступного входу ви налаштуєте застосунок знову.
+            </p>
+          }
+        </form>
       }
+      @case ('setup') {
+        <div class="w-full max-w-[440px]">
+          <h1 class="text-[30px] leading-tight font-semibold tracking-tight">Захист входу</h1>
+          <ng-container *ngTemplateOutlet="account" />
+          <p class="mt-5 mb-6 text-[15px] text-muted">
+            Тут зберігаються персональні дані працівників, тому окрім пароля потрібен код із вашого
+            телефона. Навіть якщо пароль дізнаються сторонні, без телефона вони не ввійдуть.
+            Налаштування займе хвилину.
+          </p>
+          @if (setup(); as s) {
+            <ui-two-factor-setup
+              [setup]="s"
+              [busy]="busy()"
+              [error]="error()"
+              submitLabel="Увімкнути й увійти"
+              (confirm)="enable($event)"
+            />
+          }
+        </div>
+      }
+      @case ('codes') {
+        <div class="w-full max-w-[440px]">
+          <h1 class="text-[30px] leading-tight font-semibold tracking-tight">Резервні коди</h1>
+          <p class="mt-2 mb-6 text-[15px] text-muted">
+            Вхід з кодом увімкнено. Якщо телефон загубиться, увійти можна буде одним із цих кодів.
+          </p>
+          <ui-recovery-codes
+            appName="Військовий облік"
+            [codes]="recoveryCodes()"
+            [email]="model().email"
+            doneLabel="Перейти до роботи"
+            (done)="codesSaved()"
+          />
+        </div>
+      }
+      @default {
+        <form method="post" class="w-full max-w-[400px]" (submit)="onSubmit($event)" novalidate>
+          <h1 class="text-[30px] leading-tight font-semibold tracking-tight">Вхід</h1>
+          <p class="mt-2 text-[15px] text-muted">
+            Обліковим записом, який видав адміністратор, або тим, що ви зареєстрували.
+          </p>
 
-      <button
-        type="submit"
-        class="btn btn-primary mt-6 w-full py-2.5 cursor-pointer"
-        [disabled]="loginForm().submitting()"
-      >
-        {{ loginForm().submitting() ? 'Входимо…' : 'Увійти' }}
-      </button>
-    </form>
-  </section>
-</div>
+          @if (reason() === 'idle') {
+            <ui-alert class="mt-6" tone="warning" heading="Сеанс завершено">
+              Ви не працювали в системі 10 хвилин. Увійдіть знову — відкриється сторінка, на якій ви
+              були.
+            </ui-alert>
+          }
+          @if (ssoMessage(); as text) {
+            <ui-alert class="mt-6" tone="warning" heading="Не вдалося увійти з порталу">
+              {{ text }}
+              <a
+                [href]="portalHome"
+                uiLeave="Портал"
+                uiLeaveApp="portal"
+                class="mt-1 block cursor-pointer font-medium underline"
+                >Повернутись на портал</a
+              >
+            </ui-alert>
+          }
+          @if (reason() === 'billing') {
+            <ui-alert class="mt-6">{{ closedMessage() || billingClosedText }}</ui-alert>
+          }
+          @if (signup() === 'rejected') {
+            <ui-alert class="mt-6" heading="Реєстрацію не підтверджено">
+              Підписант не є керівником цієї юридичної особи за даними ЄДР або підпис недійсний.
+              Адміністратора повідомлено. Якщо це помилка — зверніться до постачальника.
+            </ui-alert>
+          }
+
+          <div class="mt-7 space-y-5">
+            <ui-form-field label="Email" [field]="loginForm.email" [required]="true">
+              <input
+                class="input h-11 px-3.5 text-[15px]"
+                type="email"
+                autocomplete="username"
+                placeholder="name@company.ua"
+                [formField]="loginForm.email"
+              />
+            </ui-form-field>
+            <ui-form-field label="Пароль" [field]="loginForm.password" [required]="true">
+              <ui-password-input>
+                <input
+                  class="input h-11 px-3.5 pr-12 text-[15px]"
+                  type="password"
+                  autocomplete="current-password"
+                  [formField]="loginForm.password"
+                />
+              </ui-password-input>
+            </ui-form-field>
+          </div>
+
+          @if (error()) {
+            <ui-alert class="mt-5">{{ error() }}</ui-alert>
+          }
+
+          <ui-button
+            class="mt-6 w-full"
+            variant="primary"
+            [busy]="loginForm().submitting()"
+            type="submit"
+            [disabled]="loginForm().submitting()"
+            buttonClass="h-11 text-[15px]"
+          >
+            {{ loginForm().submitting() ? 'Входимо…' : 'Увійти' }}
+          </ui-button>
+
+          <div
+            class="mt-8 space-y-2 border-t border-line pt-5 text-[13px] leading-relaxed text-muted"
+          >
+            @if (signupEnabled()) {
+              <p>
+                Ще немає облікового запису?
+                <a
+                  routerLink="/register"
+                  class="cursor-pointer font-medium text-brand-600 hover:underline"
+                  >Зареєструвати компанію</a
+                >
+              </p>
+            }
+            <p>Забули пароль? Зверніться до адміністратора — він надішле посилання для нового.</p>
+          </div>
+        </form>
+      }
+    }
+  </div>
+
+  <footer class="px-5 pb-5 text-center text-[12px] text-muted sm:px-8">{{ copyright }}</footer>
+</main>
+
+<!-- the account being signed in on the code steps: who, and a way back to another one -->
+<ng-template #account>
+  <div
+    class="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1 pr-1 pl-3 text-[13px]"
+  >
+    <span class="truncate">{{ model().email }}</span>
+    <ui-button variant="ghost" size="sm" (click)="back()" buttonClass="rounded-full! px-2.5! py-1!">
+      Змінити
+    </ui-button>
+  </div>
+</ng-template>

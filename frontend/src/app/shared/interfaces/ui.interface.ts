@@ -1,25 +1,9 @@
-import type { ICON_PATHS } from '../constants/icons.constants';
+import type { MenuAction, MenuPosition, SelectOption, UiFieldLike, UiIconName } from '@mr/ui';
 
-export interface SelectOption<T extends string = string> {
-  value: T;
-  label: string;
-  /** Second line in the list (e.g. the composition of a rank). */
-  hint?: string;
-}
-
-/** Structural type of a Signal Forms field, so it does not depend on the value type. */
-export type FieldLike = () => {
-  touched: () => boolean;
-  errors: () => readonly { message?: string }[];
-};
-
-export type IconName = keyof typeof ICON_PATHS;
-
-export interface Toast {
-  id: number;
-  kind: 'success' | 'error' | 'info';
-  text: string;
-}
+/** The list, the menu, the field and the icons are the library's (@mr/ui) — the same in every module. */
+export type { MenuAction, MenuPosition, SelectOption };
+export type FieldLike = UiFieldLike;
+export type IconName = UiIconName;
 
 export interface NavItem {
   path: string;
@@ -32,7 +16,22 @@ export interface NavItem {
 export interface InfoRow {
   label: string;
   value: string;
+  /** «з 12.11.2026» — since when the value is in force. */
+  since?: string;
+  /** A button next to the label that opens the window changing this value. */
+  action?: { label: string; dialog: EmployeeDialog };
+  /** A muted line under the value. */
+  note?: string;
+  /** Earlier values (the TCKs before). */
+  earlier?: string[];
+  /** The value is a stand-in (e.g. «як зареєстроване»), shown muted. */
+  muted?: boolean;
+  /** The value is a link to another page of the app. */
+  link?: { path: string; queryParams?: Record<string, string> };
 }
+
+/** The windows of the employee card that change one part of it with the date of the change. */
+export type EmployeeDialog = 'contacts' | 'passport' | 'tck';
 
 /** One line of the global search (Ctrl K): an employee or a quick action. */
 export interface PaletteEntry {
@@ -68,4 +67,12 @@ export interface CalendarCell {
 export interface InfoSection {
   title: string;
   rows: InfoRow[];
+}
+
+/** A view in the report switch (full lists / extracts). */
+export interface ReportView {
+  path: string;
+  label: string;
+  icon: IconName;
+  hint: string;
 }

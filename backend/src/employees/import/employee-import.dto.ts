@@ -9,6 +9,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -25,6 +26,13 @@ export class ImportRowDto {
   /** CreateEmployeeDto values — validated by the service with the same DTO. */
   @IsObject() values: ImportValues;
   @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ImportIssueDto) issues: ImportIssueDto[];
+  /** What the check changed in the values (e.g. the VOS cut to 3 digits) — sent back so the preview keeps it. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ImportIssueDto)
+  notes?: ImportIssueDto[];
 }
 
 export class ImportRowsDto {
@@ -40,4 +48,5 @@ export class ImportCommitDto extends ImportRowsDto {
   /** RECENT (default) / ALL / NONE; true / false are accepted as ALL / NONE for older clients. */
   @IsOptional() @IsIn([true, false, 'RECENT', 'ALL', 'NONE']) hireNotices?: boolean | HireNoticesMode;
   @IsOptional() @IsString() @MaxLength(255) fileName?: string;
+  @IsOptional() @IsUUID('all', { message: 'Оберіть юридичну особу' }) legalEntityId?: string;
 }

@@ -2,13 +2,15 @@ import type { IsoDate } from './common.interface.js';
 import type { MAX_LENGTH } from '../../military/employee-rules.js';
 import type { Employee } from '../../employees/entities/employee.entity.js';
 import type { MilitaryDocument } from '../../employees/entities/military-document.entity.js';
-import type { ChangeType, DutyCategory, ListGroup } from './dictionary.interface.js';
+import type { ChangeType, CompositionKey, DutyCategory, ListGroup } from './dictionary.interface.js';
 export interface MilitaryRecord {
   /** Is on military registration (false — removed/excluded or not subject to registration). */
   militaryRegistered: boolean;
   gender: 'M' | 'F';
   birthDate: IsoDate | null;
   rankCode: number | null;
+  /** «Інше звання»: the composition chosen in the card (the rules follow it). */
+  rankCustomComposition?: CompositionKey | null;
   navy: boolean;
   hireDate: IsoDate | null;
   dismissalDate: IsoDate | null;
@@ -80,6 +82,9 @@ export interface HistoryEntry {
   userName: string;
   createdAt: Date;
   changes: { field: string; label: string; from: string; to: string }[];
+  /** The version of the card this entry produced (entries written before the versions have none). */
+  versionId?: string;
+  versionNumber?: number;
 }
 
 export interface EmployeeDerived {
@@ -87,6 +92,8 @@ export interface EmployeeDerived {
   age: number | null;
   rankTitle: string;
   compositionLabel: string;
+  /** The VOS as printed for the rank (officers — 6 digits, the others — the first 3, conscripts — none). */
+  vosText: string;
   dutyCategory: DutyCategory | null;
   listGroup: ListGroup | null;
   employed: boolean;
@@ -112,3 +119,32 @@ export interface DueDeferral {
 export type WithWarningSummary<T extends { warnings: RecordWarning[] }> = Omit<T, 'warnings'> & {
   warnings: WarningSummary[];
 };
+
+/** The fields whose changes are kept with the date they happened. */
+export type HistoryField = 'phone' | 'email' | 'registeredAddress' | 'actualAddress' | 'passport' | 'tck';
+
+/** One change of a contact, an address, the passport or the TCK — as the card shows it. */
+export interface FieldHistoryView {
+  id: string;
+  field: HistoryField;
+  oldValue: string;
+  newValue: string;
+  effectiveDate: string;
+  oldEffectiveDate: string | null;
+  basis: string;
+  createdAt: Date;
+}
+
+/** The notice about the dismissal of a dismissed employee: sent (letter №), waiting (until), not needed. */
+export interface DismissalNoticeView {
+  status: 'SENT' | 'IN_LETTER' | 'PENDING' | 'NONE';
+  letterNumber: string | null;
+  deadline: string | null;
+}
+
+/** Employees without a TCK whose military document was issued by this TCK — offered to fill in. */
+export interface TckMatchView {
+  id: string;
+  fullName: string;
+  issuedBy: string;
+}

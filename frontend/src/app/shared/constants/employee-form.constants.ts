@@ -59,11 +59,13 @@ export const FIELD_META: Partial<Record<keyof EmployeeFormModel, FieldMeta>> = {
   maritalStatus: { tab: 'family', label: 'Сімейний стан' },
   familyMembers: { tab: 'family', label: 'Члени сім’ї' },
 
+  legalEntityId: { tab: 'work', label: 'Юридична особа' },
   hireDate: { tab: 'work', label: 'Дата прийняття' },
   hireOrderDocName: { tab: 'work', label: 'Назва документа про вступ на посаду' },
   hireOrderNumber: { tab: 'work', label: 'Номер документа про прийняття' },
   hireOrderDate: { tab: 'work', label: 'Дата документа про прийняття' },
   positions: { tab: 'work', label: 'Посади' },
+  isDriver: { tab: 'work', label: 'Водій (оператор, машиніст)' },
   dismissalDate: { tab: 'work', label: 'Дата звільнення' },
   dismissalOrderDocName: { tab: 'work', label: 'Документ про звільнення' },
   dismissalOrderNumber: { tab: 'work', label: 'Номер документа про звільнення' },
@@ -71,6 +73,8 @@ export const FIELD_META: Partial<Record<keyof EmployeeFormModel, FieldMeta>> = {
 
   militaryRegistered: { tab: 'military', label: 'Перебуває на обліку' },
   rankCode: { tab: 'military', label: 'Військове звання' },
+  rankCustom: { tab: 'military', label: 'Звання (як у документі)' },
+  rankCustomComposition: { tab: 'military', label: 'Склад' },
   navy: { tab: 'military', label: 'Корабельні звання' },
   vos: { tab: 'military', label: 'ВОС' },
   accountingCategory: { tab: 'military', label: 'Категорія обліку / розряд' },
@@ -116,7 +120,7 @@ export const LIST_ITEM_FIELDS: Record<FormListKey, ListItemFields> = {
   },
   militaryDocuments: {
     item: 'Військово-обліковий документ',
-    fields: ['type', 'series', 'number', 'issuedAt', 'generatedDate', 'generatedTime'],
+    fields: ['type', 'series', 'number', 'issuedAt', 'issuedBy', 'generatedDate', 'generatedTime'],
   },
   positions: { item: 'Посада', fields: ['position', 'since', 'orderNumber', 'orderDate'] },
   educations: {

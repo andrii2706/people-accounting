@@ -48,12 +48,30 @@ export function maskDateInput(raw: string): string {
   return `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4)}`;
 }
 
+/**
+ * Time typed as digits only: the first two are the hours, the next two the minutes — «1430» → «14:30».
+ * A first digit 3–9 can only be an hour of one digit: «930» → «09:30».
+ */
+export function maskTimeInput(raw: string): string {
+  let digits = raw.replace(/\D/g, '');
+  if (/^[3-9]/.test(digits)) digits = `0${digits}`;
+  digits = digits.slice(0, 4);
+  return digits.length <= 2 ? digits : `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
 /** «26.10.2026, 13:15» in Kyiv time — the same on SSR and in the browser. */
 export const KYIV_DATETIME = new Intl.DateTimeFormat('uk-UA', {
   timeZone: 'Europe/Kyiv',
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** «14:35» in Kyiv time. */
+export const KYIV_TIME = new Intl.DateTimeFormat('uk-UA', {
+  timeZone: 'Europe/Kyiv',
   hour: '2-digit',
   minute: '2-digit',
 });
@@ -68,3 +86,6 @@ export function addDaysIso(iso: string, days: number): string {
 /** Report date — in the ?date=YYYY-MM-DD query parameter (today by default). */
 export const reportDateOrToday = (date: string | null) =>
   date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayIso();
+
+/** Timestamp (ISO, UTC) → «26.10.2026, 13:15» in Kyiv time. */
+export const formatKyivDateTime = (iso: string) => KYIV_DATETIME.format(new Date(iso));

@@ -11,8 +11,21 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { createHash } from 'node:crypto';
 import { BlockList, isIP } from 'node:net';
 import { join } from 'node:path';
+import { themeFromCookieHeader, withThemeAttribute } from '@mr/ui';
+import { LOCAL_API_URL } from './app/shared/constants/dev.constants';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
+
+/**
+ * Where the application lives on its domain: «/» (the domain to itself, as on Firebase App Hosting) or
+ * «/oblik/» behind the gateway of the domain with several applications (portal, kadry, docs). Must match the
+ * <base href> of the build: `ng build --base-href /oblik/`.
+ */
+const basePath = `/${(process.env['APP_BASE_PATH'] ?? '/').replace(/^\/+|\/+$/g, '')}/`.replace(
+  '//',
+  '/',
+);
+const apiPath = `${basePath}api`;
 
 /** Google metadata server (Cloud Run / App Hosting): project number, region, ID tokens. */
 async function metadata(path: string): Promise<string> {
@@ -30,12 +43,12 @@ async function metadata(path: string): Promise<string> {
  * 2) in Google Cloud (App Hosting / Cloud Run) — the address of the Cloud Run service is computed:
  *    https://<API_SERVICE>-<project number>.<region>.run.app. Nothing needs to be copied into
  *    apphosting.yaml, so an updated copy of the repository cannot break the address;
- * 3) otherwise — http://localhost:3000.
+ * 3) otherwise — the local API (LOCAL_API_URL, :3400).
  */
 async function resolveApiTarget(): Promise<string> {
   const configured = process.env['API_INTERNAL_URL']?.trim();
   if (configured && !configured.includes('REPLACE')) return configured.replace(/\/+$/, '');
-  if (!process.env['K_SERVICE']) return 'http://localhost:3000'; // not in Google Cloud
+  if (!process.env['K_SERVICE']) return LOCAL_API_URL; // not in Google Cloud
   const service = process.env['API_SERVICE'] || 'military-registry-api';
   try {
     const projectNumber = await metadata('project/numeric-project-id');
@@ -45,7 +58,7 @@ async function resolveApiTarget(): Promise<string> {
     return `https://${service}-${projectNumber}.${region}.run.app`;
   } catch (err) {
     console.error('Не вдалося визначити адресу API — задайте API_INTERNAL_URL', err);
-    return 'http://localhost:3000';
+    return LOCAL_API_URL;
   }
 }
 
@@ -186,7 +199,7 @@ async function googleIdToken(audience: string): Promise<string> {
   return value;
 }
 
-app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
+app.use(apiPath, async (req: Request, res: Response, next: NextFunction) => {
   // the client cannot smuggle in its own service token
   delete req.headers['x-serverless-authorization'];
   // we set X-Forwarded-* ourselves: the client must not spoof its IP or host
@@ -209,7 +222,7 @@ app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
  * while the browser's Origin is kept — the backend checks it (CSRF).
  */
 app.use(
-  '/api',
+  apiPath,
   createProxyMiddleware({
     target: `${apiTarget}/api`,
     changeOrigin: true,
@@ -219,6 +232,7 @@ app.use(
 );
 
 app.use(
+  basePath,
   express.static(browserDistFolder, {
     index: false,
     redirect: false,
@@ -243,7 +257,11 @@ app.use((req, res, next) => {
       if (!response.headers.get('content-type')?.includes('text/html') || !response.body) {
         return writeResponseToNodeResponse(response, res);
       }
-      const html = await response.text();
+      // light or dark as the person chose (cookie mr_mode): drawn right away, no flash of the other theme
+      const html = withThemeAttribute(
+        await response.text(),
+        themeFromCookieHeader(req.headers.cookie),
+      );
       const headers = new Headers(response.headers);
       headers.set('Content-Security-Policy', csp(inlineScriptHashes(html)));
       return writeResponseToNodeResponse(
@@ -259,7 +277,7 @@ if (isMainModule(import.meta.url) || process.env['pm_id']) {
   app.listen(port, (error) => {
     if (error) throw error;
     console.log(
-      `SSR: http://localhost:${port}  ·  API → ${apiTarget}${useGoogleIdToken ? ' (IAM)' : ''}`,
+      `SSR: http://localhost:${port}${basePath}  ·  API → ${apiTarget}${useGoogleIdToken ? ' (IAM)' : ''}`,
     );
   });
 }

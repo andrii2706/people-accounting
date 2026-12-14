@@ -1,32 +1,51 @@
+import { UaDatePipe } from '../../shared/pipes/ua-date.pipe';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { FormFieldComponent } from '../../shared/components/form-field/form-field.component';
-import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { AuthService } from '../../shared/services/auth.service';
-import { ToastService } from '../../shared/services/toast.service';
 import { apiErrorMessage, bindApiErrors } from '../../shared/utils/api-error.utils';
 import { passwordProblems } from '../../shared/validators/password.validators';
 import type { UserPreferences } from '../../shared/interfaces/auth.interface';
+import { TwoFactorCardComponent } from './two-factor-card/two-factor-card.component';
+import {
+  UiButtonComponent,
+  UiFormFieldComponent,
+  UiPageHeaderComponent,
+  UiPasswordInputComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /** Profile: change own password (mandatory while the password is temporary). */
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, FormField, FormFieldComponent],
+  imports: [
+    UiPasswordInputComponent,
+    UiPageHeaderComponent,
+    FormField,
+    UiFormFieldComponent,
+    UaDatePipe,
+    TwoFactorCardComponent,
+    UiButtonComponent,
+  ],
   templateUrl: './profile.component.html',
 })
 export class ProfileComponent {
   protected readonly auth = inject(AuthService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
 
-  /** E-mail reminders on / off (not available until the temporary password is changed). */
+  /**
+   * E-mail reminders on / off (not available until the temporary password is changed). They are about the employees —
+   * the accountant never gets them, so he has no such setting.
+   */
   protected readonly preferences = httpResource<UserPreferences>(() =>
-    this.auth.mustChangePassword() ? undefined : '/api/auth/preferences',
+    !this.auth.onboarded() || this.auth.user()?.role === 'ACCOUNTANT'
+      ? undefined
+      : 'api/auth/preferences',
   );
   protected readonly savingNotify = signal(false);
 
@@ -34,7 +53,7 @@ export class ProfileComponent {
     this.savingNotify.set(true);
     try {
       const value = await firstValueFrom(
-        this.http.patch<UserPreferences>('/api/auth/preferences', { notify }),
+        this.http.patch<UserPreferences>('api/auth/preferences', { notify }),
       );
       this.preferences.set(value);
       this.toast.success(notify ? 'Сповіщення на пошту увімкнено' : 'Сповіщення вимкнено');
@@ -81,6 +100,7 @@ export class ProfileComponent {
         this.model.set({ currentPassword: '', newPassword: '', confirmPassword: '' });
         this.passwordForm().reset();
         this.toast.success('Пароль змінено. Інші сесії завершено.');
+        // the start of the app (the accountant is taken from it to «Мої оплати» by the guard)
         if (forced) await this.router.navigateByUrl('/');
         return undefined;
       } catch (err) {

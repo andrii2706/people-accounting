@@ -47,6 +47,26 @@ describe('огляд: «Що зробити сьогодні»', () => {
     expect(tasks[1]).toMatchObject({ link: ['/employees'], query: { view: 'attention' } });
   });
 
+  it('запит на повторне отримання з 1С — справа директора з переходом на сторінку інтеграції', () => {
+    const tasks = buildTasks([
+      item('HR_FETCH:le1:r1', {
+        kind: 'APPROVAL',
+        link: 'HR_SYNC',
+        employeeId: '',
+        employeeName: 'ТОВ «Вигадана»',
+        legalEntityId: 'le1',
+      }),
+    ]);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({
+      title: 'Розглянути запит на повторне отримання даних з 1С',
+      action: 'Переглянути запит',
+      link: ['/settings/legal-entities', 'le1', '1c'],
+    });
+    expect(tasks[0].detail).toContain('ТОВ «Вигадана»');
+    expect(upcomingTerms([item('HR_FETCH:le1:r1', { kind: 'APPROVAL' })])).toEqual([]);
+  });
+
   it('строки — лише ті, що наближаються, від найближчого', () => {
     const terms = upcomingTerms([
       item('VLK_SOON:e1:2026-11-20'),

@@ -14,11 +14,12 @@ import {
 } from 'typeorm';
 import { blindIndex, encrypted } from '../../common/crypto/field-encryption.js';
 import { Tck } from '../../dictionaries/tck.entity.js';
+import { LegalEntity } from '../../legal-entities/legal-entity.entity.js';
 import { EmployeeEducation } from './employee-education.entity.js';
 import { EmployeePosition } from './employee-position.entity.js';
 import { FamilyMember } from './family-member.entity.js';
 import { MilitaryDocument } from './military-document.entity.js';
-import type { MaritalStatus } from '../../shared/interfaces/dictionary.interface.js';
+import type { CompositionKey, MaritalStatus } from '../../shared/interfaces/dictionary.interface.js';
 
 /**
  * Employee card. Corresponds to one sheet 01–21 of the Excel file,
@@ -168,6 +169,13 @@ export class Employee {
   @Column({ type: 'date', nullable: true })
   dismissalOrderDate: string | null;
 
+  /**
+   * «Водій (оператор, машиніст)»: works on a vehicle or a machine — counted in the statement of the military
+   * transport duty (ВТО). Never a reason for a notice to the TCK.
+   */
+  @Column({ type: 'boolean', default: false })
+  isDriver: boolean;
+
   @Column({ type: 'boolean', default: true })
   militaryRegistered: boolean;
 
@@ -175,9 +183,20 @@ export class Employee {
   @Column({ type: 'text', default: '', transformer: encrypted })
   registryNumber: string;
 
-  /** Rank code 0–22 (0 — conscript). */
+  /**
+   * Rank code: 0–22 — the current ranks (0 — conscript), negative — the old titles and «Інше звання»
+   * (military/ranks.ts).
+   */
   @Column({ type: 'int', nullable: true })
   rankCode: number | null;
+
+  /** «Інше звання»: the title as written in the document; null for any other rank. */
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  rankCustom: string | null;
+
+  /** «Інше звання»: its composition — the rules (officer, VOS, age limit) follow it; null for any other rank. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  rankCustomComposition: CompositionKey | null;
 
   /** Navy ranks. */
   @Column({ type: 'boolean', default: false })
@@ -206,6 +225,15 @@ export class Employee {
   @ManyToOne(() => Tck, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'tckId' })
   tck: Relation<Tck> | null;
+
+  /** The legal entity the employee works for (lists, TCK notices and reports are per legal entity). */
+  @ManyToOne(() => LegalEntity, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'legalEntityId' })
+  legalEntity: Relation<LegalEntity> | null;
+
+  @Index('IDX_employees_legal_entity')
+  @Column({ type: 'uuid', nullable: true })
+  legalEntityId: string | null;
 
   @Column({ type: 'uuid', nullable: true })
   tckId: string | null;
@@ -270,6 +298,17 @@ export class Employee {
   /** Deferral «до завершення мобілізації» (instead of a fixed date; the end comes from the latest decree). */
   @Column({ type: 'boolean', default: false })
   deferralUntilMobilizationEnd: boolean;
+
+  /**
+   * Works part-time («за сумісництвом») — not counted in the base of the reservation quota of this legal entity.
+   * Set only together with a deferral; cleared when the deferral is removed or the employee is reserved.
+   */
+  @Column({ type: 'boolean', default: false })
+  partTimeNotInQuota: boolean;
+
+  /** The reference of the person in 1C (ЗУП / BAS) — set by the integration, recognises him next time. */
+  @Column({ type: 'varchar', length: 64, default: '' })
+  externalId: string;
 
   /** Service in the reserve — team number. Present ⇒ reservist. */
   @Column({ type: 'varchar', length: 100, default: '' })

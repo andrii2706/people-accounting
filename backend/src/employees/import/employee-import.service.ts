@@ -16,11 +16,12 @@ import { readTable } from './utils/import-reader.utils.js';
 import {
   convertRows,
   fullNameOf,
+  cutImportVos,
   normalizeMilitaryDoc,
   toDtoValues,
   validateValues,
 } from './utils/import-rows.utils.js';
-import type { AuthUser } from '../../shared/interfaces/auth.interface.js';
+import type { AuthUser, Scope } from '../../shared/interfaces/auth.interface.js';
 import type { ImportValues, ImportRow, CheckedRow, ImportPreview } from '../../shared/interfaces/import.interface.js';
 
 @Injectable()
@@ -32,7 +33,7 @@ export class EmployeeImportService {
   ) {}
 
   /** Reads the file and checks every row. Nothing is saved. */
-  async preview(buffer: Buffer, fileName: string): Promise<ImportPreview> {
+  async preview(buffer: Buffer, fileName: string, scope: Scope = null): Promise<ImportPreview> {
     const table = await readTable(buffer, fileName);
     const tcks = await this.tcks.find({ select: { id: true, name: true } });
     const { mapping, rows } = convertRows(table, { tcks });
@@ -43,12 +44,15 @@ export class EmployeeImportService {
         message: ['У файлі немає колонки «Прізвище» або «ПІБ»'],
       });
     }
-    return { fileName, mapping, rows: await this.check(rows) };
+    return { fileName, mapping, rows: await this.check(rows, scope) };
   }
 
   /** Checks the rows again after the user edited them on the preview page. */
-  async check(rows: ImportRow[]): Promise<CheckedRow[]> {
-    const existing = await this.existingIndex(rows.map((r) => r.values));
+  async check(rows: ImportRow[], scope: Scope = null): Promise<CheckedRow[]> {
+    const existing = await this.existingIndex(
+      rows.map((r) => r.values),
+      scope,
+    );
     const seenRnokpp = new Map<string, number>();
     const checked: CheckedRow[] = [];
     const tcks = await this.tcks.find({ select: { id: true, name: true } });
@@ -61,6 +65,9 @@ export class EmployeeImportService {
       }
       // document type changed to electronic on the preview → no number; «АА 123456» typed into the number → split
       normalizeMilitaryDoc(row.values);
+      const notes = [...(row.notes ?? [])];
+      const vosNote = cutImportVos(row.values);
+      if (vosNote) notes.splice(0, notes.length, ...notes.filter((n) => n.field !== 'vos'), vosNote);
       const errors = [...row.issues];
       for (const e of await validateValues(row.values)) {
         if (!errors.some((x) => x.field === e.field)) errors.push(e);
@@ -71,14 +78,15 @@ export class EmployeeImportService {
         if (first !== undefined) errors.push({ field: 'rnokpp', message: `Такий самий РНОКПП у рядку ${first}` });
         else seenRnokpp.set(rnokpp, row.rowNumber);
       }
-      checked.push({ ...row, fullName: fullNameOf(row.values), errors, duplicate: existing(row.values) });
+      checked.push({ ...row, notes, fullName: fullNameOf(row.values), errors, duplicate: existing(row.values) });
     }
     return checked;
   }
 
   /** Creates the employees from the rows that passed the check — all or nothing. */
   async commit(rows: ImportRow[], opts: ImportCommitOptions, user: AuthUser) {
-    const checked = await this.check(rows);
+    // duplicates are looked for in the legal entity the employees join (the main administrator — everywhere)
+    const checked = await this.check(rows, user.role === 'ADMIN' ? null : (opts.legalEntityId ?? null));
     const bad = checked.filter((r) => r.errors.length || r.duplicate);
     if (bad.length) {
       throw new BadRequestException({
@@ -90,7 +98,10 @@ export class EmployeeImportService {
     }
     const source = `імпорт з файлу${opts.fileName ? ` «${opts.fileName}»` : ''}`;
     const { ids, notices } = await this.employeesService.createMany(
-      checked.map((r) => toDtoValues(r.values) as unknown as CreateEmployeeDto),
+      checked.map((r) => ({
+        ...(toDtoValues(r.values) as unknown as CreateEmployeeDto),
+        legalEntityId: opts.legalEntityId,
+      })),
       user,
       { hireNotices: opts.hireNotices, source },
     );
@@ -98,21 +109,23 @@ export class EmployeeImportService {
   }
 
   /** Lookup of employees that already exist: by RNOKPP (blind index) or full name + date of birth. */
-  private async existingIndex(values: ImportValues[]) {
+  /** Employees already in the system (of the scope's legal entity) — to mark duplicates in the file. */
+  private async existingIndex(values: ImportValues[], scope: Scope) {
+    const entity = scope ? { legalEntityId: scope } : {};
     const hashes = values.map((v) => blindIndex(String(v.rnokpp ?? ''))).filter((h): h is string => !!h);
     const lastNames = [...new Set(values.map((v) => String(v.lastName ?? '')).filter(Boolean))];
     const [byHash, byName] = await Promise.all([
       hashes.length
         ? this.employees.find({
             loadEagerRelations: false,
-            where: { rnokppHash: In(hashes) },
+            where: { rnokppHash: In(hashes), ...entity },
             select: { id: true, lastName: true, firstName: true, middleName: true, rnokppHash: true },
           })
         : [],
       lastNames.length
         ? this.employees.find({
             loadEagerRelations: false,
-            where: { lastName: In(lastNames) },
+            where: { lastName: In(lastNames), ...entity },
             select: { id: true, lastName: true, firstName: true, middleName: true, birthDate: true },
           })
         : [],
@@ -161,7 +174,7 @@ export class EmployeeImportService {
       Стать: ['чоловіча', 'жіноча'],
       'Так / ні': ['так', 'ні'],
       'Тип паспорта': ['ID-картка', 'книжечка'],
-      'Військове звання': [...new Set(RANKS.flatMap((r) => [r.army, r.navy]))],
+      'Військове звання': [...new Set(RANKS.filter((r) => !r.custom).flatMap((r) => [r.army, r.navy]))],
       'Військово-обліковий документ': [...MILITARY_DOCUMENT_TYPES],
       Придатність: [...FITNESS_STATUSES],
       'ТЦК та СП': tcks.map((t) => t.name),
@@ -184,6 +197,7 @@ export class EmployeeImportService {
       militaryRegistered: 'Так / ні',
       reserved: 'Так / ні',
       servedInArmy: 'Так / ні',
+      isDriver: 'Так / ні',
       passportType: 'Тип паспорта',
       rankCode: 'Військове звання',
       militaryDocType: 'Військово-обліковий документ',
@@ -226,6 +240,7 @@ export class EmployeeImportService {
       hireDate: '01.03.2024',
       hireOrderNumber: '15-к',
       hireOrderDate: '28.02.2024',
+      isDriver: 'ні',
       militaryRegistered: 'так',
       servedInArmy: 'ні',
       rankCode: 'солдат',

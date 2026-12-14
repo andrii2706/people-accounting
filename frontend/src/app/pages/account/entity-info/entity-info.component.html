@@ -1,0 +1,38 @@
+@let e = entity();
+<div class="mb-6">
+  <h1 class="text-2xl font-semibold tracking-tight">Юридична особа</h1>
+  <p class="mt-1 text-sm text-muted">
+    Загальні відомості вашої юрособи — для оплати й перевірки рахунків. Змінити їх може директор або
+    адміністратор юрособи.
+  </p>
+</div>
+
+<section class="card overflow-hidden" aria-labelledby="entity-h">
+  <div class="flex items-center gap-3 border-b border-line px-5 py-4">
+    <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-700"
+      ><ui-icon name="building" [size]="20"
+    /></span>
+    <div class="min-w-0">
+      <h2 id="entity-h" class="truncate font-semibold">{{ e.shortName || e.fullName }}</h2>
+      <p class="text-xs text-muted">код ЄДРПОУ {{ e.edrpou }}</p>
+    </div>
+  </div>
+  <dl class="divide-y divide-line">
+    @for (row of rows(); track row.label) {
+      <div class="grid gap-1 px-5 py-3 sm:grid-cols-[220px_1fr] sm:gap-4">
+        <dt class="text-sm text-muted">{{ row.label }}</dt>
+        <dd class="text-sm break-words" [class.text-faint]="!row.value">{{ row.value || '—' }}</dd>
+      </div>
+    }
+  </dl>
+</section>
+
+<p class="mt-4 flex items-start gap-2 text-xs text-muted">
+  <ui-icon name="info" [size]="14" class="mt-0.5 shrink-0" />
+  @if (e.billingRequired) {
+    Доступ до «Військового обліку» оплачується в цьому модулі — рахунки й платіжки в розділі «Мої
+    оплати».
+  } @else {
+    Доступ надано за окремим договором або оплачується на порталі — рахунків у цьому модулі немає.
+  }
+</p>

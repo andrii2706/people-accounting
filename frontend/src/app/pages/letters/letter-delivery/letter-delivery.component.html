@@ -1,0 +1,245 @@
+@let l = letter();
+@if (!sent()) {
+  @if (auth.canEdit()) {
+    <div class="space-y-3 border-t border-line pt-4">
+      <h3 class="text-sm font-semibold">Позначити переданим</h3>
+      <label class="block">
+        <span class="label">Як передаєте</span>
+        <ui-select
+          ariaLabel="Спосіб передачі в ТЦК"
+          placeholder="— оберіть спосіб —"
+          [options]="methods"
+          [value]="form().method"
+          [invalid]="!!methodError()"
+          (valueChange)="setMethod($event)"
+        />
+      </label>
+      @if (methodError()) {
+        <p class="text-xs text-danger" role="alert">{{ methodError() }}</p>
+      }
+      @if (meta(); as m) {
+        <p class="flex gap-1.5 text-xs text-muted">
+          <ui-icon name="info" [size]="14" class="mt-px shrink-0" /> {{ m.hint }}
+        </p>
+        @if (m.trackLabel) {
+          <label class="block">
+            <span class="label"
+              >{{ m.trackLabel }} <span class="text-muted">(можна пізніше)</span></span
+            >
+            <input
+              class="input font-mono"
+              maxlength="100"
+              [placeholder]="m.trackPlaceholder"
+              [value]="form().track"
+              (input)="patch('track', $any($event.target).value)"
+            />
+          </label>
+        }
+      }
+      <label class="block">
+        <span class="label">Дата передачі</span>
+        <ui-date-input
+          ariaLabel="Дата передачі в ТЦК"
+          [value]="form().sentDate"
+          (valueChange)="patch('sentDate', $event)"
+        />
+      </label>
+      <ui-button
+        class="w-full"
+        variant="primary"
+        icon="send"
+        [busy]="busy()"
+        [disabled]="busy()"
+        (click)="markSent()"
+      >
+        Позначити як переданий у ТЦК
+      </ui-button>
+    </div>
+  }
+} @else {
+  <div class="space-y-4">
+    <dl class="grid gap-2.5 text-sm">
+      <div>
+        <dt class="text-xs text-muted">Передано</dt>
+        <dd>
+          {{ l.sentAt | uaDateTime }}
+          @if (sentMeta(); as m) {
+            · {{ m.short }}
+          }
+        </dd>
+      </div>
+      @if (l.sentTrack) {
+        <div>
+          <dt class="text-xs text-muted">{{ sentMeta()?.trackLabel || 'Номер відправлення' }}</dt>
+          <dd class="flex flex-wrap items-center gap-x-2 font-mono">
+            {{ l.sentTrack }}
+            @if (l.sentMethod === 'POST') {
+              <a
+                class="inline-flex items-center gap-1 font-sans text-xs text-brand-600 hover:underline"
+                [href]="trackingUrl + l.sentTrack"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Відстежити <ui-icon name="externalLink" [size]="12"
+              /></a>
+            }
+          </dd>
+        </div>
+      }
+      <div>
+        <dt class="text-xs text-muted">Отримання ТЦК</dt>
+        @if (received()) {
+          <dd class="flex items-center gap-1 font-medium text-ok">
+            <ui-icon name="check" [size]="16" /> {{ received() }}
+          </dd>
+        } @else {
+          <dd class="text-warning">ще не підтверджено</dd>
+          <dd class="mt-0.5 text-xs text-muted">
+            {{ sentMeta()?.receivedHint || 'Вхідний № і дата — зі штампа ТЦК або квитанції' }}
+          </dd>
+        }
+      </div>
+    </dl>
+
+    @if (auth.canEdit()) {
+      @if (editing()) {
+        <div class="space-y-3 rounded-lg bg-sunken/60 p-3">
+          <label class="block">
+            <span class="label">Спосіб передачі</span>
+            <ui-select
+              ariaLabel="Спосіб передачі в ТЦК"
+              placeholder="— не вказано —"
+              [options]="methods"
+              [value]="form().method"
+              (valueChange)="setMethod($event)"
+            />
+          </label>
+          @if (meta()?.trackLabel; as trackLabel) {
+            <label class="block">
+              <span class="label">{{ trackLabel }}</span>
+              <input
+                class="input font-mono"
+                maxlength="100"
+                [placeholder]="meta()?.trackPlaceholder ?? ''"
+                [value]="form().track"
+                (input)="patch('track', $any($event.target).value)"
+              />
+            </label>
+          }
+          <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+            <label class="block">
+              <span class="label">Вхідний № ТЦК</span>
+              <input
+                class="input font-mono"
+                maxlength="50"
+                [value]="form().receivedNumber"
+                (input)="patch('receivedNumber', $any($event.target).value)"
+              />
+            </label>
+            <label class="block">
+              <span class="label">Дата отримання</span>
+              <ui-date-input
+                ariaLabel="Дата отримання ТЦК"
+                align="right"
+                [value]="form().receivedDate"
+                (valueChange)="patch('receivedDate', $event)"
+              />
+            </label>
+          </div>
+          <div class="flex gap-2">
+            <ui-button
+              variant="primary"
+              size="sm"
+              [busy]="busy()"
+              [disabled]="busy()"
+              (click)="saveDelivery()"
+              >Зберегти</ui-button
+            >
+            <ui-button variant="ghost" size="sm" (click)="cancelEdit()">Скасувати</ui-button>
+          </div>
+        </div>
+      } @else {
+        <ui-button
+          [variant]="received() ? 'ghost' : 'secondary'"
+          size="sm"
+          icon="edit"
+          (click)="editing.set(true)"
+        >
+          {{ received() ? 'Змінити дані передачі' : 'Внести вхідний № ТЦК' }}
+        </ui-button>
+      }
+    }
+
+    <div>
+      <h3 class="mb-1 flex items-center gap-1.5 text-sm font-semibold">
+        <ui-icon name="paperclip" [size]="16" /> Підтвердження
+        @if (l.proofs.length) {
+          <span class="text-muted">({{ l.proofs.length }})</span>
+        }
+      </h3>
+      <p class="mb-2 text-xs text-muted">
+        {{
+          sentMeta()?.proofHint ||
+            'Скан примірника зі штампом ТЦК, квитанція Укрпошти або квитанція СЕД'
+        }}
+      </p>
+      @if (l.proofs.length) {
+        <ul class="divide-y divide-line rounded-lg border border-line text-sm">
+          @for (p of l.proofs; track p.id) {
+            <li class="flex items-center gap-2 py-1.5 pr-1 pl-3">
+              <ui-icon name="fileText" [size]="16" class="shrink-0 text-muted" />
+              <div class="min-w-0 flex-1">
+                <ui-button
+                  variant="link"
+                  size="sm"
+                  buttonClass="max-w-full truncate !p-0 text-left"
+                  [title]="'Завантажити ' + p.fileName"
+                  [busy]="proofBusy(p)"
+                  (click)="download(p)"
+                  >{{ p.fileName }}</ui-button
+                >
+                <p class="truncate text-xs text-muted">
+                  {{ size(p.size) }} · {{ p.uploadedByName }} · {{ p.createdAt | uaDate }}
+                </p>
+              </div>
+              @if (auth.canEdit()) {
+                <ui-icon-button
+                  icon="trash"
+                  tone="danger"
+                  size="sm"
+                  [label]="'Прибрати ' + p.fileName"
+                  (click)="removeProof(p)"
+                />
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="rounded-lg border border-dashed border-line px-3 py-2 text-xs text-muted">
+          Файлів ще немає. Без них відправлення доводиться лише записом у журналі.
+        </p>
+      }
+      @if (auth.canEdit() && l.proofs.length < maxFiles) {
+        <label
+          class="btn btn-secondary mt-2 w-full cursor-pointer"
+          [class.opacity-60]="uploading()"
+          [attr.aria-busy]="uploading()"
+        >
+          <ui-icon name="upload" />
+          {{ uploading() ? 'Завантажуємо…' : 'Додати скан або фото' }}
+          <input
+            type="file"
+            class="sr-only"
+            multiple
+            [accept]="accept"
+            [disabled]="uploading()"
+            (change)="upload($event)"
+          />
+        </label>
+        <p class="mt-1 text-xs text-muted">
+          PDF, JPG або PNG до {{ maxMb }} МБ. Файл зберігається без змін; хто й коли додав чи
+          прибрав — у журналі.
+        </p>
+      }
+    </div>
+  </div>
+}

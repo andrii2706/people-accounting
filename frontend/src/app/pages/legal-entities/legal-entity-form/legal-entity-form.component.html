@@ -1,0 +1,383 @@
+<ui-page-header
+  eyebrow="Юридичні особи"
+  [title]="isNew() ? 'Нова юридична особа' : model().shortName || model().fullName"
+  subtitle="Реквізити, керівник і відповідальний підставляються в документи цієї юрособи: бланк листа, списки, відомості, повідомлення ТЦК, наклейки."
+>
+  <a uiButton="ghost" routerLink="/settings"><ui-icon name="arrowLeft" /> До списку</a>
+  @if (page().entity; as entity) {
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, 'lists']"
+      ><ui-icon name="table" /> Вигляд списків</a
+    >
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, 'letterhead']"
+      ><ui-icon name="file" /> Бланк листа</a
+    >
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, 'labels']"
+      ><ui-icon name="mail" /> Наклейки на конверти</a
+    >
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, 'database']"
+      ><ui-icon name="database" /> Власна база даних</a
+    >
+    <a uiButton="secondary" [routerLink]="['/settings/legal-entities', entity.id, '1c']"
+      ><ui-icon name="download" /> Інтеграція з 1С</a
+    >
+  }
+</ui-page-header>
+
+<form class="grid gap-6 xl:grid-cols-[1.3fr_1fr]" (submit)="save($event)" novalidate>
+  <section class="card p-5 sm:p-6">
+    <h2 class="mb-4 font-semibold">Реквізити</h2>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <ui-form-field
+          label="Код ЄДРПОУ"
+          [required]="true"
+          hint="8 цифр; для ФОП — РНОКПП, 10 цифр"
+          [field]="entityForm.edrpou"
+        >
+          <div class="flex flex-wrap gap-2">
+            <input
+              class="input w-40 font-mono"
+              inputmode="numeric"
+              [formField]="entityForm.edrpou"
+            />
+            <ui-button
+              [disabled]="lookingUp()"
+              (click)="pullFromRegistry()"
+              title="Назва, адреса й керівник з Єдиного державного реєстру"
+              icon="download"
+            >
+              {{ lookingUp() ? 'Шукаю…' : 'Підтягнути з ЄДР' }}
+            </ui-button>
+            @if (youControl(); as url) {
+              <a
+                uiButton="ghost"
+                [href]="url"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Перевірити компанію: стан, керівник, суди, санкції"
+                ><ui-icon name="externalLink" /> Перевірити в YouControl</a
+              >
+            }
+          </div>
+        </ui-form-field>
+        @if (registryNote()) {
+          <p class="mt-1.5 text-xs text-brand-700">{{ registryNote() }}</p>
+        }
+      </div>
+      <ui-form-field
+        class="sm:col-span-2"
+        label="Повна назва"
+        [required]="true"
+        [field]="entityForm.fullName"
+        hint="Товариство з обмеженою відповідальністю «…»"
+      >
+        <input class="input" [formField]="entityForm.fullName" />
+      </ui-form-field>
+      <ui-form-field
+        class="sm:col-span-2"
+        label="Назва в місцевому відмінку"
+        hint="Для заголовків списків: «…які працюють в Товаристві з обмеженою відповідальністю «…»»"
+        [field]="entityForm.nameLocative"
+      >
+        <input class="input" [formField]="entityForm.nameLocative" />
+      </ui-form-field>
+      <ui-form-field
+        label="Скорочена назва"
+        hint="Для підписів і наклейок: ТОВ «…»"
+        [field]="entityForm.shortName"
+      >
+        <input class="input" [formField]="entityForm.shortName" />
+      </ui-form-field>
+      <ui-form-field
+        label="Префікс вихідного номера"
+        hint="напр. «ВО-» → ВО-15"
+        [field]="entityForm.letterNumberPrefix"
+      >
+        <input class="input font-mono" [formField]="entityForm.letterNumberPrefix" />
+      </ui-form-field>
+      <ui-form-field
+        class="sm:col-span-2"
+        label="Місцезнаходження"
+        hint="Область, місто, вулиця, будинок"
+        [field]="entityForm.address"
+      >
+        <input class="input" [formField]="entityForm.address" />
+      </ui-form-field>
+      <ui-form-field
+        label="Поштовий індекс"
+        hint="5 цифр, напр. 79000"
+        [field]="entityForm.postalCode"
+      >
+        <input class="input font-mono" inputmode="numeric" [formField]="entityForm.postalCode" />
+      </ui-form-field>
+      <ui-form-field label="Email" hint="напр. hr@company.ua" [field]="entityForm.email">
+        <input class="input" type="email" [formField]="entityForm.email" />
+      </ui-form-field>
+      <ui-form-field
+        class="sm:col-span-2"
+        label="Телефон"
+        hint="Країна окремо, далі лише цифри номера"
+        [field]="entityForm.phone"
+      >
+        <ui-phone-input [formField]="entityForm.phone" />
+      </ui-form-field>
+    </div>
+  </section>
+
+  <div class="grid content-start gap-6">
+    <section class="card p-5 sm:p-6">
+      <h2 class="mb-1 font-semibold">Керівник</h2>
+      <p class="mb-4 text-xs text-muted">
+        Підписує документи юрособи. Описку виправте тут і збережіть; якщо керівник змінився —
+        «Змінити керівника» нижче (там само доступ до системи).
+      </p>
+      <div class="grid gap-4">
+        <ui-form-field label="Посада" [field]="entityForm.headPosition">
+          <input class="input" [formField]="entityForm.headPosition" />
+        </ui-form-field>
+        <ui-form-field
+          label="Ім’я та ПРІЗВИЩЕ"
+          hint="Як у підписі: Іван ПЕТРЕНКО"
+          [field]="entityForm.headName"
+        >
+          <input class="input" [formField]="entityForm.headName" />
+        </ui-form-field>
+      </div>
+      @if (page().entity; as entity) {
+        <app-person-access
+          [entityId]="entity.id"
+          person="HEAD"
+          [personName]="entity.headName"
+          [access]="people().HEAD"
+          (changed)="reload()"
+        />
+      }
+    </section>
+
+    <section class="card p-5 sm:p-6">
+      <h2 class="mb-1 font-semibold">Відповідальний за військовий облік</h2>
+      <p class="mb-4 text-xs text-muted">
+        Виконавець у листах і повідомленнях до ТЦК цієї юрособи. Якщо людина змінилась — «Змінити
+        відповідального» нижче.
+      </p>
+      <div class="grid gap-4">
+        <ui-form-field
+          label="Ім’я та ПРІЗВИЩЕ"
+          hint="Як у підписі виконавця"
+          [field]="entityForm.responsibleName"
+        >
+          <input class="input" [formField]="entityForm.responsibleName" />
+        </ui-form-field>
+        <ui-form-field label="Посада" [field]="entityForm.responsiblePosition">
+          <input class="input" [formField]="entityForm.responsiblePosition" />
+        </ui-form-field>
+        <ui-form-field label="Телефон" [field]="entityForm.responsiblePhone">
+          <ui-phone-input [formField]="entityForm.responsiblePhone" />
+        </ui-form-field>
+      </div>
+      @if (page().entity; as entity) {
+        <app-person-access
+          [entityId]="entity.id"
+          person="RESPONSIBLE"
+          [personName]="entity.responsibleName"
+          [access]="people().RESPONSIBLE"
+          (changed)="reload()"
+        />
+      } @else {
+        <p class="mt-4 border-t border-line pt-4 text-xs text-muted">
+          Доступ до системи для керівника й відповідального можна надати після збереження юрособи.
+        </p>
+      }
+    </section>
+
+    <section class="card p-5 sm:p-6">
+      <h2 class="mb-1 font-semibold">Квота бронювання</h2>
+      <p class="mb-4 text-xs text-muted">
+        Відсоток від працюючих військовозобов’язаних чоловіків юрособи (без призовників, резервістів
+        і тих, кого бронює інше підприємство). Мобілізовані працівники враховуються, якщо їх
+        мобілізовано з 18.05.2024; мобілізованих раніше не враховано. Кількість місць рахується
+        автоматично з округленням униз; вільні місця — мінус уже заброньовані цією юрособою.
+      </p>
+      <div class="grid gap-4 sm:grid-cols-[10rem_14rem]">
+        <ui-form-field
+          label="Квота, %"
+          hint="Порожньо — не задано"
+          [field]="entityForm.reservationQuotaPercent"
+        >
+          <input
+            class="input"
+            inputmode="decimal"
+            placeholder="50"
+            [formField]="entityForm.reservationQuotaPercent"
+          />
+        </ui-form-field>
+        <ui-form-field
+          label="Критичність до (включно)"
+          hint="Останній день, на який надано критичність"
+          [field]="entityForm.reservationQuotaValidUntil"
+        >
+          <ui-date-input
+            [formField]="entityForm.reservationQuotaValidUntil"
+            ariaLabel="Критичність до (включно)"
+          />
+        </ui-form-field>
+      </div>
+      <h3 class="mt-5 mb-3 text-sm font-semibold">Документ про критичність</h3>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <ui-form-field
+          label="Назва документа"
+          hint="напр. рішення про визначення підприємства критично важливим"
+          [field]="entityForm.reservationQuotaDocName"
+        >
+          <input class="input" [formField]="entityForm.reservationQuotaDocName" />
+        </ui-form-field>
+        <ui-form-field
+          label="Орган, що видав"
+          hint="напр. Львівська обласна військова адміністрація"
+          [field]="entityForm.reservationQuotaAuthority"
+        >
+          <input class="input" [formField]="entityForm.reservationQuotaAuthority" />
+        </ui-form-field>
+        <ui-form-field label="Дата документа" [field]="entityForm.reservationQuotaDocDate">
+          <ui-date-input
+            [formField]="entityForm.reservationQuotaDocDate"
+            ariaLabel="Дата документа"
+          />
+        </ui-form-field>
+        <ui-form-field label="Номер документа" [field]="entityForm.reservationQuotaDocNumber">
+          <input class="input" [formField]="entityForm.reservationQuotaDocNumber" />
+        </ui-form-field>
+      </div>
+      @if (criticalityExpired()) {
+        <p class="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
+          Строк критичності минув — нових бронювань за квотою немає. Внесіть дані нового рішення.
+        </p>
+      }
+      @if (quotaPreview(); as q) {
+        <p class="mt-3 text-sm" [class.text-danger]="q.exceeded">
+          Військовозобов’язаних чоловіків: <b class="tabular-nums">{{ q.base }}</b>
+          @if (q.mobilized) {
+            (у т.ч. мобілізованих з 18.05.2024: <b class="tabular-nums">{{ q.mobilized }}</b
+            >)
+          }
+          @if (q.partTime) {
+            (без сумісників з відстрочкою: <b class="tabular-nums">{{ q.partTime }}</b
+            >)
+          }
+          → місць:
+          <b class="tabular-nums">{{ q.places }}</b> · заброньовано:
+          <b class="tabular-nums">{{ q.reserved }}</b> ·
+          @if (q.exceeded) {
+            квоту перевищено на <b class="tabular-nums">{{ q.reserved - q.places }}</b>
+          } @else {
+            вільно: <b class="tabular-nums">{{ q.free }}</b>
+          }
+        </p>
+      } @else if (isNew()) {
+        <p class="mt-3 text-xs text-muted">
+          Кількість місць з’явиться, коли в юрособі будуть працівники.
+        </p>
+      }
+    </section>
+
+    <section class="card p-5 sm:p-6">
+      <h2 class="mb-1 font-semibold">Нагадування на пошту</h2>
+      <p class="mb-3 text-xs text-muted">
+        Листи про завершення відстрочки (за 5 днів) і бронювання працівників цієї юрособи. Отримують
+        користувачі з увімкненими сповіщеннями (Профіль) і додаткові адреси нижче.
+      </p>
+      <p class="mb-3 text-sm">
+        @if (status().mailConfigured) {
+          <span class="text-ok">Пошту налаштовано</span> · отримувачів:
+          <b class="tabular-nums">{{ status().recipients }}</b>
+        } @else {
+          <span class="text-warning">Пошту не налаштовано</span> — додайте секрет SMTP_URL (див.
+          docs/DEPLOYMENT.md)
+        }
+      </p>
+      <ui-form-field
+        label="Додаткові адреси"
+        hint="через кому, напр. hr@company.ua, office@company.ua"
+        [field]="entityForm.notifyEmails"
+      >
+        <input class="input" [formField]="entityForm.notifyEmails" />
+      </ui-form-field>
+      @if (auth.isEntityManager() && !auth.needsEntity()) {
+        <ui-button
+          class="mt-3 -ml-3"
+          variant="ghost"
+          size="sm"
+          [disabled]="testingMail() || !status().mailConfigured"
+          (click)="testMail()"
+          icon="mail"
+        >
+          Надіслати тестовий лист собі
+        </ui-button>
+      }
+    </section>
+
+    <div class="flex gap-2">
+      <ui-button
+        variant="primary"
+        [busy]="entityForm().submitting()"
+        type="submit"
+        [disabled]="entityForm().submitting()"
+      >
+        {{ isNew() ? 'Додати юрособу' : 'Зберегти' }}
+      </ui-button>
+      <a uiButton="ghost" routerLink="/settings">Скасувати</a>
+    </div>
+
+    @if (page().entity && auth.isEntityManager()) {
+      <section>
+        <ui-button
+          class="-ml-3.5"
+          variant="ghost"
+          (click)="showHistory.set(!showHistory())"
+          icon="clock"
+        >
+          {{
+            showHistory()
+              ? 'Сховати журнал змін'
+              : 'Журнал змін (керівник, відповідальний, доступи, реквізити)'
+          }}
+        </ui-button>
+        @if (showHistory()) {
+          <div class="card mt-2 divide-y divide-line">
+            @for (a of history.value(); track a.id) {
+              <div class="px-5 py-3 text-sm">
+                <p>
+                  <span class="font-medium">{{ a.userName || 'система' }}</span>
+                  <span class="ml-1 text-muted"
+                    >· {{ a.actionLabel }} · {{ a.createdAt | uaDateTime }}</span
+                  >
+                </p>
+                @if (a.changes.length) {
+                  <ul class="mt-1.5 space-y-0.5 text-xs">
+                    @for (d of a.changes; track d.field) {
+                      <li>
+                        <span class="mr-1 text-muted">{{ d.label }}:</span>
+                        @if (a.action === 'CREATE') {
+                          {{ d.to }}
+                        } @else {
+                          <span class="mr-1 text-muted line-through decoration-muted/50">{{
+                            d.from
+                          }}</span>
+                          → <span class="font-medium">{{ d.to }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            } @empty {
+              <p class="px-5 py-4 text-sm text-muted">
+                {{ history.isLoading() ? 'Завантаження…' : 'Записів немає' }}
+              </p>
+            }
+          </div>
+        }
+      </section>
+    }
+  </div>
+</form>

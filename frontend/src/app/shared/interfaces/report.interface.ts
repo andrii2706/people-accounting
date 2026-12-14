@@ -1,3 +1,4 @@
+import type { LetterStatus } from './letter.interface';
 import type { Warning } from './common.interface';
 import type { DutyCategory, ListGroup, ListSection } from './dictionary.interface';
 
@@ -9,14 +10,15 @@ export interface Dashboard {
   byCategory: Record<DutyCategory, number>;
   /** Deferrals in force on the date. */
   deferrals: number;
-  /** Reservation quota of the company and how much of it is used. */
+  /** Reservation quotas of the legal entities (summed) and how much of them is used. */
   reservation: {
     quota: number | null;
-    quotaBasis: string;
     reservedCompany: number;
     reservedOther: number;
     available: number | null;
     exceeded: boolean;
+    /** Per legal entity — shown when there are several. */
+    entities: EntityQuota[];
   };
   mobilizationUntil: string | null;
   pendingChanges: number;
@@ -28,6 +30,8 @@ export interface Dashboard {
 /** One record of the personal military registration lists (Annex 5): 18 cells, columns 1–18. */
 export interface ListRow {
   employeeId: string;
+  /** TCK where the person is registered. */
+  tckId: string | null;
   group: ListGroup;
   section: ListSection;
   category: DutyCategory | null;
@@ -88,6 +92,15 @@ export interface OperationalReport {
   rows: OperationalRow[];
 }
 
+/** «Усі юридичні особи»: one legal entity in the list — its own document and letter. */
+export interface EntityOperational {
+  id: string;
+  name: string;
+  edrpou: string;
+  /** People in the report of this legal entity (rows «1.» and «2.»); null — not counted (error). */
+  total: number | null;
+}
+
 /** One line of «Що зробити сьогодні»: several notifications can be one task (e.g. all TCK notices). */
 export interface DashboardTask {
   key: string;
@@ -132,4 +145,60 @@ export interface InboxKeyParts {
 export interface TckNameParts {
   name: string;
   place: string;
+}
+
+/** Parameters of the lists / extract document. */
+export interface ListsDocxParams {
+  date?: string;
+  /** Extract for these employees. */
+  ids?: string[];
+  /** Extract about the people registered at this TCK. */
+  tck?: string;
+  groups?: ListGroup[];
+  /** The legal entity the document is formed for (required when there are several). */
+  entity?: string;
+}
+
+/** One TCK in the extracts overview: how many people of each list are registered there. */
+export interface TckExtractSummary {
+  tckId: string | null;
+  tckName: string;
+  /** The legal entity the extract goes from (with several — one row per TCK and legal entity). */
+  legalEntityId: string | null;
+  legalEntityName: string;
+  sections: Record<ListSection, number>;
+  total: number;
+  /** The latest extract registered as a letter to this TCK. */
+  lastLetter: TckLetterRef | null;
+}
+
+/** A registered letter to a TCK: its outgoing number and date. */
+export interface TckLetterRef {
+  id: string;
+  number: string;
+  date: string;
+  status: LetterStatus;
+}
+
+/** Quota use of one legal entity on the dashboard. */
+export interface EntityQuota {
+  id: string;
+  name: string;
+  /** Quota in percent (null — not set). */
+  percent: number | null;
+  /** Working military-liable men (without those reserved by another enterprise). */
+  base: number;
+  /** Of the base: mobilized from 18.05.2024 (those mobilized earlier are not counted). */
+  mobilizedInBase: number;
+  /** Part-timers with a deferral marked «не враховується у квоту» — left out of the base. */
+  partTimeExcluded: number;
+  /** Places = percent × base, rounded down (null — no quota). */
+  quota: number | null;
+  reservedCompany: number;
+  available: number | null;
+  exceeded: boolean;
+  /** The criticality lasts until (inclusive); null — not stated. */
+  validUntil: string | null;
+  /** The criticality is over: no free places. */
+  expired: boolean;
 }

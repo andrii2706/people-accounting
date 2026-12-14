@@ -1,0 +1,33 @@
+<header class="border-b border-line bg-surface">
+  <div class="flex items-center justify-between gap-3 px-4 py-4 sm:px-6">
+    <div class="flex items-center gap-3">
+      <span class="grid size-9 place-items-center rounded-[10px] bg-brand-600 text-on-brand"
+        ><ui-icon name="shield" [size]="18"
+      /></span>
+      <div class="leading-tight">
+        <p class="font-semibold">Військовий облік</p>
+        <p class="text-xs text-muted">Постачальник · {{ auth.user()?.fullName }}</p>
+      </div>
+    </div>
+    <ui-button variant="ghost" (click)="auth.logout()" icon="logout"> Вийти </ui-button>
+  </div>
+  <nav class="flex gap-1 overflow-x-auto px-4 sm:px-6" aria-label="Розділи постачальника">
+    @for (t of tabs; track t.path) {
+      <a
+        [routerLink]="t.path"
+        routerLinkActive="border-brand-600 text-ink"
+        [routerLinkActiveOptions]="{ exact: t.exact }"
+        class="cursor-pointer border-b-2 border-transparent px-3 py-2.5 text-sm whitespace-nowrap text-muted hover:text-ink"
+        >{{ t.label }}</a
+      >
+    }
+  </nav>
+</header>
+<main
+  id="main"
+  tabindex="-1"
+  class="outline-none mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6"
+>
+  <router-outlet />
+</main>
+<ui-copyright class="pb-6" />

@@ -7,6 +7,7 @@ import {
   withHttpTransferCacheOptions,
 } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
+import { uiActivityInterceptor } from '@mr/ui';
 import { routes } from './app.routes';
 import { apiInterceptor } from './shared/interceptors/api.interceptor';
 
@@ -14,7 +15,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding(), withViewTransitions()),
-    provideHttpClient(withFetch(), withInterceptors([apiInterceptor])),
+    provideHttpClient(withFetch(), withInterceptors([apiInterceptor, uiActivityInterceptor])),
     // GET requests made during SSR are embedded into the HTML and not repeated in the browser.
     // API responses carry Cache-Control: no-store (against proxy caching) — for state transfer
     // this is not a problem: the HTML page itself is no-store/private and served only to this user.
