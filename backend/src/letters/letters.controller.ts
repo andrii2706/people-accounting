@@ -1,22 +1,42 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { ReconciliationPart } from '../shared/interfaces/document.interface.js';
 import type { LabelPrintData } from '../shared/interfaces/label-settings.interface.js';
 import { ApiTags } from '@nestjs/swagger';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser, EntityScope } from '../common/decorators/auth.decorators.js';
-import { docxFile, documentFile } from '../common/utils/file-response.utils.js';
+import { attachmentFile, docxFile, documentFile } from '../common/utils/file-response.utils.js';
 import {
   CreateChangeNoticeDto,
   CreateChangeNoticesDto,
   CreateExternalNoticeDto,
   NoticeQueryDto,
   CreateReportLetterDto,
+  CreateVtoLetterDto,
   LetterQueryDto,
+  MarkSentDto,
+  NoticeRegistryQueryDto,
+  UpdateDeliveryDto,
   UpdateLetterDto,
 } from './letters.dto.js';
+import { PROOF_MAX_BYTES } from './letters.constants.js';
 import { LettersService } from './letters.service.js';
 import { letterIds } from './utils/letters.utils.js';
 import type { AuthUser, Scope } from '../shared/interfaces/auth.interface.js';
+import type { UploadedProof } from '../shared/interfaces/letter.interface.js';
 import { scopedEntity } from '../common/utils/entity-scope.utils.js';
 
 @ApiTags('letters')
@@ -72,6 +92,13 @@ export class LettersController {
     dto.legalEntityId = scopedEntity(scope, dto.legalEntityId) ?? undefined;
     await this.letters.assertEmployees(dto.employeeIds ?? [], scope);
     return this.letters.createReportLetter(dto, user);
+  }
+
+  /** «Відомість ВТО»: the statement on the date frozen into a new letter (the user's legal entity). */
+  @Post('vto')
+  createVto(@Body() dto: CreateVtoLetterDto, @CurrentUser() user: AuthUser, @EntityScope() scope: Scope) {
+    dto.legalEntityId = scopedEntity(scope, dto.legalEntityId) ?? undefined;
+    return this.letters.createVtoLetter(dto, user);
   }
 
   /** Envelope labels for one or many letters (.docx): ?ids=<uuid>,<uuid> */
@@ -162,12 +189,80 @@ export class LettersController {
     return documentFile(buffer, filename);
   }
 
+  /** Everything for the envelope in one .zip, each document a file of its own (letter, form 107, label). */
+  @Get(':id/post-package')
+  async postPackage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    const { buffer, filename } = await this.letters.postPackage(id);
+    await this.audit.log('letter', id, 'EXPORT', { file: [null, filename] }, user);
+    return documentFile(buffer, filename);
+  }
+
   /** Mark as handed over to the TCK (Ukrposhta, by hand, document management system, e-cabinet). */
   @Post(':id/mark-sent')
   @HttpCode(200)
-  async markSent(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @EntityScope() scope: Scope) {
+  async markSent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MarkSentDto,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
     await this.letters.assertAccess(id, scope);
-    return this.letters.markSent(id, user);
+    return this.letters.markSent(id, user, dto);
+  }
+
+  /** Delivery details added later: the tracking number, the TCK incoming number and date. */
+  @Patch(':id/delivery')
+  async updateDelivery(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateDeliveryDto,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    return this.letters.updateDelivery(id, user, dto);
+  }
+
+  /** Proof of handing over: a stamped copy, a post receipt, a delivery notice (PDF / JPG / PNG, ≤ 5 MB). */
+  @Post(':id/proofs')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PROOF_MAX_BYTES, files: 1 } }))
+  async addProof(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: UploadedProof | undefined,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    return this.letters.addProof(id, file, user);
+  }
+
+  @Get(':id/proofs/:proofId')
+  async proofFile(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('proofId', ParseUUIDPipe) proofId: string,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    const { buffer, fileName, mime } = await this.letters.proofFile(id, proofId);
+    await this.audit.log('letter', id, 'EXPORT', { proof: [null, fileName] }, user);
+    return attachmentFile(buffer, fileName, mime);
+  }
+
+  @Delete(':id/proofs/:proofId')
+  @HttpCode(204)
+  async removeProof(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('proofId', ParseUUIDPipe) proofId: string,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ) {
+    await this.letters.assertAccess(id, scope);
+    await this.letters.removeProof(id, proofId, user);
   }
 }
 
@@ -183,6 +278,18 @@ export class ChangeNoticesController {
   @Get()
   list(@Query() query: NoticeQueryDto, @EntityScope() scope: Scope) {
     return this.letters.notices(query, scope);
+  }
+
+  /** All notices of the scope, page by page — «Надіслані» on «Повідомлення ТЦК». */
+  @Get('registry')
+  registry(@Query() query: NoticeRegistryQueryDto, @EntityScope() scope: Scope) {
+    return this.letters.noticeRegistry(query, scope);
+  }
+
+  /** «Створити таке саме»: a new draft letter with the same notice for the same employee (data from the card now). */
+  @Post(':id/copy')
+  copy(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @EntityScope() scope: Scope) {
+    return this.letters.copyNotice(id, user, scope);
   }
 
   @Get(':id/docx')

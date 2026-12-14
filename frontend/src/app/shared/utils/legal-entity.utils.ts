@@ -4,10 +4,11 @@ import type {
   LegalEntity,
   LegalEntityBody,
   LegalEntityForm,
+  LegalEntityInfo,
   LegalEntitySummary,
   RegistryCompany,
 } from '../interfaces/legal-entity.interface';
-import type { SelectOption } from '../interfaces/ui.interface';
+import type { InfoRow, SelectOption } from '../interfaces/ui.interface';
 import { PATTERN } from '../validators/employee-rules';
 
 /** Link to the company in YouControl; '' while the code is not valid. */
@@ -98,4 +99,25 @@ export function legalEntitiesCount(n: number): string {
           ? 'юридичні особи'
           : 'юридичних осіб';
   return `${n} ${words}`;
+}
+
+/** The rows of «Юридична особа» (read-only): the requisites, the address with its index, the head. */
+export function entityInfoRows(e: LegalEntityInfo): InfoRow[] {
+  const address = [e.postalCode, e.address]
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(', ');
+  const head = [e.headPosition, e.headName]
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(' — ');
+  return [
+    { label: 'Повна назва', value: e.fullName },
+    { label: 'Скорочена назва', value: e.shortName },
+    { label: 'Код ЄДРПОУ', value: e.edrpou },
+    { label: 'Адреса', value: address },
+    { label: 'Телефон', value: e.phone },
+    { label: 'Email', value: e.email },
+    { label: 'Керівник', value: head },
+  ];
 }

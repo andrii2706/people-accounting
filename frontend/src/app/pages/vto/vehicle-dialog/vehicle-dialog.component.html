@@ -1,0 +1,99 @@
+<ui-modal [open]="open()" [heading]="heading()" [wide]="true" (closed)="closed.emit()">
+  <form id="vehicle-form" class="grid gap-4 py-2 sm:grid-cols-2" novalidate (submit)="save($event)">
+    <ui-form-field
+      label="Тип"
+      hint="Легковий, вантажний, автобус, причіп, трактор, спецтехніка…"
+      [required]="true"
+      [field]="form.type"
+    >
+      <ui-suggest-input
+        [formField]="form.type"
+        ariaLabel="Тип транспортного засобу"
+        placeholder="Оберіть зі списку або впишіть свій"
+        [options]="typeOptions"
+      />
+    </ui-form-field>
+    <ui-form-field label="Марка, модель" [required]="true" [field]="form.brand">
+      <input class="input" autocomplete="off" [formField]="form.brand" />
+    </ui-form-field>
+    <ui-form-field
+      label="Державний номер"
+      hint="Для техніки без номера залиште порожнім"
+      [field]="form.plateNumber"
+    >
+      <input
+        class="input font-mono uppercase"
+        autocomplete="off"
+        placeholder="ВС 1234 АА"
+        [formField]="form.plateNumber"
+      />
+    </ui-form-field>
+    <ui-form-field
+      label="Технічний стан"
+      hint="справний / потребує поточного ремонту / капітального ремонту / непридатний"
+      [field]="form.technicalCondition"
+    >
+      <ui-suggest-input
+        [formField]="form.technicalCondition"
+        ariaLabel="Технічний стан"
+        [options]="conditionOptions"
+      />
+    </ui-form-field>
+    <ui-form-field label="Рік випуску" [field]="form.manufactureYear">
+      <input
+        class="input"
+        inputmode="numeric"
+        autocomplete="off"
+        [formField]="form.manufactureYear"
+      />
+    </ui-form-field>
+    <ui-form-field label="Залишкова (балансова) вартість, тис. грн" [field]="form.residualValue">
+      <input
+        class="input"
+        inputmode="decimal"
+        autocomplete="off"
+        [formField]="form.residualValue"
+      />
+    </ui-form-field>
+    <ui-form-field
+      label="На балансі з"
+      hint="Необов’язково. До цієї дати транспорт у відомість не потрапляє"
+      [field]="form.acquiredAt"
+    >
+      <ui-date-input [formField]="form.acquiredAt" ariaLabel="На балансі з" />
+    </ui-form-field>
+    <ui-form-field
+      label="Закріплений працівник"
+      hint="Список — працівники юрособи з позначкою «Водій (оператор, машиніст)»"
+      [field]="form.driverEmployeeId"
+    >
+      <ui-select
+        [formField]="form.driverEmployeeId"
+        [clearable]="true"
+        ariaLabel="Закріплений працівник"
+        placeholder="Не закріплений"
+        [options]="driverOptions()"
+      />
+    </ui-form-field>
+    <ui-form-field class="sm:col-span-2" label="Примітка" [field]="form.notes">
+      <input
+        class="input"
+        autocomplete="off"
+        placeholder="Для себе — у відомість не йде"
+        [formField]="form.notes"
+      />
+    </ui-form-field>
+  </form>
+  <div modal-footer>
+    <ui-button (click)="closed.emit()">Скасувати</ui-button>
+    <ui-button
+      variant="primary"
+      type="submit"
+      form="vehicle-form"
+      [busy]="saving()"
+      [disabled]="saving()"
+    >
+      {{ vehicle() ? 'Зберегти' : 'Додати транспорт' }}
+    </ui-button>
+  </div>
+</ui-modal>

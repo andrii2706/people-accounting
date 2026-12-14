@@ -38,6 +38,7 @@ export const MAX_LENGTH = {
   orderDocName: 100,
   orderNumber: 50,
   registryNumber: 50,
+  rankCustom: 60,
   vos: 10,
   trainingProfile: 200,
   accountingCategory: 1,

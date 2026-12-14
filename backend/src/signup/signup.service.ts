@@ -287,7 +287,7 @@ export class SignupService {
       ip: [null, request.ip],
     });
     await this.alertAdmins(request, refusal, check).catch((err: unknown) =>
-      this.logger.error(`Лист про відхилену реєстрацію не надіслано: ${String(err)}`),
+      this.logger.error(`Rejected sign-up alert not sent: ${String(err)}`),
     );
     throw new ForbiddenException({ statusCode: 403, code: SIGNUP_REJECTED, message: SIGNUP_REJECTED_MESSAGE });
   }

@@ -9,10 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { form, FormField, maxLength, pattern, required, submit } from '@angular/forms/signals';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { ROLE_LABELS } from '../../../shared/constants/auth.constants';
 import { ACCESS_ROLE_OPTIONS, PERSON_TEXT } from '../../../shared/constants/legal-entity.constants';
 import type { IssuedPassword } from '../../../shared/interfaces/auth.interface';
@@ -26,10 +22,17 @@ import type {
 } from '../../../shared/interfaces/legal-entity.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { LegalEntitiesService } from '../../../shared/services/legal-entities.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { AuthService } from '../../../shared/services/auth.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
+import {
+  UiButtonComponent,
+  UiConfirmService,
+  UiFormFieldComponent,
+  UiPhoneInputComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Access of the head / the responsible person to the system and the replacement of the person.
@@ -41,17 +44,18 @@ import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormField,
-    FormFieldComponent,
-    IconComponent,
-    PhoneInputComponent,
-    SelectComponent,
+    UiFormFieldComponent,
+    UiPhoneInputComponent,
+    UiSelectComponent,
     UaDateTimePipe,
+    UiButtonComponent,
   ],
   templateUrl: './person-access.component.html',
 })
 export class PersonAccessComponent {
+  private readonly dialogs = inject(UiConfirmService);
   private readonly service = inject(LegalEntitiesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly auth = inject(AuthService);
 
   readonly entityId = input.required<string>();
@@ -112,13 +116,15 @@ export class PersonAccessComponent {
   protected async revoke() {
     const access = this.access();
     if (!access) return;
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm(
-        `Скасувати доступ ${access.email}? Обліковий запис буде вимкнено, активні сеанси завершаться.`,
-      )
-    )
-      return;
+    const ok = await this.dialogs.confirm({
+      title: `Скасувати доступ ${access.email}?`,
+      text: 'Обліковий запис буде вимкнено, активні сеанси завершаться.',
+      confirmLabel: 'Скасувати доступ',
+      cancelLabel: 'Залишити',
+      tone: 'danger',
+      icon: 'lock',
+    });
+    if (!ok) return;
     this.busy.set(true);
     try {
       const result = await this.service.revokeAccess(this.entityId(), this.person());

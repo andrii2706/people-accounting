@@ -22,11 +22,11 @@ export type ListColumnKey =
   | 'position'
   | 'notices';
 
-/** Order of the rows inside a list. */
+/** A criterion of the order of the rows inside a list. */
 export type ListSort = 'NAME' | 'RANK' | 'BIRTH_DATE';
 
-/** Sub-headings inside a list. */
-export type ListGrouping = 'NONE' | 'CATEGORY' | 'TCK' | 'DEPARTMENT';
+/** A level of sub-headings inside a list. */
+export type ListGrouping = 'CATEGORY' | 'TCK' | 'DEPARTMENT';
 
 export interface ListSigner {
   position: string;
@@ -45,8 +45,10 @@ export interface ListTemplateInfo {
 export interface ListSectionSettings {
   /** Printed columns in this order («number» is always first). */
   columns: ListColumnKey[];
-  sort: ListSort;
-  groupBy: ListGrouping;
+  /** All the criteria of the order, the main one first; a tie falls through to the next one. */
+  sort: ListSort[];
+  /** The levels of sub-headings, the outer first (nested in this order); empty — no sub-headings. */
+  groupBy: ListGrouping[];
   /** Empty — «СПИСКИ». */
   title: string;
   /** Empty — the standard line under the title. */
@@ -108,4 +110,29 @@ export interface ListColumnOption {
   label: string;
   /** Column number in the form (1–18). */
   form: number;
+}
+
+/** A criterion of the order or a level of sub-headings, as the settings page shows it. */
+export interface ListOrderOption<T extends string> {
+  value: T;
+  /** «Звання». */
+  label: string;
+  /** «від старшого» — how it orders. */
+  hint: string;
+  /** «за званням» — in the example line. */
+  phrase: string;
+}
+
+/** A row of a list ordered by dragging or with the arrows; `on` — a row that can be switched off. */
+export interface PriorityItem {
+  value: string;
+  label: string;
+  hint?: string;
+  on?: boolean;
+}
+
+/** A switch of a row of a priority list. */
+export interface PriorityToggle {
+  value: string;
+  on: boolean;
 }

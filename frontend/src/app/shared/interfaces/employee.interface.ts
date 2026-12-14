@@ -1,6 +1,7 @@
 import type { Gender, Warning } from './common.interface';
 import type {
   ChangeType,
+  CompositionKey,
   DutyCategory,
   FamilyRelation,
   ListGroup,
@@ -15,6 +16,8 @@ export interface EmployeeDerived {
   age: number | null;
   rankTitle: string;
   compositionLabel: string;
+  /** The VOS as printed for the rank (officers — 6 digits, the others — the first 3); older servers — missing. */
+  vosText?: string;
   dutyCategory: DutyCategory | null;
   listGroup: ListGroup | null;
   employed: boolean;
@@ -52,6 +55,18 @@ export interface EmployeeListItem extends Omit<EmployeeDerived, 'warnings'> {
   deferral: boolean;
   deferralUntil: string | null;
   pendingChanges: number;
+  dismissalOrderDocName: string;
+  dismissalOrderNumber: string;
+  dismissalOrderDate: string | null;
+  /** Only for the dismissed: the notice about the dismissal. */
+  dismissalNotice: DismissalNotice | null;
+}
+
+/** The notice to the TCK about a dismissal: sent / in a letter not sent yet / waiting (until) / not needed. */
+export interface DismissalNotice {
+  status: 'SENT' | 'IN_LETTER' | 'PENDING' | 'NONE';
+  letterNumber: string | null;
+  deadline: string | null;
 }
 
 export interface EmployeeList {
@@ -146,12 +161,17 @@ export interface Employee {
   militaryRegistered: boolean;
   registryNumber: string;
   rankCode: number | null;
+  /** «Інше звання»: the title as written in the document (null for any other rank). */
+  rankCustom?: string | null;
+  /** «Інше звання»: its composition (null for any other rank). */
+  rankCustomComposition?: CompositionKey | null;
   navy: boolean;
   vos: string;
   trainingProfile: string;
   accountingCategory: string;
   militaryDocuments: MilitaryDocument[];
   servedInArmy: boolean;
+  isDriver: boolean;
   tckId: string | null;
   tck: Tck | null;
   legalEntityId: string | null;
@@ -206,13 +226,41 @@ export interface PendingChange extends EmployeeChange {
     fullName: string;
     tckId: string | null;
     tckName: string;
+    /** «Шевченківського РТЦК та СП» — for «Керівнику …». */
+    tckNameGenitive: string;
     tckEmail: string;
+    legalEntityId: string | null;
+    legalEntityName: string;
   };
+}
+
+/** The fields whose changes are kept with the date they happened. */
+export type HistoryField =
+  'phone' | 'email' | 'registeredAddress' | 'actualAddress' | 'passport' | 'tck';
+
+/** One change of a contact, an address, the passport or the TCK. */
+export interface FieldHistoryEntry {
+  id: string;
+  field: HistoryField;
+  oldValue: string;
+  newValue: string;
+  effectiveDate: string;
+  oldEffectiveDate: string | null;
+  basis: string;
+  createdAt: string;
+}
+
+/** An employee without a TCK whose military document was issued by the chosen TCK. */
+export interface TckMatch {
+  id: string;
+  fullName: string;
+  issuedBy: string;
 }
 
 export interface EmployeeDetails extends Employee {
   derived: EmployeeDerived;
   changes: EmployeeChange[];
+  fieldHistory: FieldHistoryEntry[];
 }
 
 /** History of the card in human-readable form (prepared by the server). */
@@ -223,10 +271,14 @@ export interface AuditEntry {
   userName: string;
   createdAt: string;
   changes: { field: string; label: string; from: string; to: string }[];
+  /** The saved version of the card this entry produced (older entries have none). */
+  versionId?: string;
+  versionNumber?: number;
 }
 
 export type EmployeePayload = Partial<Omit<Employee, 'id' | 'tck' | 'createdAt' | 'updatedAt'>> & {
-  changeMeta?: { effectiveDate?: string; basis?: string };
+  /** notify: false — keep the change in the history, but queue no notice to the TCK. */
+  changeMeta?: { effectiveDate?: string; basis?: string; notify?: boolean };
 };
 
 export type MaxLengthField = keyof typeof MAX_LENGTH;

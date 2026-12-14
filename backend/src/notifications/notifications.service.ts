@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { LegalEntitiesService } from '../legal-entities/legal-entities.service.js';
 import { loadEnv } from '../config/env.js';
 import { addressOf } from '../documents/name-declension.js';
-import type { PasswordLinkMail, TemporaryPasswordMail } from '../shared/interfaces/mail.interface.js';
+import type { MailLetter, PasswordLinkMail, TemporaryPasswordMail } from '../shared/interfaces/mail.interface.js';
 import { passwordChangeLetter, passwordExpiringLetter } from './templates/password-letters.template.js';
 import type { UserRole } from '../shared/interfaces/auth.interface.js';
-import { ROLE_ACCESS_TEXT } from '../users/users.constants.js';
+import { PERSONAL_DATA_ROLES, ROLE_ACCESS_TEXT } from '../users/users.constants.js';
 import { accessLetter } from './templates/access-letter.template.js';
 import { User } from '../users/user.entity.js';
 import { MailService } from './mail.service.js';
@@ -37,13 +37,14 @@ export class NotificationsService {
    * null — news for everyone (e.g. the mobilization term): every account and every legal entity's addresses.
    */
   async recipients(legalEntityId: string | null = null): Promise<string[]> {
-    const on = { isActive: true, notify: true };
+    // the reminders are about the employees: only to the roles that see them (not the accountant, not the vendor)
+    const on = { isActive: true, notify: true, role: In(PERSONAL_DATA_ROLES) };
     const [users, extra] = await Promise.all([
       this.users.find({
         where: legalEntityId
           ? [
               { ...on, legalEntityId },
-              { ...on, role: 'ADMIN' as const },
+              { isActive: true, notify: true, role: 'ADMIN' as const },
             ]
           : on,
       }),
@@ -58,7 +59,18 @@ export class NotificationsService {
       const to = await this.recipients(legalEntityId);
       return (await this.mail.send(to, subject, text)) ? to.length : 0;
     } catch (err) {
-      this.logger.error(`Не вдалося надіслати «${subject}»`, err as Error);
+      this.logger.error('Email not sent', err as Error);
+      return 0;
+    }
+  }
+
+  /** The same as notifyUsers(), as an HTML letter. Never throws. */
+  async notifyUsersLetter(letter: MailLetter, legalEntityId: string | null = null): Promise<number> {
+    try {
+      const to = await this.recipients(legalEntityId);
+      return (await this.mail.sendLetter(to, letter)) ? to.length : 0;
+    } catch (err) {
+      this.logger.error('Email not sent', err as Error);
       return 0;
     }
   }
@@ -68,17 +80,22 @@ export class NotificationsService {
     try {
       await this.mail.send([email], subject, text);
     } catch (err) {
-      this.logger.error(`Не вдалося надіслати «${subject}» користувачу`, err as Error);
+      this.logger.error('Email to a user not sent', err as Error);
     }
   }
 
   /** The letter with a temporary password from the access mailbox. Never throws: false — not sent. */
   /** A plain letter to the given addresses (e.g. the vendor about an Enterprise request). Never throws. */
-  async sendTo(emails: string[], subject: string, text: string): Promise<boolean> {
+  async sendTo(
+    emails: string[],
+    subject: string,
+    text: string,
+    file?: { filename: string; content: Buffer; contentType: string },
+  ): Promise<boolean> {
     try {
-      return await this.mail.send(emails, subject, text);
+      return await this.mail.send(emails, subject, text, file);
     } catch (err) {
-      this.logger.error(`Не вдалося надіслати лист «${subject}»`, err as Error);
+      this.logger.error('Email not sent', err as Error);
       return false;
     }
   }
@@ -104,7 +121,7 @@ export class NotificationsService {
       });
       return await this.mail.sendAccess(mail.email, letter);
     } catch (err) {
-      this.logger.error('Не вдалося надіслати лист з тимчасовим паролем', err as Error);
+      this.logger.error('Temporary password email not sent', err as Error);
       return false;
     }
   }
@@ -126,7 +143,7 @@ export class NotificationsService {
       });
       return await this.mail.sendAccess(mail.email, letter);
     } catch (err) {
-      this.logger.error('Не вдалося надіслати нагадування про зміну пароля', err as Error);
+      this.logger.error('Password change reminder not sent', err as Error);
       return false;
     }
   }
@@ -149,7 +166,7 @@ export class NotificationsService {
       });
       return await this.mail.sendAccess(mail.email, letter);
     } catch (err) {
-      this.logger.error('Не вдалося надіслати лист на зміну пароля', err as Error);
+      this.logger.error('Password change email not sent', err as Error);
       return false;
     }
   }

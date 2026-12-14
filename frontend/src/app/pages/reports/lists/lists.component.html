@@ -1,20 +1,18 @@
-<app-page-header
+<ui-page-header
   eyebrow="Додаток 5 до Порядку (ред. постанови КМУ № 916, зі змінами постанови № 812 від 10.06.2026)"
   title="Списки персонального обліку призовників, військовозобов’язаних та резервістів"
   subtitle="Списки формуються, коли ви натискаєте «Сформувати», і зберігаються в історії. Документ для ТЦК — за налаштованим виглядом: колонки, порядок, шапка, підписи, власний шаблон Word."
 >
   <app-legal-entity-filter [value]="entity()" (changed)="setEntity($event)" />
   @if (entityId()) {
-    <a
-      class="btn btn-ghost cursor-pointer"
-      [routerLink]="['/settings/legal-entities', entityId(), 'lists']"
-      ><app-icon name="settings" /> Вигляд списків</a
+    <a uiButton="ghost" [routerLink]="['/settings/legal-entities', entityId(), 'lists']"
+      ><ui-icon name="settings" /> Вигляд списків</a
     >
   }
-</app-page-header>
+</ui-page-header>
 
 <div class="mb-4">
-  <app-report-switch />
+  <app-report-switch [date]="formDate()" />
 </div>
 
 <section class="card mb-5 p-4 sm:p-5">
@@ -23,30 +21,30 @@
       <div class="flex flex-wrap items-end gap-2">
         <label class="text-sm">
           <span class="label">Станом на</span>
-          <app-date-input
+          <ui-date-input
             class="w-40"
             ariaLabel="Сформувати станом на дату"
             [value]="formDate()"
             (valueChange)="setFormDate($event)"
           />
         </label>
-        <button
-          type="button"
-          class="btn btn-primary cursor-pointer"
+        <ui-button
+          variant="primary"
+          [busy]="busy()"
           [disabled]="busy() || needsEntity()"
           [title]="needsEntity() ? 'Оберіть юридичну особу' : ''"
           (click)="form()"
+          icon="table"
         >
-          <app-icon name="table" /> Сформувати
-        </button>
+          Сформувати
+        </ui-button>
       </div>
     }
     @if (page().snapshots.length) {
       <label class="min-w-0 flex-1 text-sm sm:min-w-72">
         <span class="label">Сформовані списки</span>
-        <app-select
+        <ui-select
           ariaLabel="Сформовані списки"
-          [clearable]="false"
           [options]="historyOptions()"
           [value]="snapshot()?.id ?? ''"
           (valueChange)="setSnapshot($event)"
@@ -62,27 +60,28 @@
         {{ s.createdAt | uaDateTime }}{{ s.createdByName ? ', ' + s.createdByName : '' }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <a class="btn btn-secondary cursor-pointer" [href]="docxUrl()" download
-          ><app-icon name="download" /> Усі списки</a
+        <a uiButton="secondary" [href]="docxUrl()" download
+          ><ui-icon name="download" /> Усі списки</a
         >
         @if (auth.canEdit()) {
-          <button
-            type="button"
-            class="btn btn-primary cursor-pointer"
+          <ui-button
+            variant="primary"
+            [busy]="busy()"
             [disabled]="busy()"
             (click)="register()"
+            icon="mail"
           >
-            <app-icon name="mail" /> Зареєструвати лист
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost cursor-pointer text-danger"
+            Зареєструвати лист
+          </ui-button>
+          <ui-button
+            variant="ghost"
             [disabled]="busy()"
             title="Видалити сформовані списки"
             (click)="remove()"
-          >
-            <app-icon name="trash" /><span class="sr-only">Видалити</span>
-          </button>
+            buttonClass="text-danger"
+            icon="trash"
+            ><span class="sr-only">Видалити</span>
+          </ui-button>
         }
       </div>
     </div>
@@ -120,7 +119,7 @@
           [title]="m.hint ?? ''"
           (click)="wide.set(m.value === 'wide')"
         >
-          <app-icon [name]="m.value === 'wide' ? 'columns' : 'table'" [size]="15" />
+          <ui-icon [name]="m.value === 'wide' ? 'columns' : 'table'" [size]="15" />
           {{ m.label }}
         </button>
       }
@@ -130,7 +129,7 @@
   <div class="mb-4 flex flex-wrap items-center gap-2">
     <label class="relative w-full sm:w-80">
       <span class="sr-only">Пошук</span>
-      <app-icon
+      <ui-icon
         name="search"
         class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
       />
@@ -176,11 +175,12 @@
         <span class="flex shrink-0 items-center gap-2 text-xs text-muted tabular-nums"
           >{{ g.rows.length }} ос.
           <a
-            class="btn btn-ghost btn-sm cursor-pointer"
+            uiButton="ghost"
+            size="sm"
             [href]="docxUrl(g.group)"
             download
             title="Завантажити цей список"
-            ><app-icon name="download" [size]="15" /> .docx</a
+            ><ui-icon name="download" [size]="15" /> .docx</a
           ></span
         >
       </header>
@@ -191,15 +191,16 @@
           <table class="table-base w-max min-w-full text-xs">
             <thead>
               <tr>
-                @for (title of columns; track $index) {
+                @for (short of columnShort; track $index) {
                   <th
-                    class="max-w-44 align-bottom"
+                    class="align-bottom whitespace-nowrap"
                     [class]="
                       $index === col.name ? 'sticky left-0 z-10 border-r border-line bg-sunken' : ''
                     "
+                    [title]="'Графа ' + ($index + 1) + ': ' + columnTitles[$index]"
                   >
                     <span class="block text-[10px] font-normal opacity-70">{{ $index + 1 }}</span>
-                    {{ title }}
+                    {{ short }}
                   </th>
                 }
               </tr>
@@ -245,19 +246,21 @@
               <col class="w-[16%]" />
               <col class="w-[13%]" />
               <col class="w-[12%]" />
-              <col class="w-10" />
+              <col class="w-12" />
             </colgroup>
             <thead>
               <tr>
-                <th>№</th>
+                <th title="Номер за порядком у списку">№</th>
                 <th>Працівник</th>
-                <th>Звання · ВОС</th>
+                <th title="Військове звання · військово-облікова спеціальність">Звання · ВОС</th>
                 <th>Категорія</th>
-                <th>ТЦК та СП</th>
+                <th title="ТЦК та СП, де перебуває на військовому обліку">ТЦК</th>
                 <th>Статус</th>
                 <th>Посада</th>
-                <th>ТЦК повідомлено</th>
-                <th><span class="sr-only">Деталі</span></th>
+                <th title="Повідомлення ТЦК про зміни: скільки не повідомлено або дата останнього">
+                  Пов. ТЦК
+                </th>
+                <th><span class="sr-only">Дії</span></th>
               </tr>
             </thead>
             <tbody>
@@ -301,7 +304,7 @@
                   <td>
                     @let tck = splitTck(row.cells[col.tck]);
                     @if (tck.name) {
-                      {{ tck.name }}
+                      <span [title]="row.cells[col.tck]">{{ tck.name }}</span>
                       @if (tck.place) {
                         <div class="text-xs text-muted">{{ tck.place }}</div>
                       }
@@ -312,22 +315,26 @@
                   <td>
                     <div class="flex flex-wrap gap-1 [&>.badge]:whitespace-normal">
                       @if (s.reserved) {
-                        <span class="badge bg-ok/10 text-ok">
-                          @if (s.reservedByOther) {
-                            Заброньований іншою юрособою
-                          } @else {
-                            Заброньований
+                        @if (s.reservedByOther) {
+                          <span
+                            class="badge bg-ok/10 text-ok"
+                            title="Заброньований іншою юридичною особою"
+                            >Бронь (інша юрособа)</span
+                          >
+                        } @else {
+                          <span class="badge bg-ok/10 text-ok" title="Заброньований">
+                            Бронь
                             @if (s.reservedUntil) {
                               до {{ s.reservedUntil | uaDate }}
                             }
-                          }
-                        </span>
+                          </span>
+                        }
                       }
                       @if (s.deferral) {
-                        <span class="badge bg-warning/10 text-warning">
-                          Відстрочка
+                        <span class="badge bg-warning/10 text-warning" title="Відстрочка">
+                          Відстр.
                           @if (s.deferralUntilMobilizationEnd) {
-                            до кінця мобілізації
+                            до кінця моб.
                           } @else if (s.deferralUntil) {
                             до {{ s.deferralUntil | uaDate }}
                           }
@@ -337,11 +344,15 @@
                         <span class="badge bg-info/10 text-info">Мобілізований</span>
                       }
                       @if (s.mobilizationOrder) {
-                        <span class="badge bg-danger/10 text-danger">Моброзпорядження</span>
+                        <span
+                          class="badge bg-danger/10 text-danger"
+                          title="Мобілізаційне розпорядження"
+                          >Моброзп.</span
+                        >
                       }
                       @if (s.warnings) {
-                        <span class="badge bg-sunken text-warning">
-                          <app-icon name="alert" class="size-3" />
+                        <span class="badge bg-sunken text-warning" title="Попередження в картці">
+                          <ui-icon name="alert" class="size-3" />
                           {{ s.warnings }} попередж.
                         </span>
                       }
@@ -364,31 +375,25 @@
                   </td>
                   <td>
                     @if (s.pendingNotices) {
-                      <span class="badge bg-danger/10 text-danger">
-                        {{ s.pendingNotices }} не повідомлено
+                      <span
+                        class="badge bg-danger/10 text-danger"
+                        title="Змін, не повідомлених ТЦК"
+                      >
+                        {{ s.pendingNotices }} не пов.
                       </span>
                     } @else if (s.lastNoticeDate) {
-                      <span class="badge bg-ok/10 text-ok">
-                        <app-icon name="check" class="size-3" /> {{ s.lastNoticeDate | uaDate }}
+                      <span class="badge bg-ok/10 text-ok" title="Останнє повідомлення ТЦК">
+                        <ui-icon name="check" class="size-3" /> {{ s.lastNoticeDate | uaDate }}
                       </span>
                     } @else {
                       <span class="text-muted">—</span>
                     }
                   </td>
-                  <td class="text-right">
-                    <button
-                      type="button"
-                      class="cursor-pointer rounded-md p-1 text-muted hover:bg-sunken hover:text-ink"
-                      [attr.aria-expanded]="open"
-                      [attr.aria-label]="open ? 'Згорнути' : 'Усі графи'"
-                      (click)="toggleRow(row); $event.stopPropagation()"
-                    >
-                      <app-icon
-                        name="chevronDown"
-                        class="transition-transform"
-                        [class.rotate-180]="open"
-                      />
-                    </button>
+                  <td class="text-right" (click)="$event.stopPropagation()">
+                    <ui-menu
+                      [actions]="rowActions(row, open)"
+                      [label]="'Дії: ' + row.cells[col.name]"
+                    />
                   </td>
                 </tr>
                 @if (open) {
@@ -398,9 +403,7 @@
                       <div class="grid gap-x-8 gap-y-4 py-2 md:grid-cols-2 xl:grid-cols-4">
                         @for (block of detailGroups; track block.title) {
                           <div>
-                            <h3
-                              class="mb-2 text-[11px] font-semibold tracking-wider text-brand-600 uppercase"
-                            >
+                            <h3 class="mb-2 text-[11px] font-semiboldr text-brand-600">
                               {{ block.title }}
                             </h3>
                             <dl class="space-y-2">
@@ -470,7 +473,7 @@
   </section>
 } @else {
   <section class="card px-6 py-12 text-center">
-    <app-icon name="table" [size]="28" class="mx-auto text-muted" />
+    <ui-icon name="table" [size]="28" class="mx-auto text-muted" />
     <p class="mt-3 font-medium">Списки ще не сформовано</p>
     <p class="mx-auto mt-1 max-w-md text-sm text-muted">
       @if (auth.canEdit()) {

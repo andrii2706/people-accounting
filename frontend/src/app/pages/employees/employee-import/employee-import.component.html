@@ -1,13 +1,11 @@
-<app-page-header
+<ui-page-header
   eyebrow="Працівники"
   title="Імпорт з файлу"
   subtitle="Завантажте звіт з 1С або таблицю Excel — перед збереженням ви побачите всіх працівників, помилки й дублікати."
 >
-  <a class="btn btn-secondary" [href]="templateUrl" download
-    ><app-icon name="download" /> Шаблон .xlsx</a
-  >
-  <a routerLink="/employees" class="btn btn-ghost">Скасувати</a>
-</app-page-header>
+  <a uiButton="secondary" [href]="templateUrl" download><ui-icon name="download" /> Шаблон .xlsx</a>
+  <a uiButton="ghost" routerLink="/employees">Скасувати</a>
+</ui-page-header>
 
 @if (!preview()) {
   <section class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -19,7 +17,7 @@
       (dragleave)="dragOver.set(false)"
       (drop)="onDrop($event)"
     >
-      <app-icon name="upload" [size]="32" class="text-brand-600" />
+      <ui-icon name="upload" [size]="32" class="text-brand-600" />
       @if (busy()) {
         <span class="font-medium">Читаю файл і перевіряю рядки…</span>
       } @else {
@@ -87,7 +85,7 @@
           [attr.aria-selected]="filter() === f.value"
           [class]="
             filter() === f.value
-              ? 'border-brand-600 bg-brand-600 text-white'
+              ? 'border-brand-600 bg-brand-600 text-on-brand'
               : 'border-line bg-surface hover:border-brand-500'
           "
           (click)="filter.set($any(f.value))"
@@ -96,7 +94,7 @@
         </button>
       }
     </div>
-    <button type="button" class="btn btn-ghost cursor-pointer" (click)="reset()">Інший файл</button>
+    <ui-button variant="ghost" (click)="reset()">Інший файл</ui-button>
   </section>
 
   <details class="card mb-4 p-4 text-sm">
@@ -126,21 +124,21 @@
             <th class="w-10">
               <input
                 type="checkbox"
-                class="size-4 accent-brand-600"
+                class="size-4 cursor-pointer accent-brand-600"
                 aria-label="Вибрати всі готові"
                 [checked]="selectedCount() > 0 && selectedCount() === counts().ready"
                 (change)="toggleAll($any($event.target).checked)"
               />
             </th>
-            <th class="w-16">Рядок</th>
+            <th class="w-12" title="Рядок у файлі">Ряд.</th>
             <th>Статус</th>
-            <th>ПІБ</th>
-            <th class="hidden xl:table-cell">Дата народж.</th>
+            <th title="Прізвище, ім’я, по батькові">ПІБ</th>
+            <th class="hidden xl:table-cell" title="Дата народження">Нар.</th>
             <th class="hidden lg:table-cell">РНОКПП</th>
             <th>Посада</th>
-            <th class="hidden lg:table-cell">Звання</th>
-            <th class="hidden xl:table-cell">ТЦК</th>
-            <th class="w-10"><span class="sr-only">Редагувати</span></th>
+            <th class="hidden lg:table-cell" title="Військове звання">Звання</th>
+            <th class="hidden xl:table-cell" title="ТЦК та СП, де перебуває на обліку">ТЦК</th>
+            <th class="w-12"><span class="sr-only">Дії</span></th>
           </tr>
         </thead>
         @for (row of visibleRows(); track row.rowNumber) {
@@ -149,7 +147,7 @@
               <td>
                 <input
                   type="checkbox"
-                  class="size-4 accent-brand-600"
+                  class="size-4 cursor-pointer accent-brand-600 disabled:cursor-default"
                   [attr.aria-label]="'Імпортувати рядок ' + row.rowNumber"
                   [disabled]="status(row) !== 'ready'"
                   [checked]="status(row) === 'ready' && selected().has(row.rowNumber)"
@@ -160,13 +158,13 @@
               <td>
                 @switch (status(row)) {
                   @case ('ready') {
-                    <span class="rounded-md bg-[#e3f1e5] px-2 py-0.5 text-xs font-medium text-ok"
+                    <span class="rounded-md bg-ok/10 px-2 py-0.5 text-xs font-medium text-ok"
                       >готовий</span
                     >
                   }
                   @case ('error') {
                     <span
-                      class="rounded-md bg-[#fbeceb] px-2 py-0.5 text-xs font-medium text-danger"
+                      class="rounded-md bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger"
                       >помилок: {{ row.errors.length }}</span
                     >
                   }
@@ -195,7 +193,7 @@
                   <span class="block text-xs text-danger">{{ row.errors[0].message }}</span>
                 }
               </td>
-              <td class="hidden tabular-nums xl:table-cell">
+              <td class="hidden whitespace-nowrap tabular-nums xl:table-cell">
                 {{ text(row, 'birthDate') ? (text(row, 'birthDate') | uaDate) : '—' }}
               </td>
               <td class="hidden tabular-nums lg:table-cell">{{ text(row, 'rnokpp') || '—' }}</td>
@@ -204,18 +202,19 @@
                 {{ rankLabel(row.values['rankCode'], row.values['navy']) || '—' }}
               </td>
               <td class="hidden max-w-56 xl:table-cell">
-                {{ tckLabel(row.values['tckId']) || '—' }}
+                @let tckName = tckLabel(row.values['tckId']);
+                @if (tckName) {
+                  @let tck = splitTck(tckName);
+                  <span [title]="tckName">{{ tck.name }}</span>
+                  @if (tck.place) {
+                    <p class="text-xs text-muted">{{ tck.place }}</p>
+                  }
+                } @else {
+                  —
+                }
               </td>
-              <td>
-                <button
-                  type="button"
-                  class="icon-btn"
-                  [attr.aria-expanded]="expanded() === row.rowNumber"
-                  [attr.aria-label]="'Редагувати рядок ' + row.rowNumber"
-                  (click)="toggleExpanded(row)"
-                >
-                  <app-icon name="edit" [size]="16" />
-                </button>
+              <td class="text-right">
+                <ui-menu [actions]="rowActions(row)" [label]="'Дії: рядок ' + row.rowNumber" />
               </td>
             </tr>
             @if (expanded() === row.rowNumber) {
@@ -227,7 +226,7 @@
                         <span class="label">{{ f.label }}</span>
                         @switch (f.kind) {
                           @case ('date') {
-                            <app-date-input
+                            <ui-date-input
                               [ariaLabel]="f.label"
                               [value]="text(row, f.key)"
                               (valueChange)="setValue(row, f.key, $event)"
@@ -267,14 +266,26 @@
                               (change)="setValue(row, f.key, $any($event.target).value)"
                             >
                               <option value="">не на військовому обліку / немає</option>
-                              @for (r of dictionaries.ranks(); track r.code) {
-                                <option
-                                  [value]="'' + r.code"
-                                  [selected]="text(row, f.key) === '' + r.code"
-                                >
-                                  {{ row.values['navy'] ? r.navy : r.army }}
-                                </option>
-                              }
+                              <optgroup label="Чинні звання">
+                                @for (r of currentRanks(); track r.code) {
+                                  <option
+                                    [value]="'' + r.code"
+                                    [selected]="text(row, f.key) === '' + r.code"
+                                  >
+                                    {{ row.values['navy'] ? r.navy : r.army }}
+                                  </option>
+                                }
+                              </optgroup>
+                              <optgroup label="Старі звання (з документів)">
+                                @for (r of legacyRanks(); track r.code) {
+                                  <option
+                                    [value]="'' + r.code"
+                                    [selected]="text(row, f.key) === '' + r.code"
+                                  >
+                                    {{ row.values['navy'] ? r.navy : r.army }}
+                                  </option>
+                                }
+                              </optgroup>
                             </select>
                           }
                           @case ('tck') {
@@ -357,6 +368,9 @@
                             message
                           }}</span>
                         }
+                        @for (message of notesOf(row, f.key); track message) {
+                          <span class="mt-1 block text-xs text-muted">{{ message }}</span>
+                        }
                       </label>
                     }
                   </div>
@@ -438,18 +452,13 @@
       </fieldset>
       @if (dirty()) {
         <span class="text-sm text-warning">Є зміни — перевірте ще раз</span>
-        <button
-          type="button"
-          class="btn btn-secondary cursor-pointer"
-          [disabled]="busy()"
-          (click)="recheck()"
-        >
-          <app-icon name="check" /> Перевірити ще раз
-        </button>
+        <ui-button [disabled]="busy()" (click)="recheck()" icon="check">
+          Перевірити ще раз
+        </ui-button>
       }
-      <button
-        type="button"
-        class="btn btn-primary cursor-pointer"
+      <ui-button
+        variant="primary"
+        [busy]="busy()"
         [disabled]="
           busy() ||
           dirty() ||
@@ -457,9 +466,10 @@
           (dictionaries.severalLegalEntities() && !legalEntityId())
         "
         (click)="commit()"
+        icon="upload"
       >
-        <app-icon name="upload" /> Імпортувати {{ selectedCount() }}
-      </button>
+        Імпортувати {{ selectedCount() }}
+      </ui-button>
     </div>
   </div>
 }

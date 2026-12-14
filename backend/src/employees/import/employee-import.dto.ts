@@ -26,6 +26,13 @@ export class ImportRowDto {
   /** CreateEmployeeDto values — validated by the service with the same DTO. */
   @IsObject() values: ImportValues;
   @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ImportIssueDto) issues: ImportIssueDto[];
+  /** What the check changed in the values (e.g. the VOS cut to 3 digits) — sent back so the preview keeps it. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ImportIssueDto)
+  notes?: ImportIssueDto[];
 }
 
 export class ImportRowsDto {

@@ -8,13 +8,21 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  NotFoundException,
   Post,
   Put,
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuditService } from '../audit/audit.service.js';
-import { AllowUnassigned, CurrentUser, EntityScope, Roles } from '../common/decorators/auth.decorators.js';
+import {
+  AllowAccountant,
+  AllowUnassigned,
+  AllowUnpaid,
+  CurrentUser,
+  EntityScope,
+  Roles,
+} from '../common/decorators/auth.decorators.js';
 import { assertInScope, entityScope } from '../common/utils/entity-scope.utils.js';
 import type { AuthUser, Scope } from '../shared/interfaces/auth.interface.js';
 import {
@@ -22,18 +30,23 @@ import {
   CreateLegalEntityDto,
   GrantAccessDto,
   LabelSettingsDto,
+  LetterheadSettingsDto,
+  QuotaNotifyDto,
   RegistryLookupDto,
   UpdateLegalEntityDto,
 } from './legal-entities.dto.js';
 import { LegalEntityAccessService } from './legal-entity-access.service.js';
 import { parsePerson } from './utils/person.utils.js';
-import { changedFields, entityHistory, labelSettingsDiff } from './utils/entity-history.utils.js';
+import { changedFields, entityHistory, labelSettingsDiff, letterheadDiff } from './utils/entity-history.utils.js';
+import type { LetterheadSettings, LetterheadSettingsPage } from '../shared/interfaces/letterhead.interface.js';
 import type { LabelSettings, LabelSettingsPage } from '../shared/interfaces/label-settings.interface.js';
 import { ENTITY_FORM_FIELDS, ENTITY_NOT_FOUND, PERSON_FIELDS } from './legal-entities.constants.js';
 import type { LegalEntity } from './legal-entity.entity.js';
 import type { AccessRole } from '../shared/interfaces/legal-entity.interface.js';
 import { ENTITY_MANAGERS } from '../users/users.constants.js';
 import { LegalEntitiesService } from './legal-entities.service.js';
+import { QuotaWatchService } from '../notifications/quota-watch.service.js';
+import type { LegalEntityInfo, QuotaNotifySettings, QuotaPage } from '../shared/interfaces/legal-entity.interface.js';
 
 @ApiTags('legal-entities')
 @Controller('legal-entities')
@@ -42,7 +55,31 @@ export class LegalEntitiesController {
     private readonly entities: LegalEntitiesService,
     private readonly access: LegalEntityAccessService,
     private readonly audit: AuditService,
+    private readonly quota: QuotaWatchService,
   ) {}
+
+  /** The reservation quota: the numbers now, every recalculation, the e-mails. */
+  @Get(':id/quota')
+  async quotaPage(@Param('id', ParseUUIDPipe) id: string, @EntityScope() scope: Scope): Promise<QuotaPage> {
+    assertInScope(scope, id, ENTITY_NOT_FOUND);
+    await this.entities.get(id);
+    return this.quota.page(id);
+  }
+
+  @Roles(...ENTITY_MANAGERS)
+  @Put(':id/quota-notify')
+  async saveQuotaNotify(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: QuotaNotifyDto,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ): Promise<QuotaNotifySettings> {
+    assertInScope(scope, id, ENTITY_NOT_FOUND);
+    await this.entities.get(id);
+    const saved = await this.quota.saveSettings(id, dto);
+    await this.audit.log('legal-entity', id, 'UPDATE', { quotaNotify: [null, saved] }, user);
+    return saved;
+  }
 
   /** The user's legal entity (the main administrator — all of them; an account without one — none). */
   @AllowUnassigned()
@@ -50,6 +87,18 @@ export class LegalEntitiesController {
   list(@CurrentUser() user: AuthUser) {
     if (user.role !== 'ADMIN' && !user.legalEntityId) return [];
     return this.entities.list(undefined, entityScope(user));
+  }
+
+  /**
+   * The general requisites of the own legal entity, read-only (name, ЄДРПОУ, address, phone, e-mail, head) — the page
+   * «Юридична особа» of the accountant; open while the access is unpaid (he pays by them).
+   */
+  @AllowAccountant()
+  @AllowUnpaid()
+  @Get('mine')
+  mine(@CurrentUser() user: AuthUser): Promise<LegalEntityInfo> {
+    if (!user.legalEntityId) throw new NotFoundException(ENTITY_NOT_FOUND);
+    return this.entities.info(user.legalEntityId);
   }
 
   /** ЄДР data by the company code (free service) — fills the form, nothing is saved. */
@@ -176,6 +225,37 @@ export class LegalEntitiesController {
     return after;
   }
 
+  /** The letterhead of the letters of the entity: the settings and its requisites for the preview. */
+  @Roles(...ENTITY_MANAGERS)
+  @Get(':id/letterhead')
+  async letterhead(
+    @Param('id', ParseUUIDPipe) id: string,
+    @EntityScope() scope: Scope,
+  ): Promise<LetterheadSettingsPage> {
+    assertInScope(scope, id, ENTITY_NOT_FOUND);
+    await this.entities.get(id);
+    const [settings, requisites] = await Promise.all([
+      this.entities.letterheadSettings(id),
+      this.entities.letterheadRequisites(id),
+    ]);
+    return { settings, requisites };
+  }
+
+  @Roles(...ENTITY_MANAGERS)
+  @Put(':id/letterhead')
+  async saveLetterhead(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: LetterheadSettingsDto,
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+  ): Promise<LetterheadSettings> {
+    assertInScope(scope, id, ENTITY_NOT_FOUND);
+    const { before, after } = await this.entities.saveLetterheadSettings(id, dto);
+    const diff = letterheadDiff(before, after);
+    if (Object.keys(diff).length) await this.audit.log('legal-entity', id, 'UPDATE', diff, user);
+    return after;
+  }
+
   /**
    * A new legal entity. The director adds only his own one — once, while his account has none; from then on he
    * belongs to it and is its head. The main administrator may add any.
@@ -208,6 +288,16 @@ export class LegalEntitiesController {
     const entity = await this.entities.update(id, dto);
     const diff = changedFields(before, entity, ENTITY_FORM_FIELDS);
     if (Object.keys(diff).length) await this.audit.log('legal-entity', id, 'UPDATE', diff, user);
+    if (before.reservationQuotaPercent !== entity.reservationQuotaPercent) {
+      await this.quota.recalc(
+        [id],
+        entity.reservationQuotaPercent === null
+          ? 'Квоту прибрано'
+          : `Змінено відсоток квоти: ${entity.reservationQuotaPercent} %`,
+      );
+    } else if (before.reservationQuotaValidUntil !== entity.reservationQuotaValidUntil) {
+      await this.quota.recalc([id], 'Змінено строк дії рішення про квоту');
+    }
     return entity;
   }
 

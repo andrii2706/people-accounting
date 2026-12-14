@@ -12,6 +12,8 @@ export interface ImportRow {
   values: ImportValues;
   /** Problems found while reading the file; kept until the user edits the field. */
   issues: ImportFieldError[];
+  /** What the check changed (e.g. the VOS of a soldier cut to 3 digits): shown, does not block. */
+  notes?: ImportFieldError[];
 }
 
 export interface CheckedImportRow extends ImportRow {

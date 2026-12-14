@@ -46,6 +46,23 @@ export const LEGAL_ENTITY_LABELS: Record<string, string> = {
   notifyEmails: 'Додаткові email для нагадувань',
 };
 
+export const LETTERHEAD_SETTINGS_LABELS: Record<string, string> = {
+  enabled: 'Бланк у листах',
+  font: 'Шрифт',
+  titleSize: 'Розмір назви',
+  textSize: 'Розмір реквізитів',
+  titleBold: 'Назва жирним',
+  titleAlign: 'Вирівнювання назви',
+  title: 'Назва на бланку',
+  customTitle: 'Своя назва',
+  showAddress: 'Адреса',
+  showCode: 'Код ЄДР',
+  showPhone: 'Телефон',
+  showEmail: 'Email',
+  extraLine: 'Додатковий рядок',
+  rule: 'Лінія під бланком',
+};
+
 export const LABEL_SETTINGS_LABELS: Record<string, string> = {
   mode: 'Що друкуємо',
   font: 'Шрифт',
@@ -80,6 +97,7 @@ export const LABEL_SETTINGS_LABELS: Record<string, string> = {
   recipientXMm: 'Отримувач: зліва, мм',
   recipientYMm: 'Отримувач: згори, мм',
   recipientWidthMm: 'Отримувач: ширина, мм',
+  declaredValue: 'Опис вкладення: оголошена цінність рядка, грн',
 };
 
 export const PERSON_ACCESS_LABELS: Record<string, string> = {
@@ -176,6 +194,42 @@ export const LIST_ITEM_LABELS: Record<string, ListItemLabels> = {
     },
   },
   changeMeta: { title: 'Зміни', fields: { effectiveDate: 'Діють з', basis: 'Підстава' } },
+  contacts: {
+    title: 'Керівник для оповіщення',
+    fields: {
+      role: 'Хто',
+      position: 'Посада',
+      fullName: 'Прізвище, ім’я, по батькові',
+      officePhone: 'Службовий телефон',
+      address: 'Місце проживання',
+      mobilePhone: 'Контактний телефон',
+    },
+  },
+  containers: {
+    title: 'Тара та заправний інвентар',
+    fields: {
+      available: 'Наявність',
+      assigned: 'Призначено',
+      barrels100to150: 'Бочки 100–150 л',
+      barrels200to250: 'Бочки 200–250 л',
+      barrels300to350: 'Бочки 300–350 л',
+      barrels400to500: 'Бочки 400–500 л',
+      canisters: 'Каністри',
+      handPumps: 'Ручні насоси',
+    },
+  },
+  repairs: {
+    title: 'Ремонтні можливості, рядок',
+    fields: {
+      specialization: 'Спеціалізація',
+      vehiclesCapital: 'Автомобілі — капітальний ремонт',
+      vehiclesMedium: 'Автомобілі — середній ремонт',
+      engines: 'Двигуни',
+      units: 'Агрегати',
+      tires: 'Шини',
+      repairPlaces: 'Ремонтні місця',
+    },
+  },
   seller: {
     title: 'Постачальник',
     fields: {
@@ -250,7 +304,43 @@ export const LIST_SETTINGS_LABELS: Record<string, string> = {
   name: 'Ім’я та прізвище',
 };
 
+/** «Транспорт (ВТО)»: a vehicle, the settings of the statement, its letter. */
+export const VTO_VEHICLE_LABELS: Record<string, string> = {
+  type: 'Тип',
+  brand: 'Марка',
+  plateNumber: 'Номерний знак',
+  technicalCondition: 'Технічний стан',
+  manufactureYear: 'Рік випуску',
+  residualValue: 'Залишкова вартість, тис. грн',
+  acquiredAt: 'Є з дати',
+  disposedAt: 'Знято з обліку',
+  driverEmployeeId: 'Закріплений працівник',
+  notes: 'Примітки',
+};
+
+export const VTO_SETTINGS_LABELS: Record<string, string> = {
+  tckId: 'ТЦК, якому подається відомість',
+  ownershipForm: 'Форма власності й галузь',
+  garageLocation: 'Гараж (місце зберігання)',
+  contacts: 'Керівники для оповіщення',
+  alertPhone: 'Телефон для оповіщення',
+  containers: 'Тара та заправний інвентар',
+  repairs: 'Ремонтні можливості',
+};
+
+export const VTO_LETTER_LABELS: Record<string, string> = {
+  legalEntityId: 'Юридична особа',
+  reportDate: 'Станом на',
+  date: 'Дата листа',
+  number: 'Вихідний номер',
+  tckId: 'ТЦК, якому подається відомість',
+};
+
 export const LABELS_BY_REQUEST: Record<string, Record<string, string>> = {
+  CreateVtoVehicleDto: VTO_VEHICLE_LABELS,
+  UpdateVtoVehicleDto: VTO_VEHICLE_LABELS,
+  VtoSettingsDto: VTO_SETTINGS_LABELS,
+  CreateVtoLetterDto: VTO_LETTER_LABELS,
   CreateListSnapshotDto: LIST_SETTINGS_LABELS,
   ListSectionSettingsDto: LIST_SETTINGS_LABELS,
   SignupStatementDto: SIGNUP_LABELS,
@@ -278,4 +368,5 @@ export const LABELS_BY_REQUEST: Record<string, Record<string, string>> = {
   ImportTckDto: TCK_LABELS,
   UpdateBillingDto: BILLING_LABELS,
   LabelSettingsDto: LABEL_SETTINGS_LABELS,
+  LetterheadSettingsDto: LETTERHEAD_SETTINGS_LABELS,
 };

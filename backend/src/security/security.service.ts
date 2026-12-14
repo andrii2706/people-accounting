@@ -91,7 +91,7 @@ export class SecurityService {
       }
       return event;
     } catch (err) {
-      this.logger.error(`Не вдалося записати подію безпеки ${kind}`, err as Error);
+      this.logger.error(`Security event ${kind} not recorded`, err as Error);
       return null;
     }
   }
@@ -204,7 +204,7 @@ export class SecurityService {
         });
       }
     } catch (err) {
-      this.logger.error('Не вдалося перевірити пристрій', err as Error);
+      this.logger.error('Device check failed', err as Error);
     }
   }
 
@@ -230,7 +230,7 @@ export class SecurityService {
         await this.record('LOGIN_BURST', { ip }, { failures, accounts, minutes: LOGIN_BURST_WINDOW_MINUTES });
       }
     } catch (err) {
-      this.logger.error('Не вдалося перевірити серію невдалих входів', err as Error);
+      this.logger.error('Failed sign-in series check failed', err as Error);
     }
   }
 
@@ -252,7 +252,7 @@ export class SecurityService {
         );
       }
     } catch (err) {
-      this.logger.error('Не вдалося перевірити кількість переглядів', err as Error);
+      this.logger.error('View count check failed', err as Error);
     }
   }
 

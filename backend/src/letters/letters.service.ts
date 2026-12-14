@@ -1,7 +1,19 @@
 import JSZip from 'jszip';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, type EntityManager, In, IsNull, Repository } from 'typeorm';
+import {
+  Between,
+  DataSource,
+  type EntityManager,
+  type FindOptionsWhere,
+  ILike,
+  In,
+  IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  Repository,
+} from 'typeorm';
 import { formatUa, todayIso, yearOf } from '../common/utils/dates.utils.js';
 import { Tck } from '../dictionaries/tck.entity.js';
 import {
@@ -9,10 +21,15 @@ import {
   buildEnvelopeLabels,
   buildReconciliation,
   buildSingleNotice,
-  noticeNumber,
   buildInventory,
+  changeNoticeInventoryItems,
+  noticeItems,
 } from '../documents/builders.js';
 import { noticeSnapshot } from '../documents/notice-snapshot.js';
+import { buildVtoDocument, vtoInventoryItems } from '../documents/vto.builder.js';
+import { VtoService } from '../vto/vto.service.js';
+import { VTO_NO_SNAPSHOT, VTO_NO_TCK } from '../vto/vto.constants.js';
+import { publicLetterParams, readVtoSnapshot, sealVtoSnapshot } from '../vto/utils/vto-letter.utils.js';
 import { Employee } from '../employees/entities/employee.entity.js';
 import { CHANGE_TYPE_LABELS } from '../military/dictionaries.js';
 import { ChangeNotice } from './entities/change-notice.entity.js';
@@ -24,31 +41,49 @@ import { isElectronicDocType } from '../military/employee-rules.js';
 import type { ReconciliationPart } from '../shared/interfaces/document.interface.js';
 import { fullName } from '../military/employee-format.js';
 import { LegalEntitiesService } from '../legal-entities/legal-entities.service.js';
-import { EXTERNAL_NO_DOCUMENT, LABELS_MAX_LETTERS } from './letters.constants.js';
+import {
+  EXTERNAL_NO_DOCUMENT,
+  LABELS_MAX_LETTERS,
+  NOTICE_REGISTRY_PAGE,
+  PROOF_MAX_BYTES,
+  PROOF_MIME,
+  PROOF_ONLY_SENT,
+  PROOFS_PER_LETTER,
+} from './letters.constants.js';
+import { sniff } from '../security/utils/file-safety.utils.js';
+import { UploadGuardService } from '../security/upload-guard.service.js';
+import { randomUUID } from 'node:crypto';
 import { senderParty, tckParty } from '../documents/utils/label-party.utils.js';
 import type { LabelPrintData, LabelPrintGroup } from '../shared/interfaces/label-settings.interface.js';
 import { ReportsService } from '../reports/reports.service.js';
 import { ListSnapshotsService } from '../reports/lists/list-snapshots.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { LetterSignature } from './entities/letter-signature.entity.js';
+import { LetterProof } from './entities/letter-proof.entity.js';
 import { OutgoingLetter } from './entities/outgoing-letter.entity.js';
 import type {
   CreateChangeNoticeDto,
   CreateChangeNoticesDto,
   NoticeQueryDto,
   CreateReportLetterDto,
+  CreateVtoLetterDto,
   LetterQueryDto,
   UpdateLetterDto,
+  MarkSentDto,
+  NoticeRegistryQueryDto,
+  UpdateDeliveryDto,
 } from './letters.dto.js';
 import type { FileResult, IsoDate } from '../shared/interfaces/common.interface.js';
 import type { AuthUser, Scope } from '../shared/interfaces/auth.interface.js';
 import { assertInScope, inScope } from '../common/utils/entity-scope.utils.js';
-import type { LabelParty, NoticeSnapshot } from '../shared/interfaces/document.interface.js';
-import type { MaxNumberRow } from '../shared/interfaces/letter.interface.js';
+import type { InventoryItem, LabelParty, NoticeSnapshot } from '../shared/interfaces/document.interface.js';
+import type { LetterProofSummary, MaxNumberRow, UploadedProof } from '../shared/interfaces/letter.interface.js';
 import { documentMime, P7S_MIME } from '../common/constants/mime.constants.js';
+import { fileNamePart } from '../common/utils/file-response.utils.js';
+import { EXTRACT_FILE_NAME } from '../reports/lists/lists.constants.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { LETTER_TYPE_TITLES } from './letters.constants.js';
-import { employeesCount, noticeBatches } from './utils/letters.utils.js';
+import { employeesCount, escapeLike, noticeBatches, noticeGaps, proofFileName } from './utils/letters.utils.js';
 import type { LetterParams } from '../shared/interfaces/letter.interface.js';
 import { CreateExternalNoticeDto } from './letters.dto.js';
 import { fieldErrors } from '../common/validators/validators.js';
@@ -60,12 +95,15 @@ export class LettersService {
     @InjectRepository(Tck) private readonly tckRepo: Repository<Tck>,
     @InjectRepository(LetterSignature) private readonly signatureRepo: Repository<LetterSignature>,
     @InjectRepository(ChangeNotice) private readonly noticeRepo: Repository<ChangeNotice>,
+    @InjectRepository(LetterProof) private readonly proofRepo: Repository<LetterProof>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly employees: EmployeesService,
     private readonly reports: ReportsService,
     private readonly legalEntities: LegalEntitiesService,
     private readonly storage: StorageService,
     private readonly listSnapshots: ListSnapshotsService,
+    private readonly uploads: UploadGuardService,
+    private readonly vto: VtoService,
   ) {}
 
   /** Notice letter for one employee (kept for the employee card and older clients). */
@@ -136,6 +174,55 @@ export class LettersService {
       return created;
     });
     return Promise.all(ids.map((id) => this.get(id)));
+  }
+
+  /**
+   * «Створити таке саме»: a new draft letter with the same notice for the same employee — a draft or one sent long
+   * ago. Its changes (type, old and new value, date, grounds) are copied as new pending changes and noticed at once;
+   * the text is taken from the employee card as it is now (it is a draft: it follows the card until it is sent).
+   */
+  async copyNotice(id: string, user: AuthUser, scope: Scope = null) {
+    const notice = await this.noticeRepo.findOne({ where: { id }, relations: { letter: true } });
+    if (!notice || !inScope(scope, notice.letter.legalEntityId)) {
+      throw new NotFoundException('Повідомлення не знайдено');
+    }
+    if (!notice.employeeId) throw new BadRequestException('Працівника цього повідомлення вже немає в обліку');
+    const copies = await this.dataSource.transaction(async (m) => {
+      const employee = await this.employees.findEntity(notice.employeeId!, m);
+      const changes = m.getRepository(EmployeeChange);
+      const ofLetter = await changes.find({
+        where: { letterId: notice.letterId, employeeId: employee.id },
+        order: { effectiveDate: 'ASC', createdAt: 'ASC' },
+      });
+      // the changes of exactly this notice (a letter may hold a hire, the data changes and a dismissal of one person)
+      const batch = noticeBatches(ofLetter).find((b) => b.some((c) => c.id === notice.changeId)) ?? [];
+      const source: Pick<EmployeeChange, 'type' | 'oldValue' | 'newValue' | 'effectiveDate' | 'basis'>[] = batch.length
+        ? batch
+        : // a notice entered by hand without changes: one change of its type and date
+          [{ type: notice.changeType, oldValue: '', newValue: '', effectiveDate: notice.effectiveDate, basis: '' }];
+      const saved = await changes.save(
+        source.map((c) =>
+          changes.create({
+            employeeId: employee.id,
+            type: c.type,
+            oldValue: c.oldValue,
+            newValue: c.newValue,
+            effectiveDate: c.effectiveDate,
+            basis: c.basis,
+            letterId: null,
+            skipped: false,
+            createdById: user.id,
+          }),
+        ),
+      );
+      return { employeeId: employee.id, changeIds: saved.map((c) => c.id) };
+    });
+    const [letter] = await this.createChangeNotices(
+      { employeeIds: [copies.employeeId], changeIds: copies.changeIds },
+      user,
+    );
+    await this.audit(letter.id, 'CREATE', { copiedFrom: [null, notice.letterId] }, user);
+    return letter;
   }
 
   /** A notice sent before the system: stored as a sent letter with its real number, without a document. */
@@ -213,7 +300,8 @@ export class LettersService {
    */
   private async ensureNotices(letter: OutgoingLetter): Promise<ChangeNotice[]> {
     const existing = await this.noticeRepo.find({ where: { letterId: letter.id }, order: { sequence: 'ASC' } });
-    if (existing.length || letter.type !== 'CHANGE_NOTICE') return existing;
+    if (existing.length) return this.refreshDraftNotices(letter, existing);
+    if (letter.type !== 'CHANGE_NOTICE') return existing;
     const changes = await this.dataSource
       .getRepository(EmployeeChange)
       .find({ where: { letterId: letter.id }, order: { effectiveDate: 'ASC', createdAt: 'ASC' } });
@@ -223,6 +311,39 @@ export class LettersService {
       rows.push(this.noticeRow(letter.id, i + 1, employee, [c]));
     }
     return rows.length ? this.noticeRepo.save(rows) : [];
+  }
+
+  /**
+   * While a letter is a draft (not sent, not frozen for signing) its notices follow the employee card: a military
+   * registration document, an address or a registry number added after the letter was formed gets into the notice.
+   * A sent or signed letter keeps the snapshot it was sent with.
+   */
+  private async refreshDraftNotices(letter: OutgoingLetter, rows: ChangeNotice[]): Promise<ChangeNotice[]> {
+    if (letter.status !== 'DRAFT' || letter.documentKey || letter.external || letter.type !== 'CHANGE_NOTICE') {
+      return rows;
+    }
+    const changes = await this.dataSource
+      .getRepository(EmployeeChange)
+      .find({ where: { letterId: letter.id }, order: { effectiveDate: 'ASC', createdAt: 'ASC' } });
+    const employees = new Map<string, Employee | null>();
+    for (const row of rows) {
+      if (!row.employeeId || !row.changeId) continue;
+      const batch = noticeBatches(changes.filter((c) => c.employeeId === row.employeeId)).find(
+        (b) => b[0].id === row.changeId,
+      );
+      if (!batch) continue;
+      if (!employees.has(row.employeeId)) {
+        employees.set(row.employeeId, await this.employees.findEntity(row.employeeId).catch(() => null));
+      }
+      const employee = employees.get(row.employeeId);
+      if (!employee) continue;
+      const content = JSON.stringify(noticeSnapshot(employee, batch));
+      const employeeName = fullName(employee);
+      if (content === row.content && employeeName === row.employeeName) continue;
+      await this.noticeRepo.update({ id: row.id }, { content, employeeName });
+      Object.assign(row, { content, employeeName });
+    }
+    return rows;
   }
 
   /** Envelope labels (.docx) for the given letters: each legal entity — with its own label settings. */
@@ -288,20 +409,66 @@ export class LettersService {
       relations: { letter: true },
       order: { createdAt: 'DESC', sequence: 'ASC' },
     });
-    const totals = new Map<string, number>();
-    for (const letterId of new Set(rows.map((r) => r.letterId))) {
-      totals.set(letterId, await this.noticeRepo.countBy({ letterId }));
-    }
+    return this.noticeRows(rows);
+  }
+
+  /**
+   * «Надіслані» on the page «Повідомлення ТЦК»: every notice of the scope, newest first, with its letter and
+   * how far its delivery is proven; by the name of the employee, the state and the date of the letter.
+   */
+  async noticeRegistry(query: NoticeRegistryQueryDto, scope: Scope = null) {
+    const letter: FindOptionsWhere<OutgoingLetter> = {
+      ...(scope ? { legalEntityId: scope } : {}),
+      ...(query.from && query.to
+        ? { date: Between(query.from, query.to) }
+        : query.from
+          ? { date: MoreThanOrEqual(query.from) }
+          : query.to
+            ? { date: LessThanOrEqual(query.to) }
+            : {}),
+    };
+    const byState: FindOptionsWhere<OutgoingLetter>[] =
+      query.state === 'draft'
+        ? [{ status: 'DRAFT' }]
+        : query.state === 'sent'
+          ? [{ status: 'SENT', receivedNumber: '', receivedDate: IsNull() }]
+          : query.state === 'received'
+            ? [
+                { status: 'SENT', receivedNumber: Not('') },
+                { status: 'SENT', receivedDate: Not(IsNull()) },
+              ]
+            : [{}];
+    const name = query.q?.trim() ? { employeeName: ILike(`%${escapeLike(query.q.trim())}%`) } : {};
+    const page = query.page ?? 1;
+    const [rows, total] = await this.noticeRepo.findAndCount({
+      where: byState.map((state) => ({ ...name, letter: { ...letter, ...state } })),
+      relations: { letter: true },
+      order: { createdAt: 'DESC', sequence: 'ASC' },
+      skip: (page - 1) * NOTICE_REGISTRY_PAGE,
+      take: NOTICE_REGISTRY_PAGE,
+    });
+    return { items: await this.noticeRows(rows), total, page, pageSize: NOTICE_REGISTRY_PAGE };
+  }
+
+  /** Notices with their letters for the lists (without the snapshots). */
+  private async noticeRows(rows: ChangeNotice[]) {
+    const letterIds = [...new Set(rows.map((r) => r.letterId))];
+    const proofs = await this.proofCounts(letterIds);
     return rows.map(({ content: _c, letter, ...n }) => ({
       ...n,
       typeLabel: CHANGE_TYPE_LABELS[n.changeType],
-      number: noticeNumber(letter.number, n.sequence, totals.get(n.letterId) ?? 1),
       letter: {
         id: letter.id,
         number: letter.number,
         date: letter.date,
         status: letter.status,
         external: letter.external,
+        sentAt: letter.sentAt,
+        sentMethod: letter.sentMethod,
+        sentTrack: letter.sentTrack,
+        receivedNumber: letter.receivedNumber,
+        receivedDate: letter.receivedDate,
+        proofCount: proofs.get(n.letterId) ?? 0,
       },
     }));
   }
@@ -311,7 +478,9 @@ export class LettersService {
     const notice = await this.noticeRepo.findOne({ where: { id }, relations: { letter: { tck: true } } });
     if (!notice || !inScope(scope, notice.letter.legalEntityId))
       throw new NotFoundException('Повідомлення не знайдено');
-    const total = await this.noticeRepo.countBy({ letterId: notice.letterId });
+    await this.ensureNotices(notice.letter);
+    const fresh = await this.noticeRepo.findOneBy({ id });
+    if (fresh) notice.content = fresh.content;
     if (notice.letter.external) throw new BadRequestException(EXTERNAL_NO_DOCUMENT);
     const org = await this.legalEntities.requisites(notice.letter.legalEntityId);
     const responsible = await this.legalEntities.responsible(notice.letter.legalEntityId);
@@ -322,11 +491,14 @@ export class LettersService {
       tck: notice.letter.tck,
       org,
       responsible,
-      total,
       notice: { ...snapshot, sequence: notice.sequence, changeType: notice.changeType },
     });
-    const number = noticeNumber(ref.number, notice.sequence, total).replace(/[\\/:*?"<>|]/g, '-');
-    return { buffer, filename: `Повідомлення ${number} ${snapshot.lastName}.docx`, letterId: notice.letterId };
+    const number = ref.number.replace(/[\\/:*?"<>|]/g, '-');
+    return {
+      buffer,
+      filename: `Повідомлення ${snapshot.lastName} (до листа ${number}).docx`,
+      letterId: notice.letterId,
+    };
   }
 
   async createReportLetter(dto: CreateReportLetterDto, user: AuthUser) {
@@ -377,6 +549,34 @@ export class LettersService {
   }
 
   /**
+   * «Відомість ВТО»: the statement on the date is made now and frozen into the letter (params.vto, encrypted; its
+   * counts in params.vtoSummary) — a later change of the vehicles or of the cards never changes a statement formed. Addressed to the TCK of the settings of the
+   * statement (the main TCK of the legal entity while none is chosen).
+   */
+  async createVtoLetter(dto: CreateVtoLetterDto, user: AuthUser) {
+    const legalEntityId = await this.legalEntities.forDocument(dto.legalEntityId);
+    if (!legalEntityId) {
+      throw fieldErrors([{ field: 'legalEntityId', message: 'Оберіть юридичну особу' }], 'CreateVtoLetterDto');
+    }
+    const { snapshot, tckId } = await this.vto.statement(legalEntityId, dto.reportDate);
+    if (!tckId) throw fieldErrors([{ field: 'tckId', message: VTO_NO_TCK }], 'CreateVtoLetterDto');
+    const id = await this.dataSource.transaction(async (m) => {
+      const letter = await this.newLetter(m, {
+        legalEntityId,
+        type: 'VTO_STATEMENT',
+        date: dto.date ?? todayIso(),
+        number: dto.number,
+        subject: `${LETTER_TYPE_TITLES.VTO_STATEMENT} станом на ${formatUa(dto.reportDate)}`,
+        tckId,
+        params: { reportDate: dto.reportDate, ...sealVtoSnapshot(snapshot) } satisfies LetterParams,
+        createdById: user.id,
+      });
+      return letter.id;
+    });
+    return this.get(id);
+  }
+
+  /**
    * Next number in the yearly outgoing register of the legal entity (each legal entity keeps its own register) —
    * under an advisory lock to avoid duplicates.
    */
@@ -412,7 +612,7 @@ export class LettersService {
     assertInScope(scope, l?.legalEntityId, 'Лист не знайдено');
   }
 
-  list(query: LetterQueryDto, scope: Scope = null) {
+  async list(query: LetterQueryDto, scope: Scope = null) {
     const qb = this.repo
       .createQueryBuilder('l')
       .leftJoinAndSelect('l.tck', 'tck')
@@ -430,13 +630,28 @@ export class LettersService {
       );
     }
     if (query.year) qb.andWhere('l.year = :year', { year: Number(query.year) });
-    return qb.getMany().then((letters) =>
-      letters.map(({ documentKey, ...l }) => ({
-        ...l,
-        frozen: !!documentKey,
-        employee: l.employee ? { id: l.employee.id, fullName: fullName(l.employee) } : null,
-      })),
-    );
+    const letters = await qb.getMany();
+    const proofCounts = await this.proofCounts(letters.filter((l) => l.status === 'SENT').map((l) => l.id));
+    return letters.map(({ documentKey, ...l }) => ({
+      ...l,
+      // the statement of «Відомість ВТО» never leaves the server — only its counts
+      params: publicLetterParams(l.params),
+      frozen: !!documentKey,
+      proofCount: proofCounts.get(l.id) ?? 0,
+      employee: l.employee ? { id: l.employee.id, fullName: fullName(l.employee) } : null,
+    }));
+  }
+
+  /** How many proof files each letter has (ids only are read). */
+  private async proofCounts(letterIds: string[]) {
+    const counts = new Map<string, number>();
+    if (!letterIds.length) return counts;
+    const rows = await this.proofRepo.find({
+      where: { letterId: In(letterIds) },
+      select: { id: true, letterId: true },
+    });
+    for (const r of rows) counts.set(r.letterId, (counts.get(r.letterId) ?? 0) + 1);
+    return counts;
   }
 
   async get(id: string) {
@@ -444,16 +659,24 @@ export class LettersService {
     if (!letter) throw new NotFoundException('Лист не знайдено');
     const signatureCount = await this.signatureRepo.countBy({ letterId: id });
     const notices = await this.ensureNotices(letter);
+    const proofs = await this.proofs(id);
     const { documentKey: _key, ...rest } = letter;
     return {
       ...rest,
+      params: publicLetterParams(rest.params),
       frozen: !!letter.documentKey,
       signatureCount,
-      notices: notices.map(({ content: _c, ...n }) => ({
-        ...n,
-        typeLabel: CHANGE_TYPE_LABELS[n.changeType],
-        number: noticeNumber(letter.number, n.sequence, notices.length),
-      })),
+      proofs,
+      notices: notices.map(({ content, ...n }) => {
+        const snapshot = JSON.parse(content) as NoticeSnapshot;
+        return {
+          ...n,
+          typeLabel: CHANGE_TYPE_LABELS[n.changeType],
+          gaps: noticeGaps(snapshot),
+          // the text of the notice as it goes to the TCK (the letter page shows it; an external one — as entered)
+          items: noticeItems(snapshot),
+        };
+      }),
       employee: letter.employee ? { id: letter.employee.id, fullName: fullName(letter.employee) } : null,
     };
   }
@@ -476,6 +699,9 @@ export class LettersService {
       const tck = await this.tckRepo.findOneBy({ id: dto.tckId });
       if (!tck) throw new BadRequestException('ТЦК не знайдено');
       letter.tckId = tck.id;
+      // «Відомість ВТО» prints its addressee from the frozen statement too — readdressed, it follows the letter
+      const vto = letter.type === 'VTO_STATEMENT' ? readVtoSnapshot(letter.params) : null;
+      if (vto) letter.params = { ...letter.params, ...sealVtoSnapshot({ ...vto, tckName: tck.name }) };
     }
     const { tckId: _ignored, ...rest } = dto;
     Object.assign(letter, rest);
@@ -497,14 +723,133 @@ export class LettersService {
     });
   }
 
-  async markSent(id: string, user: AuthUser) {
+  /** Handed over to the TCK: how, when and under which tracking / registration number. */
+  async markSent(id: string, user: AuthUser, dto: MarkSentDto) {
     const letter = await this.repo.findOneBy({ id });
     if (!letter) throw new NotFoundException('Лист не знайдено');
+    if (letter.status === 'SENT') throw new BadRequestException('Лист вже позначено переданим у ТЦК');
+    if (dto.sentDate && dto.sentDate < letter.date) {
+      throw fieldErrors([{ field: 'sentDate', message: 'Дата передачі не може бути раніше дати листа' }]);
+    }
     letter.status = 'SENT';
-    letter.sentAt = new Date();
+    letter.sentAt = !dto.sentDate || dto.sentDate === todayIso() ? new Date() : new Date(`${dto.sentDate}T12:00:00`);
+    letter.sentMethod = dto.method;
+    letter.sentTrack = (dto.track ?? '').trim();
     await this.repo.save(letter);
-    await this.audit(id, 'SEND', { channel: [null, 'manual'] }, user);
+    await this.audit(
+      id,
+      'SEND',
+      { channel: [null, dto.method], ...(letter.sentTrack ? { sentTrack: [null, letter.sentTrack] } : {}) },
+      user,
+    );
     return this.get(id);
+  }
+
+  /**
+   * Delivery details of a letter already handed over: the way, the tracking number,
+   * the incoming number and date the TCK put on the copy (the proof of receipt).
+   */
+  async updateDelivery(id: string, user: AuthUser, dto: UpdateDeliveryDto) {
+    const letter = await this.repo.findOneBy({ id });
+    if (!letter) throw new NotFoundException('Лист не знайдено');
+    if (letter.status !== 'SENT') throw new BadRequestException(PROOF_ONLY_SENT);
+    const next = {
+      sentMethod: dto.method ?? letter.sentMethod,
+      sentTrack: dto.track === undefined ? letter.sentTrack : dto.track.trim(),
+      receivedNumber: dto.receivedNumber === undefined ? letter.receivedNumber : dto.receivedNumber.trim(),
+      receivedDate: dto.receivedDate === undefined ? letter.receivedDate : dto.receivedDate || null,
+    };
+    if (next.receivedDate && next.receivedDate < letter.date) {
+      throw fieldErrors([{ field: 'receivedDate', message: 'ТЦК не міг отримати лист раніше дати листа' }]);
+    }
+    const diff: Record<string, [unknown, unknown]> = {};
+    for (const key of Object.keys(next) as (keyof typeof next)[]) {
+      if (next[key] !== letter[key]) diff[key] = [letter[key], next[key]];
+    }
+    if (!Object.keys(diff).length) return this.get(id);
+    Object.assign(letter, next);
+    await this.repo.save(letter);
+    await this.audit(id, 'UPDATE', diff, user);
+    return this.get(id);
+  }
+
+  /** Proof files of a letter (without the storage keys). */
+  async proofs(letterId: string): Promise<LetterProofSummary[]> {
+    const rows = await this.proofRepo.find({ where: { letterId }, order: { createdAt: 'ASC' } });
+    return rows.map(({ id, fileName, mime, size, uploadedByName, createdAt }) => ({
+      id,
+      fileName,
+      mime,
+      size,
+      uploadedByName,
+      createdAt,
+    }));
+  }
+
+  /**
+   * A proof that the letter reached the TCK: PDF / JPG / PNG up to 5 MB, checked by its content (not the name),
+   * stored write-once; the same file twice is refused.
+   */
+  async addProof(id: string, file: UploadedProof | undefined, user: AuthUser) {
+    if (!file?.buffer?.length) throw new BadRequestException('Оберіть файл: скан PDF або фото JPG / PNG');
+    if (file.buffer.length > PROOF_MAX_BYTES) throw new BadRequestException('Файл більший за 5 МБ');
+    const letter = await this.repo.findOneBy({ id });
+    if (!letter) throw new NotFoundException('Лист не знайдено');
+    if (letter.status !== 'SENT') throw new BadRequestException(PROOF_ONLY_SENT);
+    if ((await this.proofRepo.countBy({ letterId: id })) >= PROOFS_PER_LETTER) {
+      throw new BadRequestException(`До листа можна додати не більше ${PROOFS_PER_LETTER} файлів`);
+    }
+    // multer gives the name in latin1
+    const fileName = proofFileName(Buffer.from(file.originalname, 'latin1').toString('utf8'));
+    await this.uploads.assertSafe(file.buffer, fileName, 'proof', { user });
+    const kind = sniff(file.buffer) as keyof typeof PROOF_MIME;
+    const mime = PROOF_MIME[kind];
+    const hash = sha256(file.buffer);
+    if (await this.proofRepo.existsBy({ letterId: id, sha256: hash })) {
+      throw new ConflictException('Цей файл вже додано до листа');
+    }
+    const key = `letters/${letter.year}/${letter.id}/proof-${randomUUID()}.${kind === 'jpeg' ? 'jpg' : kind}`;
+    await this.storage.put(key, file.buffer, mime);
+    const saved = await this.proofRepo.save(
+      this.proofRepo.create({
+        letterId: id,
+        fileKey: key,
+        fileName,
+        mime,
+        size: file.buffer.length,
+        sha256: hash,
+        uploadedById: user.id,
+        uploadedByName: user.fullName,
+      }),
+    );
+    await this.audit(id, 'CREATE', { proof: [null, `${fileName} (${hash.slice(0, 12)})`] }, user);
+    return {
+      id: saved.id,
+      fileName,
+      mime,
+      size: saved.size,
+      uploadedByName: saved.uploadedByName,
+      createdAt: saved.createdAt,
+    };
+  }
+
+  /** The proof file as uploaded; its hash is checked so a changed file is never handed out. */
+  async proofFile(letterId: string, proofId: string) {
+    const proof = await this.proofRepo.findOneBy({ id: proofId, letterId });
+    if (!proof) throw new NotFoundException('Файл підтвердження не знайдено');
+    const buffer = await this.storage.get(proof.fileKey);
+    if (sha256(buffer) !== proof.sha256) {
+      throw new ConflictException('Цілісність файлу порушено — зверніться до адміністратора');
+    }
+    return { buffer, fileName: proof.fileName, mime: proof.mime };
+  }
+
+  /** A file added by mistake: the record goes, the journal keeps its name and hash (the storage is write-once). */
+  async removeProof(letterId: string, proofId: string, user: AuthUser) {
+    const proof = await this.proofRepo.findOneBy({ id: proofId, letterId });
+    if (!proof) throw new NotFoundException('Файл підтвердження не знайдено');
+    await this.proofRepo.delete(proof.id);
+    await this.audit(letterId, 'DELETE', { proof: [`${proof.fileName} (${proof.sha256.slice(0, 12)})`, null] }, user);
   }
 
   async document(id: string): Promise<FileResult> {
@@ -522,17 +867,18 @@ export class LettersService {
     if (letter.type === 'CHANGE_NOTICE') {
       const rows = await this.ensureNotices(letter);
       if (!rows.length) throw new BadRequestException('У листі немає повідомлень');
-      const [org, responsible, tck] = await Promise.all([
+      const [org, responsible, tck, letterhead] = await Promise.all([
         this.legalEntities.requisites(letter.legalEntityId),
         this.legalEntities.responsible(letter.legalEntityId),
         letter.tckId ? this.tckRepo.findOneBy({ id: letter.tckId }) : null,
+        this.legalEntities.letterheadSettings(letter.legalEntityId),
       ]);
       const notices = rows.map((r) => ({
         ...(JSON.parse(r.content) as NoticeSnapshot),
         sequence: r.sequence,
         changeType: r.changeType,
       }));
-      const buffer = await buildChangeNotice({ letter: ref, tck, notices, org, responsible });
+      const buffer = await buildChangeNotice({ letter: ref, tck, notices, org, responsible, letterhead });
       const people = new Set(rows.map((r) => r.employeeName));
       const who = people.size === 1 ? notices[0].lastName : employeesCount(people.size);
       return { buffer, filename: `Повідомлення ${safeNumber} ${who}.docx` };
@@ -555,11 +901,28 @@ export class LettersService {
         rows,
       });
       const ext = doc.kind === 'zip' ? 'zip' : 'docx';
-      return { buffer: doc.buffer, filename: `${extract ? 'Витяг' : 'Списки'} ${safeNumber} ${reportDate}.${ext}` };
+      const tck = doc.tckName ? ` ${fileNamePart(doc.tckName)}` : '';
+      return {
+        buffer: doc.buffer,
+        filename: `${extract ? EXTRACT_FILE_NAME : 'Списки'} ${safeNumber}${tck} ${reportDate}.${ext}`,
+      };
     }
     if (letter.type === 'OPERATIONAL_REPORT') {
       const buffer = await this.reports.operationalDocx(reportDate, ref, letter.legalEntityId);
       return { buffer, filename: `Відомість ${safeNumber} ${reportDate}.docx` };
+    }
+    if (letter.type === 'VTO_STATEMENT') {
+      // the statement as it was formed — never rebuilt from the vehicles and the cards of today
+      const snapshot = readVtoSnapshot(params);
+      if (!snapshot) throw new BadRequestException(VTO_NO_SNAPSHOT);
+      const [org, responsible, tck, letterhead] = await Promise.all([
+        this.legalEntities.requisites(letter.legalEntityId),
+        this.legalEntities.responsible(letter.legalEntityId),
+        letter.tckId ? this.tckRepo.findOneBy({ id: letter.tckId }) : null,
+        this.legalEntities.letterheadSettings(letter.legalEntityId),
+      ]);
+      const buffer = await buildVtoDocument({ letter: ref, snapshot, org, tck, letterhead, responsible });
+      return { buffer, filename: `Відомість ВТО ${safeNumber} ${reportDate}.docx` };
     }
     throw new BadRequestException('Для цього типу листа документ не формується');
   }
@@ -616,9 +979,16 @@ export class LettersService {
             legalEntityId: letter.legalEntityId,
           })
         ).rows;
+    // the sheets of every list — the same document as the letter prints (the built-in layout; own templates — null)
+    const sheets = await this.reports.listSheets(reportDate, rows, {
+      extract,
+      legalEntityId: letter.legalEntityId,
+      letter: { number: letter.number, date: letter.date },
+    });
     const sections = LIST_SECTIONS.map((section) => ({
       section,
       people: rows.filter((r) => r.section === section).length,
+      sheets: sheets.get(section) ?? null,
     })).filter((s) => s.people > 0);
     if (!sections.length) {
       throw new BadRequestException(
@@ -650,13 +1020,17 @@ export class LettersService {
       ];
     });
 
-    const [org, responsible, tck] = await Promise.all([
+    const [org, responsible, tck, labels, letterhead] = await Promise.all([
       this.legalEntities.requisites(letter.legalEntityId),
       this.legalEntities.responsible(letter.legalEntityId),
       letter.tckId ? this.tckRepo.findOneBy({ id: letter.tckId }) : null,
+      this.legalEntities.labelSettings(letter.legalEntityId),
+      this.legalEntities.letterheadSettings(letter.legalEntityId),
     ]);
     const buffer = await buildReconciliation({
       letter: { number: letter.number, date: letter.date },
+      letterhead,
+      declaredValue: labels.declaredValue,
       reportDate,
       tck,
       org,
@@ -666,7 +1040,7 @@ export class LettersService {
       people,
       part,
     });
-    const name = part === 'inventory' ? 'Опис вкладення ф107' : 'Супровідний лист з описом';
+    const name = part === 'inventory' ? 'Опис вкладення ф107' : 'Супровідний лист';
     return { buffer, filename: `${name} ${safeNumber}.docx` };
   }
 
@@ -678,21 +1052,72 @@ export class LettersService {
     const letter = await this.repo.findOne({ where: { id }, relations: { tck: true } });
     if (!letter) throw new NotFoundException('Лист не знайдено');
     if (!letter.tck) throw new BadRequestException('Оберіть ТЦК-адресата листа — опис складається на його ім’я');
-    const org = await this.legalEntities.requisites(letter.legalEntityId);
+    const [org, labels] = await Promise.all([
+      this.legalEntities.requisites(letter.legalEntityId),
+      this.legalEntities.labelSettings(letter.legalEntityId),
+    ]);
     const params = (letter.params ?? {}) as LetterParams;
     const ref = `від ${formatUa(letter.date)} р. № ${letter.number}`;
-    const name =
-      letter.type === 'OPERATIONAL_REPORT'
-        ? `Відомість оперативного обліку призовників, військовозобов’язаних та резервістів станом на ${formatUa(params.reportDate ?? letter.date)} р. (лист ${ref})`
-        : `Лист ${ref}${letter.subject ? ` «${letter.subject}»` : ''}`;
+    let items: InventoryItem[];
+    if (letter.type === 'CHANGE_NOTICE') {
+      const rows = await this.ensureNotices(letter);
+      if (!rows.length) throw new BadRequestException('У листі немає повідомлень');
+      const notices = rows.map((r) => ({
+        ...(JSON.parse(r.content) as NoticeSnapshot),
+        sequence: r.sequence,
+        changeType: r.changeType,
+      }));
+      items = changeNoticeInventoryItems({ number: letter.number, date: letter.date }, notices);
+    } else if (letter.type === 'VTO_STATEMENT') {
+      const snapshot = readVtoSnapshot(params);
+      if (!snapshot) throw new BadRequestException(VTO_NO_SNAPSHOT);
+      // the cover letter as the document prints it — so its sheets are counted too
+      const [responsible, letterhead] = await Promise.all([
+        this.legalEntities.responsible(letter.legalEntityId),
+        this.legalEntities.letterheadSettings(letter.legalEntityId),
+      ]);
+      items = vtoInventoryItems({ number: letter.number, date: letter.date }, snapshot, {
+        org,
+        tck: letter.tck,
+        letterhead,
+        responsible,
+      });
+    } else if (letter.type === 'OPERATIONAL_REPORT') {
+      items = [
+        {
+          name: `Відомість оперативного обліку призовників, військовозобов’язаних та резервістів станом на ${formatUa(params.reportDate ?? letter.date)} р. (лист ${ref})`,
+          copies: 1,
+        },
+      ];
+    } else {
+      items = [{ name: `Лист${letter.subject ? ` «${letter.subject}»` : ''} ${ref}`, copies: 1 }];
+    }
     const buffer = await buildInventory({
       org,
       tck: letter.tck,
-      items: [{ name, copies: 1 }],
+      items,
+      declaredValue: labels.declaredValue,
       title: `Опис вкладення ${letter.number}`,
     });
     const safeNumber = letter.number.replace(/[\\/:*?"<>|]/g, '-');
     return { buffer, filename: `Опис вкладення ф107 ${safeNumber}.docx` };
+  }
+
+  /**
+   * Everything for the envelope of a letter with notices or of the operational report — each a file of its own:
+   * the letter (with the notices / the report), the inventory for the post (form 107) and the envelope label.
+   */
+  async postPackage(id: string): Promise<FileResult> {
+    const letter = await this.repo.findOneBy({ id });
+    if (!letter) throw new NotFoundException('Лист не знайдено');
+    if (letter.type === 'LISTS') return this.reconciliation(id, 'all');
+    const [doc, inventory, label] = await Promise.all([this.document(id), this.inventory(id), this.labels([id])]);
+    const zip = new JSZip();
+    zip.file(`1 ${doc.filename}`, doc.buffer);
+    zip.file(`2 ${inventory.filename}`, inventory.buffer);
+    zip.file(`3 ${label.filename}`, label.buffer);
+    const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    return { buffer, filename: `Для пошти ${letter.number.replace(/[\\/:*?"<>|]/g, '-')}.zip` };
   }
 
   /** Document frozen for e-signing, with an integrity check by SHA-256. */

@@ -12,7 +12,7 @@ export function parseBillingArgs(argv: string[]): BillingCliCommand {
     const i = argv.indexOf('--create-vendor');
     const [email, fullName, password] = argv.slice(i + 1, i + 4).filter((a) => !a.startsWith('--'));
     if (!email || !fullName) {
-      throw new Error('Використання: --create-vendor <email> "<ПІБ>" ["<пароль>"]');
+      throw new Error('Usage: --create-vendor <email> "<full name>" ["<password>"]');
     }
     return { kind: 'create-vendor', email, fullName, ...(password && { password }) };
   }
@@ -22,10 +22,10 @@ export function parseBillingArgs(argv: string[]): BillingCliCommand {
     const since = value('--since');
     const amount = amountText === undefined ? undefined : Number(amountText.replace(',', '.'));
     if (amount !== undefined && (!Number.isFinite(amount) || amount < 0)) {
-      throw new Error(`--amount: очікується сума, напр. 1500 (отримано «${amountText}»)`);
+      throw new Error(`--amount: an amount is expected, e.g. 1500 (got «${amountText}»)`);
     }
     if (since !== undefined && !ISO_DATE.test(since)) {
-      throw new Error(`--since: очікується дата РРРР-ММ-ДД (отримано «${since}»)`);
+      throw new Error(`--since: a date YYYY-MM-DD is expected (got «${since}»)`);
     }
     return {
       kind: 'debt',

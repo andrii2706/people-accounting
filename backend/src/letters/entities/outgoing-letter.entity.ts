@@ -13,7 +13,7 @@ import { LegalEntity } from '../../legal-entities/legal-entity.entity.js';
 import { Tck } from '../../dictionaries/tck.entity.js';
 import { EmployeeChange } from '../../employees/entities/employee-change.entity.js';
 import { Employee } from '../../employees/entities/employee.entity.js';
-import type { LetterType, LetterStatus } from '../../shared/interfaces/letter.interface.js';
+import type { LetterType, LetterStatus, SentMethod } from '../../shared/interfaces/letter.interface.js';
 
 /** Register of outgoing military-registration correspondence. */
 @Entity('outgoing_letters')
@@ -79,6 +79,22 @@ export class OutgoingLetter {
 
   @Column({ type: 'timestamptz', nullable: true })
   sentAt: Date | null;
+
+  /** How the letter was handed over to the TCK. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  sentMethod: SentMethod | null;
+
+  /** Ukrposhta tracking number, the registration number in the document management system or the e-mail address. */
+  @Column({ type: 'varchar', length: 100, default: '' })
+  sentTrack: string;
+
+  /** Incoming number the TCK registered the letter under (the stamp on the copy, the EDMS receipt). */
+  @Column({ type: 'varchar', length: 50, default: '' })
+  receivedNumber: string;
+
+  /** Date the TCK received the letter: the stamp, the delivery notice, the EDMS receipt. */
+  @Column({ type: 'date', nullable: true })
+  receivedDate: string | null;
 
   /**
    * Frozen document (.docx) that collects qualified e-signatures.

@@ -9,21 +9,17 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type { ListSection } from '../../../shared/interfaces/dictionary.interface';
 import type { ListQuickFilter, ListRow } from '../../../shared/interfaces/report.interface';
 import type {
   ListSnapshotReport,
   ListsPageData,
 } from '../../../shared/interfaces/list-settings.interface';
-import type { SelectOption } from '../../../shared/interfaces/ui.interface';
+import type { MenuAction, SelectOption } from '../../../shared/interfaces/ui.interface';
 import { ListsService } from '../../../shared/services/lists.service';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import { LettersService } from '../../../shared/services/letters.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import {
   formatKyivDateTime,
@@ -35,7 +31,6 @@ import { injectQueryParamsUpdate, orEmpty } from '../../../shared/utils/router.u
 import { ReportSwitchComponent } from '../../../shared/components/report-switch/report-switch.component';
 import { LegalEntityFilterComponent } from '../../../shared/components/legal-entity-filter/legal-entity-filter.component';
 import { InViewDirective } from '../../../shared/directives/in-view.directive';
-import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { CategoryBadgeComponent } from '../../../shared/components/category-badge/category-badge.component';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
 import {
@@ -49,40 +44,62 @@ import {
   QUICK_FILTERS,
 } from '../../../shared/constants/lists.constants';
 import {
+  LIST_COLUMN_SHORT,
+  LIST_COLUMN_TITLES,
+} from '../../../shared/constants/report-table.constants';
+import {
   filterRows,
   maskTaxNumber,
   matchesQuickFilter,
   splitTck,
 } from '../../../shared/utils/lists-view.utils';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiDateInputComponent,
+  UiIconComponent,
+  UiMenuComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-lists',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     InViewDirective,
-    DateInputComponent,
-    PageHeaderComponent,
-    IconComponent,
+    UiDateInputComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
     RouterLink,
     CategoryBadgeComponent,
     UaDatePipe,
     LegalEntityFilterComponent,
     ReportSwitchComponent,
-    SelectComponent,
+    UiSelectComponent,
     UaDateTimePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
+    UiMenuComponent,
   ],
   templateUrl: './lists.component.html',
 })
 export class ListsComponent {
+  private readonly dialogs = inject(UiConfirmService);
   protected readonly auth = inject(AuthService);
   private readonly lettersService = inject(LettersService);
   private readonly listsService = inject(ListsService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   protected readonly dictionaries = inject(DictionariesService);
 
   protected readonly today = todayIso();
   protected readonly columns = LIST_COLUMNS;
+  /** Headers of the full table: short labels, the full titles in the tooltips. */
+  protected readonly columnShort = LIST_COLUMN_SHORT;
+  protected readonly columnTitles = LIST_COLUMN_TITLES;
   protected readonly columnModes = LIST_COLUMN_MODES;
   protected readonly col = COL;
   protected readonly detailGroups = DETAIL_GROUPS;
@@ -97,8 +114,21 @@ export class ListsComponent {
   protected readonly snapshot = computed(() => this.page().report?.snapshot ?? null);
   protected readonly report = computed(() => this.page().report);
   private readonly rows = computed(() => this.report()?.rows ?? []);
-  /** The date to form the lists on. */
-  protected readonly formDate = signal(todayIso());
+  /** ?date= — the date chosen on the extracts page (the switch between the two views carries it). */
+  readonly date = input<string, string | undefined>('', { transform: orEmpty });
+  /**
+   * The date to form the lists on: the date of the chosen formed lists (picking them in the history puts their
+   * date here), the date brought from the extracts, or today — and whatever the user picks after that.
+   */
+  protected readonly formDate = linkedSignal<string | undefined, string>({
+    source: () => this.snapshot()?.id,
+    computation: (_id, previous) =>
+      (previous
+        ? this.snapshot()?.date
+        : isIso(this.date())
+          ? this.date()
+          : this.snapshot()?.date) || todayIso(),
+  });
   protected readonly historyOptions = computed<SelectOption[]>(() =>
     this.page().snapshots.map((s) => ({
       value: s.id,
@@ -206,6 +236,18 @@ export class ListsComponent {
     });
   }
 
+  /** The menu of a row: all its columns (a click on the row does the same) and the card. */
+  protected rowActions(row: ListRow, open: boolean): MenuAction[] {
+    return [
+      {
+        label: open ? 'Згорнути графи' : 'Усі 18 граф',
+        icon: open ? 'chevronUp' : 'chevronDown',
+        run: () => this.toggleRow(row),
+      },
+      { label: 'Відкрити картку', icon: 'user', link: ['/employees', row.employeeId] },
+    ];
+  }
+
   /** Cell by the column number of the form (1-based), «—» when empty. */
   protected cell(row: ListRow, column: number) {
     return row.cells[column - 1] || '—';
@@ -257,12 +299,13 @@ export class ListsComponent {
   protected async remove() {
     const s = this.snapshot();
     if (!s) return;
-    if (
-      !window.confirm(
-        `Видалити списки станом на ${isoToDisplay(s.date)}, сформовані ${formatKyivDateTime(s.createdAt)}? Зареєстровані листи залишаться.`,
-      )
-    )
-      return;
+    const ok = await this.dialogs.confirm({
+      title: `Видалити списки станом на ${isoToDisplay(s.date)}?`,
+      text: `Сформовані ${formatKyivDateTime(s.createdAt)}. Зареєстровані листи залишаться.`,
+      confirmLabel: 'Видалити списки',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.busy.set(true);
     try {
       await this.listsService.remove(s.id);

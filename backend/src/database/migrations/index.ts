@@ -23,12 +23,23 @@ import { UserModules1793380000000 } from './1793380000000-UserModules.js';
 import { HrSync1793390000000 } from './1793390000000-HrSync.js';
 import { TckPlace1793400000000 } from './1793400000000-TckPlace.js';
 import { HrSyncOnce1793410000000 } from './1793410000000-HrSyncOnce.js';
+import { HrSyncSingleFetch1793520000000 } from './1793520000000-HrSyncSingleFetch.js';
+import { EmployeeVersions1793530000000 } from './1793530000000-EmployeeVersions.js';
+import { VtoTransport1793540000000 } from './1793540000000-VtoTransport.js';
 import { Security1793420000000 } from './1793420000000-Security.js';
 import { NoticeGrounds1793430000000 } from './1793430000000-NoticeGrounds.js';
+import { Letterhead1793440000000 } from './1793440000000-Letterhead.js';
+import { FieldHistoryQuota1793450000000 } from './1793450000000-FieldHistoryQuota.js';
 import { TckPostalCodes1793310000000 } from './1793310000000-TckPostalCodes.js';
 import { QuotaPercent1793300000000 } from './1793300000000-QuotaPercent.js';
 import { PasswordResetTokens1793290000000 } from './1793290000000-PasswordResetTokens.js';
 import { InboxReads1793240000000 } from './1793240000000-InboxReads.js';
+import { PortalAccess1793460000000 } from './1793460000000-PortalAccess.js';
+import { BankSync1793470000000 } from './1793470000000-BankSync.js';
+import { NameApostrophe1793480000000 } from './1793480000000-NameApostrophe.js';
+import { ApostropheEverywhere1793500000000 } from './1793500000000-ApostropheEverywhere.js';
+import { LegacyRanks1793510000000 } from './1793510000000-LegacyRanks.js';
+import { LetterDelivery1793490000000 } from './1793490000000-LetterDelivery.js';
 
 /** Migration registry. Add a new migration here after generating it. */
 export const MIGRATIONS: Function[] = [
@@ -63,4 +74,15 @@ export const MIGRATIONS: Function[] = [
   HrSyncOnce1793410000000,
   Security1793420000000,
   NoticeGrounds1793430000000,
+  Letterhead1793440000000,
+  FieldHistoryQuota1793450000000,
+  PortalAccess1793460000000,
+  BankSync1793470000000,
+  NameApostrophe1793480000000,
+  LetterDelivery1793490000000,
+  ApostropheEverywhere1793500000000,
+  LegacyRanks1793510000000,
+  HrSyncSingleFetch1793520000000,
+  EmployeeVersions1793530000000,
+  VtoTransport1793540000000,
 ];

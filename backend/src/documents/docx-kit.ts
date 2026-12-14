@@ -109,6 +109,7 @@ export function table(
         p(s.text ?? '', {
           size: s.size ?? (isHeader ? (opts.headerSize ?? 9) : (opts.size ?? 9)),
           bold: s.bold ?? false,
+          italics: s.italics,
           align: s.align ?? (isHeader ? 'center' : 'left'),
           keepNext: s.keepNext,
         }),

@@ -12,6 +12,7 @@ import { decimalColumn } from '../common/utils/column.utils.js';
 import type { IsoDate } from '../shared/interfaces/common.interface.js';
 import { User } from '../users/user.entity.js';
 import type { LabelSettings } from '../shared/interfaces/label-settings.interface.js';
+import type { LetterheadSettings } from '../shared/interfaces/letterhead.interface.js';
 import type { ListSettings } from '../shared/interfaces/list-settings.interface.js';
 
 /**
@@ -105,6 +106,22 @@ export class LegalEntity {
   @Column({ type: 'date', nullable: true })
   reservationQuotaValidUntil: IsoDate | null;
 
+  /** E-mail when the reservation quota is exceeded (again, or by more). */
+  @Column({ type: 'boolean', default: true })
+  quotaNotifyExceeded: boolean;
+
+  /** E-mail when a recalculation leaves fewer free places than before. */
+  @Column({ type: 'boolean', default: true })
+  quotaNotifyDecreased: boolean;
+
+  /** E-mail 14 days before the quota decision ends. */
+  @Column({ type: 'boolean', default: true })
+  quotaNotifyExpiring: boolean;
+
+  /** By how many places the exceeding was last e-mailed (null — the quota is not exceeded now). */
+  @Column({ type: 'int', nullable: true })
+  quotaExceededNotified: number | null;
+
   /** Extra e-mail addresses for the reminders about the employees of this legal entity, comma-separated. */
   @Column({ type: 'varchar', length: 500, default: '' })
   notifyEmails: string;
@@ -123,6 +140,10 @@ export class LegalEntity {
   /** How its envelope labels are printed (font, sizes, A4 sheet or envelope). null — the defaults. */
   @Column({ type: 'jsonb', nullable: true })
   labelSettings: Partial<LabelSettings> | null;
+
+  /** The letterhead of its letters (what is shown, the font, the sizes). null — the defaults. */
+  @Column({ type: 'jsonb', nullable: true })
+  letterheadSettings: Partial<LetterheadSettings> | null;
 
   /** How its four lists look (columns, order, heading, signers, Word templates). null — the defaults. */
   @Column({ type: 'jsonb', nullable: true })

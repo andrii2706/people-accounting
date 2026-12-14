@@ -1,6 +1,7 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Response } from 'express';
 import { HTTP_STATUS_MESSAGES } from '../constants/http.constants.js';
+import { logServerError } from '../../platform/logging/index.js';
 import { hasCyrillic } from '../utils/text.utils.js';
 
 /**
@@ -13,6 +14,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: HttpException, host: ArgumentsHost) {
     const res = host.switchToHttp().getResponse<Response>();
     const status = exception.getStatus();
+    logServerError(exception, status);
     const raw = exception.getResponse();
     const body: Record<string, unknown> =
       typeof raw === 'object' && raw !== null ? { ...(raw as Record<string, unknown>) } : { message: raw };

@@ -78,8 +78,44 @@ export interface InvoiceView {
   vatAmount: number;
   status: InvoiceStatus;
   paidAt: IsoDate | null;
+  /** Not paid and its term is over. */
+  overdue: boolean;
+  /** bank — the payment came in the statement of the bank; manual — marked by the vendor. */
+  paidHow: 'bank' | 'manual' | null;
+  /** Last sent by mail (ISO). */
+  sentAt: string | null;
   legalEntityId: string | null;
   buyerName: string;
+}
+
+/**
+ * The payment of the legal entity in one word: PAID — paid, nothing waits; PENDING — an invoice waits, in its term;
+ * OVERDUE — an invoice past its term or the access closed; NONE — nothing to pay yet.
+ */
+export type PaymentStatus = 'PAID' | 'PENDING' | 'OVERDUE' | 'NONE';
+
+/** A payment order of the legal entity («платіжка») from the bank statement, tied to its invoice. */
+export interface PaymentView {
+  id: string;
+  bookedOn: IsoDate;
+  amount: number;
+  /** The number of the payment order in the bank; '' — the bank did not give it. */
+  docNumber: string;
+  purpose: string;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  source: 'api' | 'file';
+}
+
+/** GET /subscription/invoices/:id — one invoice to print / save as PDF, with the payments that paid it. */
+export interface InvoiceDetail extends InvoiceView {
+  description: string;
+  net: number;
+  /** The total in words, as on the .docx. */
+  totalInWords: string;
+  seller: SellerDetails;
+  buyer: BuyerDetails;
+  payments: PaymentView[];
 }
 
 /** GET /subscription — what the client sees on the payment page. */
@@ -97,8 +133,15 @@ export interface SubscriptionView {
   invoices: InvoiceView[];
   /** The user may choose a plan and issue invoices (the director / the entity administrator). */
   canManage: boolean;
+  /** The user sees the invoices and the payment orders (the heads, the accountant); false — only the state (HR). */
+  canSeePayments: boolean;
+  paymentStatus: PaymentStatus;
+  /** The payment orders matched to the invoices of the legal entity, the newest first. */
+  payments: PaymentView[];
   /** The vendor has filled in the requisites — invoices can be issued. */
   sellerReady: boolean;
+  /** The bank is read by itself twice a working day — a payment shows up without anybody. */
+  bankAuto: boolean;
 }
 
 /** A subscription in the vendor's list. */
@@ -117,6 +160,16 @@ export interface VendorSubscriptionRow {
   enterpriseNote: string;
   unpaidInvoices: number;
   createdAt: string;
+  /** The legal entity pays in the module now (turned off — the row stays for its invoices). */
+  billingRequired: boolean;
+}
+
+/** A legal entity for the vendor's switch «оплата в модулі». */
+export interface VendorEntityRow {
+  id: string;
+  name: string;
+  code: string;
+  billingRequired: boolean;
 }
 
 /** The agreement shown before work starts. */
@@ -150,6 +203,7 @@ export interface PlanChoice {
 export interface VendorBillingData {
   subscriptions: VendorSubscriptionRow[];
   invoices: InvoiceView[];
+  entities: VendorEntityRow[];
 }
 
 /** The vendor's settings form: empty price — the plan is not offered. */
@@ -186,4 +240,69 @@ export interface OfferStatus {
 export interface OfferPageData {
   terms: TermsDocument;
   status: OfferStatus;
+}
+
+export type BankTxStatus = 'MATCHED' | 'UNMATCHED' | 'IGNORED';
+
+/** One payment of the statement of the bank. */
+export interface BankTxView {
+  id: string;
+  bookedOn: string;
+  amount: number;
+  payerName: string;
+  payerCode: string;
+  purpose: string;
+  status: BankTxStatus;
+  note: string;
+  invoiceNumber: string | null;
+  legalEntityId: string | null;
+  companyName: string | null;
+  source: 'api' | 'file';
+}
+
+/** One reading of the bank (scheduled, started by hand, a file). */
+export interface BankRunView {
+  slot: string;
+  fromDay: string;
+  toDay: string;
+  source: 'api' | 'file';
+  startedAt: string;
+  finishedAt: string | null;
+  read: number;
+  added: number;
+  matched: number;
+  unmatched: number;
+  renewed: number;
+  error: string;
+}
+
+/** GET api/billing/vendor/bank. */
+export interface BankStatusView {
+  connected: boolean;
+  provider: string;
+  schedule: string;
+  runs: BankRunView[];
+  unmatched: BankTxView[];
+}
+
+/** How the vendor ties a payment: to an open invoice, or to a company for some months. */
+export interface BankLinkForm {
+  invoiceId?: string;
+  legalEntityId?: string;
+  months?: number;
+}
+
+/** A line above the pages: where the payment stands, when it needs attention. */
+export interface BillingNotice {
+  tone: 'warning' | 'danger' | 'info';
+  text: string;
+  /** The heads see a button to the page «Оплата». */
+  action: string;
+}
+
+/** A manual invoice of the main vendor. */
+export interface VendorInvoiceForm {
+  months: number;
+  total: number;
+  description: string;
 }

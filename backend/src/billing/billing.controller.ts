@@ -2,6 +2,7 @@ import { Body, Controller, Get, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuditService } from '../audit/audit.service.js';
 import {
+  AllowAccountant,
   AllowPendingPasswordChange,
   AllowPendingTerms,
   AllowUnassigned,
@@ -24,6 +25,7 @@ export class BillingController {
   ) {}
 
   /** For every signed-in user: the block «Ласкаво просимо» / «Є заборгованість» after a sign-in. */
+  @AllowAccountant()
   @AllowVendor()
   @AllowPendingPasswordChange()
   @AllowPendingTerms()

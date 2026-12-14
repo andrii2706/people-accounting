@@ -1,11 +1,11 @@
-<app-page-header
+<ui-page-header
   eyebrow="Додаток 5 до Порядку · витяги для звірок"
   title="Витяги зі списків персонального обліку для звірок"
   subtitle="Кожному ТЦК — витяг для звірки лише про осіб, які перебувають у ньому на обліку. Оберіть, які списки включити."
 >
   <label class="flex items-center gap-2 text-sm">
     <span class="text-muted">Станом на</span>
-    <app-date-input
+    <ui-date-input
       class="w-40"
       ariaLabel="Станом на дату"
       [value]="reportDate()"
@@ -17,10 +17,10 @@
     [value]="entity()"
     (changed)="setEntity($event)"
   />
-</app-page-header>
+</ui-page-header>
 
 <div class="mb-4">
-  <app-report-switch />
+  <app-report-switch [date]="reportDate()" />
 </div>
 
 <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -38,13 +38,13 @@
           class="grid size-4 place-items-center rounded border"
           [class]="
             sections().has(o.value)
-              ? 'border-brand-600 bg-brand-600 text-white'
-              : 'border-[#c9c8bf] bg-surface'
+              ? 'border-brand-600 bg-brand-600 text-on-brand'
+              : 'border-line-strong bg-surface'
           "
           aria-hidden="true"
         >
           @if (sections().has(o.value)) {
-            <app-icon name="check" [size]="11" />
+            <ui-icon name="check" [size]="11" />
           }
         </span>
         {{ o.label }}
@@ -56,9 +56,10 @@
   }
 </div>
 
-@if (needsEntity()) {
-  <p class="mb-4 rounded-xl border border-warning/40 bg-[#fdf9f2] px-4 py-3 text-sm" role="status">
-    Юридичних осіб кілька — оберіть, від імені якої формуються витяги. Нижче — підсумок по всіх.
+@if (perEntity()) {
+  <p class="mb-4 rounded-xl border border-line bg-sunken/60 px-4 py-3 text-sm" role="status">
+    Юридичних осіб кілька — кожен рядок є витягом від імені юрособи, де працюють ці люди. Щоб бачити
+    лише одну, оберіть її вгорі.
   </p>
 }
 
@@ -67,40 +68,45 @@
     <thead>
       <tr>
         <th>ТЦК та СП</th>
-        @for (o of sectionOptions; track o.value) {
-          <th class="text-right" [class.opacity-40]="!sections().has(o.value)">{{ o.label }}</th>
+        @for (s of sectionOrder; track s) {
+          <th
+            class="text-right whitespace-nowrap"
+            [class.opacity-40]="!sections().has(s)"
+            [title]="sectionTitle[s]"
+          >
+            {{ sectionShort[s] }}
+          </th>
         }
-        <th class="text-right">У витягу</th>
-        <th title="Останній зареєстрований витяг цьому ТЦК">Останнє повідомлення</th>
-        <th class="w-[260px]"><span class="sr-only">Дії</span></th>
+        <th class="text-right" title="Осіб у витягу з обраних списків">Разом</th>
+        <th title="Останній зареєстрований витяг цьому ТЦК">Останній лист</th>
+        <th class="w-12"><span class="sr-only">Дії</span></th>
       </tr>
     </thead>
     <tbody>
-      @for (r of rows(); track r.item.tckId) {
+      @for (r of rows(); track rowKey(r.item)) {
         <tr>
-          <td>
+          <td class="min-w-56">
             @if (r.item.tckId) {
-              <span class="font-medium">{{ r.item.tckName }}</span>
+              <span class="font-medium" [title]="r.item.tckName">{{ r.tck.name }}</span>
+              <p class="text-xs text-muted">
+                {{ r.tck.place }}
+                @if (perEntity() && r.item.legalEntityName) {
+                  {{ r.tck.place ? '·' : '' }} від {{ r.item.legalEntityName }}
+                }
+              </p>
             } @else {
               <span class="font-medium text-warning">ТЦК не вказано</span>
               <p class="text-xs text-muted">
                 Заповніть ТЦК у картках — інакше витяг нікуди надіслати
               </p>
             }
+            @if (r.item.tckId && r.count && withoutEntity(r.item)) {
+              <p class="text-xs text-warning">У картках не вказано юрособу</p>
+            }
           </td>
           @for (s of sectionOrder; track s) {
             <td class="text-right tabular-nums" [class.opacity-40]="!sections().has(s)">
-              @if (r.item.sections[s] && r.item.tckId && !needsEntity()) {
-                <a
-                  class="text-brand-600 hover:underline"
-                  [href]="docxUrl(r.item.tckId, s)"
-                  download
-                  title="Витяг лише з цього списку .docx"
-                  >{{ r.item.sections[s] }}</a
-                >
-              } @else {
-                {{ r.item.sections[s] || '—' }}
-              }
+              {{ r.item.sections[s] || '—' }}
             </td>
           }
           <td class="text-right font-semibold tabular-nums">{{ r.count }}</td>
@@ -110,70 +116,19 @@
                 class="font-medium text-brand-600 hover:underline"
                 [routerLink]="['/letters', l.id]"
                 title="Відкрити лист"
-                >вих. № {{ l.number }}</a
+                >№ {{ l.number }}</a
               >
               <p class="text-xs text-muted">
-                від {{ l.date | uaDate }} · {{ l.status === 'SENT' ? 'передано' : 'чернетка' }}
-              </p>
-              <p class="mt-1 flex flex-wrap gap-x-2 text-xs">
-                <button
-                  type="button"
-                  class="cursor-pointer text-brand-600 hover:underline"
-                  title="Супровідний лист з описом до вих. № {{ l.number }}"
-                  (click)="files.download(lettersService.reconciliationUrl(l.id, 'cover'))"
-                >
-                  супровідний
-                </button>
-                <button
-                  type="button"
-                  class="cursor-pointer text-brand-600 hover:underline"
-                  title="Архів із 4 документів: супровідний лист з описом, витяг, опис для пошти (ф. 107) і наклейка на конверт"
-                  (click)="files.download(lettersService.reconciliationUrl(l.id, 'all'))"
-                >
-                  усе .zip
-                </button>
-                <button
-                  type="button"
-                  class="cursor-pointer text-brand-600 hover:underline"
-                  title="Опис вкладення на пошту, ф. 107"
-                  (click)="files.download(lettersService.reconciliationUrl(l.id, 'inventory'))"
-                >
-                  опис ф. 107
-                </button>
-                <a
-                  class="text-brand-600 hover:underline"
-                  [href]="lettersService.labelsPrintUrl([l.id])"
-                  target="_blank"
-                  title="Друк конверта або наклейки"
-                  >конверт</a
-                >
+                {{ l.date | uaDate }} · {{ l.status === 'SENT' ? 'передано' : 'чернетка' }}
               </p>
             } @else if (r.item.tckId) {
-              <span class="text-xs text-muted">ще не реєстрували</span>
+              <span class="text-xs text-muted">—</span>
             }
           </td>
-          <td class="text-right whitespace-nowrap">
-            @if (r.item.tckId && r.count) {
-              @if (needsEntity()) {
-                <span class="text-xs text-muted">оберіть юрособу</span>
-              } @else {
-                <a
-                  class="btn btn-ghost btn-sm"
-                  [href]="docxUrl(r.item.tckId)"
-                  download
-                  title="Витяг .docx без реєстрації"
-                  ><app-icon name="download" [size]="16" /> .docx</a
-                >
-                @if (auth.canEdit()) {
-                  <button
-                    type="button"
-                    class="btn btn-secondary btn-sm cursor-pointer"
-                    [disabled]="busyTck() === r.item.tckId"
-                    (click)="register(r.item)"
-                  >
-                    <app-icon name="mail" [size]="15" /> Зареєструвати лист
-                  </button>
-                }
+          <td class="text-right">
+            @if (rowActions(r.item, r.count); as actions) {
+              @if (actions.length) {
+                <ui-menu [actions]="actions" [label]="'Дії: ' + r.item.tckName" />
               }
             }
           </td>
@@ -195,7 +150,7 @@
               {{ totals()[s] }}
             </td>
           }
-          <td></td>
+          <td class="text-right tabular-nums">{{ grandTotal() }}</td>
           <td></td>
           <td></td>
         </tr>

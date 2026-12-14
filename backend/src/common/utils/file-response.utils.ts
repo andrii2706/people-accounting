@@ -15,6 +15,15 @@ export function documentFile(buffer: Buffer, filename: string) {
   return attachmentFile(buffer, filename, documentMime(filename));
 }
 
+/** A name (of a TCK, a person) inside a file name: without the characters Windows does not allow, one line. */
+export function fileNamePart(value: string): string {
+  return value
+    .replace(/[\\/:*?"<>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
 /** A file download with a Unicode file name. */
 export function attachmentFile(buffer: Buffer, filename: string, type: string) {
   return new StreamableFile(buffer, {

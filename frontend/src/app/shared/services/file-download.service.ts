@@ -3,7 +3,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../utils/api-error.utils';
 import { fileNameFromDisposition, saveBlob } from '../utils/file.utils';
-import { ToastService } from './toast.service';
+import { UiToastService } from '@mr/ui';
 
 /**
  * A file from the API by a button: on success it is saved under the name the server gives, on an error the
@@ -12,7 +12,7 @@ import { ToastService } from './toast.service';
 @Injectable({ providedIn: 'root' })
 export class FileDownloadService {
   private readonly http = inject(HttpClient);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
 
   /** The URL being downloaded now (to disable its button). */
   readonly busy = signal<string | null>(null);

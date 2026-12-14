@@ -29,6 +29,7 @@ const data: ListTemplateData = {
   outNumber: '12',
   outDate: '01.11.2026',
   extract: false,
+  extractTck: '',
   org: {
     fullName: 'ТОВ «Приклад»',
     shortName: 'Приклад',

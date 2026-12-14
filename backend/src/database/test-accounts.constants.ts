@@ -28,6 +28,13 @@ export const TEST_ACCOUNTS: TestAccount[] = [
     purpose: 'відповідальний за облік юрособи А',
   },
   {
+    email: 'accountant@example.com',
+    fullName: 'Ганна БУХГАЛТЕРСЬКА',
+    role: 'ACCOUNTANT',
+    entity: 'A',
+    purpose: 'бухгалтер юрособи А: лише оплата, рахунки й платіжки, загальні реквізити — без працівників',
+  },
+  {
     email: 'hr-b@example.com',
     fullName: 'Марта ІНШОЮРОСОБНА',
     role: 'HR',

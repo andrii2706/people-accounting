@@ -5,14 +5,17 @@
 import {
   AlignmentType,
   BorderStyle,
+  Footer,
   HeightRule,
   type IBorderOptions,
   type ISectionOptions,
-  type Paragraph,
+  PageNumber,
+  Paragraph,
   Table,
   TableCell,
   TableLayoutType,
   TableRow,
+  TextRun,
   VerticalAlign,
   WidthType,
 } from 'docx';
@@ -33,13 +36,14 @@ import type {
 } from '../shared/interfaces/label-settings.interface.js';
 import { formatUa, formatUaLong } from '../common/utils/dates.utils.js';
 import type { Tck } from '../dictionaries/tck.entity.js';
-import { CHANGE_TYPE_LABELS, LIST_SECTION_TITLES } from '../military/dictionaries.js';
+import { LIST_SECTION_TITLES } from '../military/dictionaries.js';
 import { LIST_TITLES, LIST_WIDTHS } from '../military/personal-list.js';
 import type { Organization } from '../organization/organization.entity.js';
 import type { ResponsibleInfo } from '../shared/interfaces/document.interface.js';
 import {
   A4,
   CONTENT_WIDTH,
+  FONT,
   empty,
   hint,
   p,
@@ -54,13 +58,22 @@ import {
   twoColumns,
 } from './docx-kit.js';
 import { inGenitive } from './name-declension.js';
-import { postalAddressLines } from './utils/postal-address.utils.js';
+import {
+  LETTERHEAD_CODE_WIDTH,
+  letterheadContent,
+  letterheadHeight,
+  letterheadRows,
+} from './utils/letterhead.utils.js';
+import type { LetterheadSettings } from '../shared/interfaces/letterhead.interface.js';
+import { inventoryAddress } from './utils/postal-address.utils.js';
+import { estimatePages, lineHeight, textLines } from './utils/page-estimate.utils.js';
 import type { ListSection } from '../shared/interfaces/dictionary.interface.js';
 import type { ListColumnKey } from '../shared/interfaces/list-settings.interface.js';
-import { formColumnNumbers } from '../reports/lists/utils/list-layout.utils.js';
+import { formColumnNumbers, openedLevels } from '../reports/lists/utils/list-layout.utils.js';
 import type {
   NoticeSnapshot,
   CellSpec,
+  TextOpts,
   NoticeItem,
   ChangeNoticeInput,
   ListsInput,
@@ -71,6 +84,7 @@ import type {
 } from '../shared/interfaces/document.interface.js';
 import type {
   InventoryInput,
+  InventoryItem,
   ReconciliationInput,
   ReconciliationPerson,
 } from '../shared/interfaces/document.interface.js';
@@ -89,23 +103,115 @@ function orgHeader(org: Organization): Paragraph[] {
   ];
 }
 
-function executor(person: ResponsibleInfo | null): Paragraph[] {
+/**
+ * The letterhead across the top of a letter: the name, then the address with the code on the right and the
+ * contacts, a line under it — made of the requisites of the legal entity with its settings.
+ */
+function letterhead(org: Organization, s: LetterheadSettings, width: number): Table {
+  const c = letterheadContent(org, s);
+  const rows = letterheadRows(c);
+  const text = (t: string, align: 'left' | 'right' | 'center' = 'left') =>
+    p(t, { size: s.textSize, font: s.font, align });
+  const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  const line = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
+  const borders = (last: boolean) => ({ top: none, left: none, right: none, bottom: last && s.rule ? line : none });
+  // the margins of a cell of Word: the text of the letterhead starts where «Вих. №» below starts
+  const margins = { top: 0, bottom: 0, left: 108, right: 108 };
+  const left = width - LETTERHEAD_CODE_WIDTH;
+  return new Table({
+    width: { size: width, type: WidthType.DXA },
+    columnWidths: [left, LETTERHEAD_CODE_WIDTH],
+    layout: TableLayoutType.FIXED,
+    borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            columnSpan: 2,
+            margins,
+            borders: borders(!rows.length),
+            width: { size: width, type: WidthType.DXA },
+            children: [p(c.title, { size: s.titleSize, font: s.font, bold: s.titleBold, align: s.titleAlign })],
+          }),
+        ],
+      }),
+      ...rows.map(
+        ([l, r], i) =>
+          new TableRow({
+            children: [
+              new TableCell({
+                margins,
+                borders: borders(i === rows.length - 1),
+                width: { size: left, type: WidthType.DXA },
+                children: [text(l)],
+              }),
+              new TableCell({
+                margins,
+                borders: borders(i === rows.length - 1),
+                width: { size: LETTERHEAD_CODE_WIDTH, type: WidthType.DXA },
+                children: [text(r, 'right')],
+              }),
+            ],
+          }),
+      ),
+    ],
+  });
+}
+
+/**
+ * The top of a cover letter. With the letterhead: the letterhead, then the number and the date on the left and the
+ * addressee on the right. Without it: the requisites on the left and the addressee on the right, the number below.
+ */
+export function letterTop(
+  org: Organization,
+  letter: { number: string; date: string },
+  tck: Tck | null,
+  s: LetterheadSettings | undefined,
+): (Paragraph | Table)[] {
+  const w = CONTENT_WIDTH.portrait;
+  const addressee = [p(`Керівнику ${tckGenitive(tck)}`, { bold: true }), p(tck?.address ?? '')];
+  const ref = [p(`Вих. № ${letter.number}`), p(`від ${formatUa(letter.date)} р.`)];
+  if (s?.enabled) {
+    return [letterhead(org, s, w), ...empty(1), twoColumns(ref, addressee, [w / 2, w / 2])];
+  }
+  return [twoColumns(orgHeader(org), addressee, [w / 2, w / 2]), ...empty(1), ...ref];
+}
+
+export function executor(person: ResponsibleInfo | null): Paragraph[] {
   if (!person) return [];
   return [...empty(2), p(`Виконавець: ${person.fullName}${person.phone ? `, тел. ${person.phone}` : ''}`, { size: 9 })];
 }
 
 // Change notices (Annex 4) with a cover letter
 
-export function noticeNumber(letterNumber: string, sequence: number, total: number) {
-  return total > 1 ? `${letterNumber}/${sequence}` : letterNumber;
+const snapshotName = (n: Pick<NoticeSnapshot, 'lastName' | 'firstName' | 'middleName'>) =>
+  [n.lastName, n.firstName, n.middleName].filter(Boolean).join(' ');
+
+/** Items 1–11 of the notice (Annex 4) as printed — also shown on the letter page. */
+export function noticeItems(n: NoticeSnapshot): { label: string; value: string }[] {
+  return [
+    { label: '1. Прізвище, власне ім’я та по батькові (за наявності)', value: snapshotName(n) },
+    {
+      label:
+        '2. Реєстраційний номер облікового запису Єдиного державного реєстру призовників, військовозобов’язаних та резервістів',
+      value: blank(n.registryNumber),
+    },
+    { label: '3. Військово-обліковий документ', value: blank(n.militaryDoc) },
+    { label: '4. Номер військово-облікової спеціальності', value: blank(n.vos) },
+    { label: '5. Військове звання', value: blank(n.rank, n.conscript ? 'призовник' : '________________') },
+    { label: '6. Дата народження', value: formatUa(n.birthDate) },
+    { label: '7. Зміна облікових даних', value: n.change },
+    {
+      label: '8. Підстава для зміни облікових даних (найменування документа, номер та дата видачі)',
+      value: blank(n.basis),
+    },
+    { label: '9. Перебування на військовому обліку', value: blank(n.tckName) },
+    { label: '10. Адреса задекларованого/зареєстрованого місця проживання', value: blank(n.registeredAddress) },
+    { label: '11. Адреса фактичного місця проживання', value: blank(n.actualAddress) },
+  ];
 }
 
-const snapshotName = (n: NoticeSnapshot) => [n.lastName, n.firstName, n.middleName].filter(Boolean).join(' ');
-
-function noticePage(
-  n: NoticeItem,
-  ctx: { letter: ChangeNoticeInput['letter']; org: Organization; total: number; tckGenitiveName: string },
-): (Paragraph | Table)[] {
+function noticePage(n: NoticeItem, ctx: { org: Organization; tckGenitiveName: string }): (Paragraph | Table)[] {
   const w = CONTENT_WIDTH.portrait;
   const row = (label: string, value: string): (string | CellSpec)[] => [
     { text: label, size: 11 },
@@ -114,8 +220,9 @@ function noticePage(
   return [
     twoColumns([p('')], [p('Додаток 4', { size: 10 }), p('до Порядку', { size: 10 })], [w - 2600, 2600]),
     ...empty(1),
+    // the notice is an annex to the numbered cover letter and carries no outgoing number of its own
     twoColumns(
-      [p(`вих. № ${noticeNumber(ctx.letter.number, n.sequence, ctx.total)}`), p(`від ${formatUa(ctx.letter.date)} р.`)],
+      [p('')],
       [
         p(
           ctx.tckGenitiveName.replace(/^./, (c) => c.toUpperCase()),
@@ -132,22 +239,7 @@ function noticePage(
     p('про зміну облікових даних', { bold: true, align: 'center', size: 14, spacingAfter: 200 }),
     table(
       [],
-      [
-        row('1. Прізвище, власне ім’я та по батькові (за наявності)', snapshotName(n)),
-        row(
-          '2. Реєстраційний номер облікового запису Єдиного державного реєстру призовників, військовозобов’язаних та резервістів',
-          blank(n.registryNumber),
-        ),
-        row('3. Військово-обліковий документ', blank(n.militaryDoc)),
-        row('4. Номер військово-облікової спеціальності', blank(n.vos)),
-        row('5. Військове звання', blank(n.rank, n.conscript ? 'призовник' : '________________')),
-        row('6. Дата народження', formatUa(n.birthDate)),
-        row('7. Зміна облікових даних', n.change),
-        row('8. Підстава для зміни облікових даних (найменування документа, номер та дата видачі)', blank(n.basis)),
-        row('9. Перебування на військовому обліку', blank(n.tckName)),
-        row('10. Адреса задекларованого/зареєстрованого місця проживання', blank(n.registeredAddress)),
-        row('11. Адреса фактичного місця проживання', blank(n.actualAddress)),
-      ],
+      noticeItems(n).map((item) => row(item.label, item.value)),
       [Math.round(w * 0.45), Math.round(w * 0.55)],
       { borders: false },
     ),
@@ -166,21 +258,16 @@ function noticePage(
 
 /** A single notice (Annex 4) without the cover letter — e.g. to re-print it from the employee card. */
 export async function buildSingleNotice(
-  input: Omit<ChangeNoticeInput, 'notices'> & { notice: NoticeItem; total: number },
+  input: Omit<ChangeNoticeInput, 'notices'> & { notice: NoticeItem },
 ): Promise<Buffer> {
-  const page = noticePage(input.notice, {
-    letter: input.letter,
-    org: input.org,
-    total: input.total,
-    tckGenitiveName: tckGenitive(input.tck),
-  });
-  return render(
-    [section(page)],
-    `Повідомлення ${noticeNumber(input.letter.number, input.notice.sequence, input.total)}`,
-  );
+  const page = noticePage(input.notice, { org: input.org, tckGenitiveName: tckGenitive(input.tck) });
+  return render([section(page)], `Повідомлення про зміну облікових даних ${snapshotName(input.notice)}`);
 }
 
-/** Cover letter + notices (one page per change) + inventory form 107. Supports several employees in one letter. */
+/**
+ * Cover letter + notices (one page per change). Supports several employees in one letter. The inventory for the
+ * post office (form 107) is a file of its own — changeNoticeInventoryItems.
+ */
 export async function buildChangeNotice(input: ChangeNoticeInput): Promise<Buffer> {
   const { org, letter, notices, responsible, tck } = input;
   const w = CONTENT_WIDTH.portrait;
@@ -189,9 +276,12 @@ export async function buildChangeNotice(input: ChangeNoticeInput): Promise<Buffe
   // distinct employees, in the order they appear in the letter
   const people = [...new Map(notices.map((n) => [`${snapshotName(n)}|${n.birthDate}`, n])).values()];
   const single = people.length === 1;
-  const attachments = notices.map(
-    (n) =>
-      `${n.sequence}. Повідомлення про зміну облікових даних від ${formatUa(letter.date)} р. № ${noticeNumber(letter.number, n.sequence, total)} (${CHANGE_TYPE_LABELS[n.changeType]}${single ? '' : `, ${snapshotName(n)}`}) на 1 арк.`,
+  // the attachment line: the document and whose it is (the full name in the genitive) — no date, number or type
+  const attachments = await Promise.all(
+    notices.map(
+      async (n) =>
+        `${total > 1 ? `${n.sequence}. ` : ''}Повідомлення про зміну облікових даних ${await inGenitive(n)} на 1 арк.`,
+    ),
   );
 
   let body: Paragraph[];
@@ -233,14 +323,7 @@ export async function buildChangeNotice(input: ChangeNoticeInput): Promise<Buffe
   }
 
   const cover: (Paragraph | Table)[] = [
-    twoColumns(
-      orgHeader(org),
-      [p(`Керівнику ${tckGenitive(tck)}`, { bold: true }), p(tck?.address ?? '')],
-      [w / 2, w / 2],
-    ),
-    ...empty(1),
-    p(`Вих. № ${letter.number}`),
-    p(`від ${formatUa(letter.date)} р.`),
+    ...letterTop(org, letter, tck, input.letterhead),
     ...empty(1),
     ...body,
     ...empty(1),
@@ -251,21 +334,9 @@ export async function buildChangeNotice(input: ChangeNoticeInput): Promise<Buffe
     ...executor(responsible),
   ];
 
-  const ctx = { letter, org, total, tckGenitiveName: tckGenitive(tck) };
+  const ctx = { org, tckGenitiveName: tckGenitive(tck) };
   const pages = notices.flatMap((n) => [pageBreak(), ...noticePage(n, ctx)]);
-  const inventory = inventorySection({
-    org,
-    tck,
-    items: [
-      {
-        name: `Лист щодо повідомлення про зміну облікових даних ${single ? 'працівника' : 'працівників'} від ${formatUa(letter.date)} року № ${letter.number} з додатками`,
-        copies: 1,
-        sheets: String(1 + total),
-      },
-    ],
-  });
-
-  return render([section([...cover, ...pages]), inventory], `Повідомлення ${letter.number}`);
+  return render([section([...cover, ...pages])], `Повідомлення ${letter.number}`);
 }
 
 // Inventory of contents, form 107 (the Ukrposhta blank)
@@ -278,22 +349,25 @@ const F107_GAP = 567;
 /** «…, на 3 арк.»: the sheets of one copy; nobody counted them — a place for the pen. */
 const withSheets = (name: string, sheets?: string) => `${name}, на ${sheets || '____'} арк.`;
 
-/** The address on form 107 — the same as on the envelope: the street first, the index last (Rules, cl. 32). */
+/** «Куди» of form 107: the index, the region, the district, the settlement, the street and the building. */
 const f107Address = (tck: Tck | null | undefined) => {
   if (!tck?.address) return '';
-  return postalAddressLines(tck.address, tck.postalCode).join(', ');
+  return inventoryAddress(tck.address, tck.postalCode, { region: tck.region, district: tck.district, city: tck.city });
 };
 
 /**
  * One copy of form 107 «Опис вкладення» as Ukrposhta prints it: the kind of the item and its number,
  * the post office, «На ім’я» and «Куди» exactly as on the envelope, the table «№ з/п · Найменування предметів ·
  * Кількість предметів · Оголошена цінність, грн» with one line per document and the total, the sender's
- * signature, «Перевірив» of the post office worker and the place for the calendar stamp. The declared value is
- * written by hand (in whole hryvnias, every line) — without it the letter is not a valuable one.
+ * signature, «Перевірив» of the post office worker and the place for the calendar stamp. The declared value
+ * (whole hryvnias, every line — without it the letter is not a valuable one) comes from the label settings of the
+ * legal entity, the total is their sum; 0 — the column is left for the pen.
  */
 function inventoryForm(input: InventoryInput, w: number): (Paragraph | Table)[] {
   const items = input.items.map((i) => (typeof i === 'string' ? { name: i, copies: 1 } : i));
   const copies = items.reduce((n, i) => n + i.copies, 0);
+  const value = Math.max(0, Math.round(input.declaredValue ?? 0));
+  const money = (n: number) => (value ? String(n) : '');
   const sender = input.org.fullName || input.org.shortName;
   const line = (label: string, value: string, filler = '______________________________________') =>
     p([run(`${label}  `, { size: 11 }), run(value || filler, { underline: !!value, size: 11 })], { spacingAfter: 60 });
@@ -323,12 +397,12 @@ function inventoryForm(input: InventoryInput, w: number): (Paragraph | Table)[] 
           { text: String(i + 1), align: 'center' as const },
           withSheets(item.name, item.sheets),
           { text: String(item.copies), align: 'center' as const },
-          '',
+          { text: money(value), align: 'center' as const },
         ]),
         [
           { text: 'Загальний підсумок кількості предметів та оголошеної цінності', colSpan: 2, bold: true },
           { text: String(copies), align: 'center' as const, bold: true },
-          '',
+          { text: money(value * items.length), align: 'center' as const, bold: true },
         ],
       ],
       [
@@ -344,7 +418,14 @@ function inventoryForm(input: InventoryInput, w: number): (Paragraph | Table)[] 
     p('', { size: 6 }),
     twoColumns(
       [
-        p('______________________', { size: 11 }),
+        // the head signs for the sender: his position and «Ім’я ПРІЗВИЩЕ» beside the line (requisites format it)
+        p(
+          [input.org.headPosition, '______________', input.org.headName]
+            .map((t) => (t ?? '').trim())
+            .filter(Boolean)
+            .join('  ') || '______________________',
+          { size: 11 },
+        ),
         hint('(підпис)', 'left'),
         p('', { size: 6 }),
         p('Перевірив  ______________________', { size: 11 }),
@@ -396,7 +477,27 @@ function inventorySection(input: InventoryInput): ISectionOptions {
   });
 }
 
-/** Form 107 alone — for a letter whose document has no inventory of its own (the operational report). */
+/**
+ * The line of form 107 for a letter with notices: the cover letter is the item, the notices are its annex —
+ * they are not listed on lines of their own (no names of employees on the inventory either).
+ */
+export function changeNoticeInventoryItems(
+  letter: { number: string; date: string },
+  notices: Pick<NoticeItem, 'lastName' | 'firstName' | 'middleName' | 'birthDate'>[],
+): InventoryItem[] {
+  const people = new Set(notices.map((n) => `${snapshotName(n)}|${n.birthDate}`));
+  const annex = notices.length === 1 ? 'з додатком' : 'з додатками';
+  return [
+    {
+      // the subject first, then the date and the number — as the letter itself is named
+      name: `Лист щодо повідомлення про зміну облікових даних ${people.size === 1 ? 'працівника' : 'працівників'} від ${formatUa(letter.date)} р. № ${letter.number} ${annex}`,
+      copies: 1,
+      sheets: String(1 + notices.length),
+    },
+  ];
+}
+
+/** Form 107 alone, a file of its own: no cover letter or report carries it inside. */
 export async function buildInventory(input: InventoryInput & { title: string }): Promise<Buffer> {
   return render([inventorySection(input)], input.title);
 }
@@ -434,13 +535,33 @@ export function evodItem(person: ReconciliationPerson): string {
   return `Військово-обліковий документ в електронній формі ${upperName(person)}${when}`;
 }
 
+/**
+ * Form 107 of a reconciliation — one item: «Лист щодо звірки облікових даних від … № … з додатками», the sheets of
+ * the letter and of every copy of its attachments together; a list printed by an own Word template has no known
+ * sheets — then the sheets are left for the pen.
+ */
+export function reconciliationInventoryItem(
+  ref: string,
+  coverSheets: number,
+  attachments: readonly { copies: number; sheets?: string }[],
+): InventoryItem {
+  const annex = attachments.length === 1 ? 'з додатком' : 'з додатками';
+  const known = attachments.every((a) => /^\d+$/.test(a.sheets ?? ''));
+  const sheets = coverSheets + attachments.reduce((sum, a) => sum + a.copies * Number(a.sheets || 0), 0);
+  return {
+    name: `Лист щодо звірки облікових даних ${ref}${attachments.length ? ` ${annex}` : ''}`,
+    copies: 1,
+    sheets: known ? String(sheets) : '',
+  };
+}
+
 /** The attachments of the cover letter: the extracts (2 copies) and the eВОД of every person (1 copy). */
 export function reconciliationAttachments(input: Pick<ReconciliationInput, 'sections' | 'people' | 'extract'>) {
   return [
     ...input.sections.map((s) => ({
       name: `${reconciliationItem(s.section, input.extract)} (${peopleCount(s.people)})`,
       copies: EXTRACT_COPIES,
-      sheets: '',
+      sheets: s.sheets ? String(s.sheets) : '',
     })),
     ...input.people.map((p) => ({ name: evodItem(p), copies: EVOD_COPIES, sheets: '1' })),
   ];
@@ -451,65 +572,108 @@ export function reconciliationAttachments(input: Pick<ReconciliationInput, 'sect
  *  - cover — the cover letter («Щодо звірки облікових даних») with the people of the extract and the attachments
  *    (the extract in 2 copies, the eВОД of each person in 1) — the inventory for the post goes apart (form 107);
  *  - inventory — the inventory for the post office (form 107).
- * The number of sheets of the extract is left for the pen: Word decides the pagination.
+ * The sheets of the extract are counted like Word lays it out (listSheets); a list printed by an own Word
+ * template — a blank for the pen.
  */
 export async function buildReconciliation(input: ReconciliationInput): Promise<Buffer> {
-  const { org, letter, tck, extract, people } = input;
+  const { org, letter, tck } = input;
   const w = CONTENT_WIDTH.portrait;
-  const attachments = reconciliationAttachments(input);
   const ref = `від ${formatUa(letter.date)} р. № ${letter.number}`;
+  const text = coverText(input);
 
   if (input.part === 'inventory') {
     const post = inventorySection({
       org,
       tck,
-      items: [
-        { name: `Лист щодо звірки облікових даних ${ref}`, copies: 1 },
-        ...attachments.map((a) => ({ name: a.name, copies: a.copies, sheets: a.sheets })),
-      ],
+      declaredValue: input.declaredValue,
+      // one item: the letter with its attachments (the extracts and the eВОД are not listed — no names on the inventory)
+      items: [reconciliationInventoryItem(ref, coverSheets(input), text.attachments)],
     });
     return render([post], `Опис вкладення ${letter.number}`);
   }
 
-  const what = extract ? 'витяги зі списків' : 'списки';
+  const justified = (t: string) => p(t, { align: 'justify', indent: 567 });
   const cover: (Paragraph | Table)[] = [
-    twoColumns(
-      orgHeader(org),
-      [p(`Керівнику ${tckGenitive(tck)}`, { bold: true }), p(tck?.address ?? '')],
-      [w / 2, w / 2],
-    ),
-    ...empty(1),
-    p(`Вих. № ${letter.number}`),
-    p(`від ${formatUa(letter.date)} р.`),
+    ...letterTop(org, letter, tck, input.letterhead),
     ...empty(1),
     p('Щодо звірки облікових даних', { bold: true, italics: true }),
     ...empty(1),
-    p(
-      `Відповідно до Порядку організації та ведення військового обліку призовників, військовозобов’язаних та резервістів, ` +
-        `затвердженого постановою Кабінету Міністрів України від 30 грудня 2022 р. № 1487, надсилаємо для проведення звірки облікових даних ` +
-        `${what} персонального військового обліку призовників, військовозобов’язаних та резервістів, які працюють в ` +
-        `${blank(org.nameLocative || org.fullName)}${extract ? ' та перебувають на військовому обліку у Вашому територіальному центрі комплектування та соціальної підтримки' : ''}, ` +
-        `станом на ${formatUa(input.reportDate)} р.${people.length ? ', а саме:' : ''}`,
-      { align: 'justify', indent: 567 },
-    ),
-    ...people.map((person, i) =>
-      p(
-        `${i + 1}. ${upperName(person)}${person.birthDate ? `, дата народження - ${formatUa(person.birthDate)} р.` : ''}`,
-        { align: 'justify', indent: 567 },
-      ),
-    ),
-    p('Про виявлені розбіжності просимо повідомити.', { align: 'justify', indent: 567 }),
+    justified(text.intro),
+    ...text.people.map(justified),
+    justified(COVER_CLOSING),
     ...empty(1),
-    p(attachments.length === 1 ? 'Додаток:' : 'Додатки:', { bold: true }),
-    ...attachments.map((a, i) =>
-      p(`${i + 1}. ${a.name} на ${a.sheets || '___'} арк. в ${a.copies} прим.`, { indent: 567 }),
-    ),
+    p(text.attachments.length === 1 ? 'Додаток:' : 'Додатки:', { bold: true }),
+    ...text.attachmentLines.map((line) => p(line, { indent: 567 })),
     ...empty(2),
     signature(org.headPosition, org.headName, [Math.round(w * 0.45), Math.round(w * 0.22), Math.round(w * 0.33)]),
     ...executor(input.responsible),
   ];
 
   return render([section(cover)], `Супровідний лист ${letter.number}`);
+}
+
+const COVER_CLOSING = 'Про виявлені розбіжності просимо повідомити.';
+
+/** The texts of the cover letter of a reconciliation: the main paragraph, the people, the attachments. */
+function coverText(input: ReconciliationInput) {
+  const { org, extract, people } = input;
+  const what = extract ? 'витяги зі списків' : 'списки';
+  const attachments = reconciliationAttachments(input);
+  return {
+    intro:
+      `Відповідно до Порядку організації та ведення військового обліку призовників, військовозобов’язаних та резервістів, ` +
+      `затвердженого постановою Кабінету Міністрів України від 30 грудня 2022 р. № 1487, надсилаємо для проведення звірки облікових даних ` +
+      `${what} персонального військового обліку призовників, військовозобов’язаних та резервістів, які працюють в ` +
+      `${blank(org.nameLocative || org.fullName)}${extract ? ' та перебувають на військовому обліку у Вашому територіальному центрі комплектування та соціальної підтримки' : ''}, ` +
+      `станом на ${formatUa(input.reportDate)} р.${people.length ? ', а саме:' : ''}`,
+    people: people.map(
+      (person, i) =>
+        `${i + 1}. ${upperName(person)}${person.birthDate ? `, дата народження - ${formatUa(person.birthDate)} р.` : ''}`,
+    ),
+    attachments,
+    attachmentLines: attachments.map((a, i) => `${i + 1}. ${a.name} на ${a.sheets || '___'} арк. в ${a.copies} прим.`),
+  };
+}
+
+/** The sheets of the cover letter itself (portrait, 12 pt) — for its line in the inventory. */
+export function coverSheets(input: ReconciliationInput): number {
+  const text = coverText(input);
+  const w = CONTENT_WIDTH.portrait;
+  const line = (t: string, width = w) => ({ height: textLines(t, 12, width) * lineHeight(12) });
+  const blank1 = line('');
+  const addressee = 1 + textLines(input.tck?.address ?? '', 12, w / 2);
+  const head = input.letterhead;
+  // with the letterhead: it, then «Вих. № / від» beside «Керівнику …» with the address of the TCK;
+  // without it: the requisites (4 lines) beside the addressee, then «Вих. № / від»
+  const top = head?.enabled
+    ? [
+        { height: letterheadHeight(letterheadContent(input.org, head), head, w) },
+        { height: Math.max(2, addressee) * lineHeight(12) },
+      ]
+    : [{ height: Math.max(4, addressee) * lineHeight(12) }, blank1, line('Вих. №'), line('від')];
+  return estimatePages({
+    pageHeight: A4.height - 2 * 1134,
+    widths: [],
+    before: [
+      ...top,
+      blank1,
+      line('Щодо звірки облікових даних'),
+      blank1,
+      line(text.intro, w - 567),
+      ...text.people.map((t) => line(t, w - 567)),
+      line(COVER_CLOSING),
+      blank1,
+      line('Додатки:'),
+      ...text.attachmentLines.map((t) => line(t, w - 567)),
+      blank1,
+      blank1,
+      { height: lineHeight(12) + lineHeight(8) },
+      ...(input.responsible ? [blank1, blank1, { height: lineHeight(9) }] : []),
+    ],
+    header: [],
+    rows: [],
+    after: [],
+  });
 }
 
 // Personal military registration lists (Annex 5, ed. 2025)
@@ -527,62 +691,135 @@ export function listSubtitle(section: ListSection | null, org: Organization) {
 export const listTitle = (custom: string, extract: boolean) =>
   custom.trim() || (extract ? 'ВИТЯГ ІЗ СПИСКІВ' : 'СПИСКИ');
 
+/** The text area of a page of the lists (landscape A4 without the margins), twips. */
+const LIST_CONTENT = {
+  width: A4.height - LIST_MARGINS.left - LIST_MARGINS.right,
+  height: A4.width - LIST_MARGINS.top - LIST_MARGINS.bottom,
+};
+/** The size of the text of the rows of the lists and of their header, points. */
+const LIST_TEXT_SIZE = 8;
+const LIST_HEADER_SIZE = 7;
+/** The page number at the foot of a list: «Аркуш 2» (within the list — each list is an attachment of its own). */
+const LIST_FOOTER_SIZE = 9;
+
+/**
+ * How a sub-heading of a list looks by its level: one level — bold, as always; nested — the outer one bold and
+ * centred, a bit larger, the second bold, the third italic.
+ */
+export function listHeadingLook(level: number, depth: number): Pick<CellSpec, 'bold' | 'italics' | 'align' | 'size'> {
+  if (depth > 1 && level === 0) return { bold: true, align: 'center', size: LIST_TEXT_SIZE + 1 };
+  if (level >= 2) return { italics: true, size: LIST_TEXT_SIZE };
+  return { bold: true, size: LIST_TEXT_SIZE };
+}
+
+/**
+ * One list as it is printed: the heading lines, the table (the columns by the settings, numbered as in the form)
+ * and the signers — the same model for the document and for counting its sheets.
+ */
+function listModel(
+  part: ListDocumentSection | null,
+  input: Pick<ListsInput, 'extract' | 'letter' | 'date' | 'org' | 'tckName'>,
+) {
+  const columns = part?.layout.columns ?? [];
+  const indexes = columns.length ? formColumnNumbers(columns).map((n) => n - 1) : LIST_TITLES.map((_, i) => i);
+  const relative = indexes.map((i) => LIST_WIDTHS[i]);
+  const total = relative.reduce((a, b) => a + b, 0);
+  const widths = relative.map((w) => Math.floor((LIST_CONTENT.width * w) / total));
+  const header: CellSpec[][] = [
+    indexes.map((i) => ({ text: LIST_TITLES[i], size: LIST_HEADER_SIZE, align: 'center' as const })),
+    indexes.map((i) => ({ text: String(i + 1), size: LIST_HEADER_SIZE, align: 'center' as const })),
+  ];
+  const centered = new Set([0, 4]);
+  const size = LIST_TEXT_SIZE;
+  const body: CellSpec[][] = [];
+  const depth = part?.layout.groups[0]?.levels.length ?? 0;
+  let previous: string[] | null = null;
+  for (const group of part?.layout.groups ?? []) {
+    // nested sub-headings: every level that changes opens a heading of its own look
+    for (const level of openedLevels(group.levels, previous)) {
+      body.push([
+        { text: group.levels[level], colSpan: indexes.length, keepNext: true, ...listHeadingLook(level, depth) },
+      ]);
+    }
+    previous = group.levels;
+    for (const row of group.rows) {
+      body.push(
+        row.map((text, c) => ({ text, size, align: centered.has(indexes[c]) ? ('center' as const) : undefined })),
+      );
+    }
+  }
+  if (!body.length) body.push([{ text: 'Особи відсутні', colSpan: indexes.length, align: 'center', size }]);
+  const settings = part?.settings;
+  const heading: { text: string; opts: TextOpts }[] = [
+    ...(settings?.showOutgoing === false
+      ? []
+      : [
+          { text: `Вихідний номер   ${input.letter?.number ?? '__________'}`, opts: { size: 10 } },
+          { text: `Дата   ${input.letter ? `${formatUa(input.letter.date)} р.` : '__________'}`, opts: { size: 10 } },
+          { text: '', opts: {} },
+        ]),
+    { text: listTitle(settings?.title ?? '', input.extract), opts: { bold: true, align: 'center' } },
+    { text: settings?.subtitle.trim() || listSubtitle(part?.section ?? null, input.org), opts: { align: 'center' } },
+    // an extract for one TCK names it — the TCK sees at once the extract is about the people registered there
+    ...(input.extract && input.tckName
+      ? [{ text: `Адресат: ${input.tckName}`, opts: { align: 'center' as const } }]
+      : []),
+    { text: `станом на ${formatUa(input.date)} року`, opts: { align: 'center', spacingAfter: 160 } },
+  ];
+  const signers = part?.signers ?? [{ position: input.org.headPosition, name: input.org.headName }];
+  return { widths, header, body, heading, signers };
+}
+
+/** «Аркуш 2» at the foot of every page of a list (counted from 1 in every list). */
+function listFooter() {
+  const size = LIST_FOOTER_SIZE * 2;
+  return new Footer({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        children: [
+          new TextRun({ text: 'Аркуш ', size, font: FONT }),
+          new TextRun({ children: [PageNumber.CURRENT], size, font: FONT }),
+        ],
+      }),
+    ],
+  });
+}
+
 /**
  * Personal military registration lists laid out like sheets GN* of the Excel file: four separate lists
  * (officers; rank-and-file, sergeants and petty officers; women; conscripts — reservists together with
  * their composition), each on its own landscape page(s). The columns, the order of the rows, the sub-headings,
  * the heading and the signers — by the list settings of the legal entity (columns are numbered as in the form).
+ * The pages of every list are numbered from 1 at the foot: each list is an attachment of its own.
  */
 export async function buildLists(input: ListsInput): Promise<Buffer> {
-  const contentWidth = A4.height - LIST_MARGINS.left - LIST_MARGINS.right;
-  const size = 8;
+  const contentWidth = LIST_CONTENT.width;
   const sign = [Math.round(contentWidth * 0.3), Math.round(contentWidth * 0.2), Math.round(contentWidth * 0.3)] as [
     number,
     number,
     number,
   ];
 
-  const groupSection = (part: ListDocumentSection | null) => {
-    const columns = part?.layout.columns ?? [];
-    const indexes = columns.length ? formColumnNumbers(columns).map((n) => n - 1) : LIST_TITLES.map((_, i) => i);
-    const relative = indexes.map((i) => LIST_WIDTHS[i]);
-    const total = relative.reduce((a, b) => a + b, 0);
-    const widths = relative.map((w) => Math.floor((contentWidth * w) / total));
-    const header = [
-      indexes.map((i) => ({ text: LIST_TITLES[i], size: 7, align: 'center' as const })),
-      indexes.map((i) => ({ text: String(i + 1), align: 'center' as const })),
-    ];
-    const centered = new Set([0, 4]);
-    const body: CellSpec[][] = [];
-    for (const group of part?.layout.groups ?? []) {
-      if (group.title) body.push([{ text: group.title, bold: true, colSpan: indexes.length, size, keepNext: true }]);
-      for (const row of group.rows) {
-        body.push(
-          row.map((text, c) => ({ text, size, align: centered.has(indexes[c]) ? ('center' as const) : undefined })),
-        );
-      }
-    }
-    if (!body.length) body.push([{ text: 'Особи відсутні', colSpan: indexes.length, align: 'center', size }]);
-    const settings = part?.settings;
-    const signers = part?.signers ?? [{ position: input.org.headPosition, name: input.org.headName }];
-    return section(
+  const groupSection = (part: ListDocumentSection | null): ISectionOptions => {
+    const m = listModel(part, input);
+    const base = section(
       [
-        ...(settings?.showOutgoing === false
-          ? []
-          : [
-              p(`Вихідний номер   ${input.letter?.number ?? '__________'}`, { size: 10 }),
-              p(`Дата   ${input.letter ? `${formatUa(input.letter.date)} р.` : '__________'}`, { size: 10 }),
-              ...empty(1),
-            ]),
-        p(listTitle(settings?.title ?? '', input.extract), { bold: true, align: 'center' }),
-        p(settings?.subtitle.trim() || listSubtitle(part?.section ?? null, input.org), { align: 'center' }),
-        p(`станом на ${formatUa(input.date)} року`, { align: 'center', spacingAfter: 160 }),
-        table(header, body, widths, { size, headerSize: 7 }),
-        ...signers.flatMap((s) => [...empty(2), signature(s.position, s.name, sign)]),
+        ...m.heading.map((h) => p(h.text, h.opts)),
+        table(m.header, m.body, m.widths, { size: LIST_TEXT_SIZE, headerSize: LIST_HEADER_SIZE }),
+        ...m.signers.flatMap((s) => [...empty(2), signature(s.position, s.name, sign)]),
       ],
       true,
       LIST_MARGINS,
     );
+    return {
+      ...base,
+      properties: {
+        ...base.properties,
+        page: { ...base.properties?.page, pageNumbers: { start: 1 } },
+      },
+      footers: { default: listFooter() },
+    };
   };
 
   const sections = input.sections.filter((g) => g.layout.count);
@@ -590,6 +827,36 @@ export async function buildLists(input: ListsInput): Promise<Buffer> {
     sections.length ? sections.map((g) => groupSection(g)) : [groupSection(null)],
     input.extract ? 'Витяг зі списків' : 'Списки персонального військового обліку',
   );
+}
+
+/**
+ * The sheets every list of the built-in document takes (one-sided printing: a page is a sheet) — counted like
+ * Word lays it out, for the cover letter and the inventory instead of a blank for the pen.
+ */
+export function listSheets(input: ListsInput): Map<ListSection, number> {
+  const out = new Map<ListSection, number>();
+  for (const part of input.sections.filter((g) => g.layout.count)) {
+    const m = listModel(part, input);
+    const cells = (row: CellSpec[]) =>
+      row.map((c) => ({ text: c.text ?? '', size: c.size ?? LIST_TEXT_SIZE, colSpan: c.colSpan }));
+    const line = (text: string, size: number, spacingAfter = 0) => ({
+      height: textLines(text, size, LIST_CONTENT.width) * lineHeight(size) + spacingAfter,
+    });
+    // a signature: two empty lines, the line of the name and «(підпис)» under it
+    const signer = [line('', 12), line('', 12), { height: lineHeight(12) + lineHeight(8) }];
+    out.set(
+      part.section,
+      estimatePages({
+        pageHeight: LIST_CONTENT.height,
+        widths: m.widths,
+        before: m.heading.map((h) => line(h.text, h.opts.size ?? 12, h.opts.spacingAfter ?? 0)),
+        header: m.header.map(cells),
+        rows: m.body.map(cells),
+        after: m.signers.flatMap(() => signer),
+      }),
+    );
+  }
+  return out;
 }
 
 /**

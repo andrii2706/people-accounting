@@ -19,7 +19,13 @@ const apiMessage = (error: HttpErrorResponse): string => {
   return typeof m === 'string' ? m : '';
 };
 import { BILLING_DEBT, MODULE_NOT_CONNECTED } from '../../../platform/contracts/session';
-import { MODULE_BLOCKED_URL, MODULE_DENIED_URL } from '../constants/auth.constants';
+import {
+  ACCOUNTANT_HOME,
+  ACCOUNTANT_PROFILE,
+  MODULE_BLOCKED_URL,
+  MODULE_DENIED_URL,
+  PAYMENTS_ONLY,
+} from '../constants/auth.constants';
 
 /**
  * All requests go to `api/…` relative to <base href>: «/api/…» when the application has the domain to itself,
@@ -47,7 +53,12 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       }
       // temporary password not changed yet; the agreement; the plan / the payment
       const code = error.status === 403 ? (error.error as ApiError | null)?.code : undefined;
-      if (code === 'PASSWORD_CHANGE_REQUIRED') redirectOnce(router, '/profile');
+      if (code === 'PASSWORD_CHANGE_REQUIRED') {
+        const accountant = injector.get(AuthService).isAccountant();
+        redirectOnce(router, accountant ? ACCOUNTANT_PROFILE : '/profile');
+      }
+      // the accountant reached something other than the payments / the requisites — back to «Мої оплати»
+      if (code === PAYMENTS_ONLY) redirectOnce(router, ACCOUNTANT_HOME);
       // the account has other applications of the domain, not this one — to the portal, it lists them
       if (code === MODULE_NOT_CONNECTED) window.location.assign(MODULE_DENIED_URL);
       if (code === TERMS_REQUIRED) redirectOnce(router, '/account/terms');

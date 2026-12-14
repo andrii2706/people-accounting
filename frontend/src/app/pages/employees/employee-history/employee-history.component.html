@@ -1,0 +1,244 @@
+<a
+  [routerLink]="['/employees', id()]"
+  class="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
+  ><ui-icon name="arrowLeft" [size]="16" /> Картка працівника</a
+>
+
+<header class="mb-5 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">
+      {{ view()?.fullName || 'Збережені дані картки' }}
+    </h1>
+    <p class="mt-1 max-w-2xl text-sm text-muted">
+      Кожне збереження картки лишає повну версію. Тут видно, якими дані були на обрану дату, що саме
+      змінювалось, і можна повернути попередні дані.
+    </p>
+  </div>
+</header>
+
+<section class="card mb-5 p-4 sm:p-5" aria-labelledby="as-of-title">
+  <h2 id="as-of-title" class="mb-3 font-semibold">Показати дані станом на…</h2>
+  <form
+    class="flex flex-wrap items-start gap-3"
+    novalidate
+    (submit)="$event.preventDefault(); showAsOf()"
+  >
+    <div class="w-full sm:w-56">
+      <ui-date-input
+        [(value)]="pickedDate"
+        [invalid]="!!dateError()"
+        ariaLabel="Дата, станом на яку показати дані"
+        describedBy="as-of-hint"
+      />
+    </div>
+    <ui-button
+      variant="primary"
+      type="submit"
+      icon="calendar"
+      [disabled]="!pickedDate() || !!dateError()"
+    >
+      Показати
+    </ui-button>
+    @if (date() || version()) {
+      <ui-button variant="ghost" (click)="showToday()">Сьогоднішні дані</ui-button>
+    }
+  </form>
+  <p
+    id="as-of-hint"
+    class="mt-2 text-xs"
+    [class.text-danger]="!!dateError()"
+    [class.text-muted]="!dateError()"
+  >
+    {{ dateError() || 'Буде показано останню версію картки, що діяла на цю дату.' }}
+  </p>
+</section>
+
+<div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+  <div class="min-w-0" [attr.aria-busy]="card.isLoading()">
+    @if (view(); as v) {
+      <section
+        class="mb-5 rounded-xl border p-4 sm:p-5"
+        [class]="v.version.current ? 'border-line bg-sunken' : 'border-warning/40 bg-warning/10'"
+        role="status"
+        data-testid="version-banner"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p
+              class="flex items-center gap-2 font-semibold"
+              [class.text-warning]="!v.version.current"
+            >
+              <ui-icon [name]="v.version.current ? 'check' : 'clock'" [size]="18" />
+              {{ bannerTitle() }}
+            </p>
+            <p class="mt-1 text-sm text-muted">
+              Версія № {{ v.version.number }} · {{ v.version.sourceLabel.toLowerCase() }} ·
+              {{ author(v.version) }} · збережено {{ v.version.createdAt | uaDateTime }} · діє з
+              {{ v.version.effectiveDate | uaDate }}
+            </p>
+            @if (v.version.basis) {
+              <p class="mt-0.5 text-sm text-muted">Підстава: {{ v.version.basis }}</p>
+            }
+            @if (v.version.reason) {
+              <p class="mt-0.5 text-sm text-muted">
+                Причина повернення: {{ v.version.reason }}
+                @if (v.version.restoredFromNumber) {
+                  (дані з версії № {{ v.version.restoredFromNumber }})
+                }
+              </p>
+            }
+            <p class="mt-2 text-sm">
+              @if (v.version.current) {
+                Ці дані збігаються з поточною карткою.
+              } @else {
+                Від поточної картки відрізняється полів:
+                <b class="font-semibold">{{ v.differences }}</b>
+                — їх виділено нижче.
+              }
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            @if (canRestore()) {
+              <ui-button variant="primary" icon="refresh" (click)="restore()">
+                Повернути ці дані…
+              </ui-button>
+            }
+            <a uiButton="secondary" [routerLink]="['/employees', id()]">Поточна картка</a>
+          </div>
+        </div>
+      </section>
+
+      @if (v.changes.length) {
+        <section class="card mb-5" aria-labelledby="changes-title" data-testid="version-changes">
+          <header class="px-5 pt-4 pb-2">
+            <h2 id="changes-title" class="font-semibold">Що змінила ця версія: було → стало</h2>
+            <p class="mt-0.5 text-xs text-muted">Порівняно з версією № {{ v.previousNumber }}.</p>
+          </header>
+          <div class="overflow-x-auto">
+            <table class="table-base">
+              <thead>
+                <tr>
+                  <th class="w-1/4">Поле</th>
+                  <th>Було</th>
+                  <th>Стало</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of v.changes; track c.field) {
+                  <tr>
+                    <td class="font-medium">{{ c.label }}</td>
+                    <td class="whitespace-pre-line text-muted line-through decoration-muted/50">
+                      {{ c.from || '—' }}
+                    </td>
+                    <td class="whitespace-pre-line font-medium">{{ c.to || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-semibold">Картка в цій версії</h2>
+        @if (v.differences) {
+          <ui-segmented [options]="modes" [(value)]="mode" label="Що показувати" size="sm" />
+        }
+      </div>
+
+      @for (s of sections(); track s.title) {
+        <section class="card mb-4 overflow-hidden">
+          <h3 class="border-b border-line px-5 py-3 text-sm font-semibold">{{ s.title }}</h3>
+          <dl class="divide-y divide-line">
+            @for (r of s.rows; track r.field) {
+              <div
+                class="grid gap-1 px-5 py-2.5 text-sm sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:gap-4"
+                [class]="r.changed ? 'border-l-4 border-warning bg-warning/10 pl-4' : ''"
+                [attr.data-changed]="r.changed ? r.field : null"
+              >
+                <dt class="text-muted">{{ r.label }}</dt>
+                <dd class="min-w-0">
+                  <p class="whitespace-pre-line break-words" [class.font-medium]="r.changed">
+                    {{ r.value || '—' }}
+                  </p>
+                  @if (r.changed) {
+                    <p class="mt-1 whitespace-pre-line break-words text-xs text-muted">
+                      <span class="font-medium text-warning">Зараз у картці:</span>
+                      {{ r.current || 'не вказано' }}
+                    </p>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+      } @empty {
+        <p class="card px-5 py-4 text-sm text-muted">Відмінностей від поточної картки немає.</p>
+      }
+    } @else if (loadError()) {
+      <ui-alert heading="Дані не завантажено">{{ loadError() }}</ui-alert>
+    } @else {
+      <div class="card p-5"><ui-skeleton-list [rows]="6" /></div>
+    }
+  </div>
+
+  <aside class="card" aria-labelledby="versions-title" [attr.aria-busy]="versions.isLoading()">
+    <header class="px-5 pt-4 pb-2">
+      <h2 id="versions-title" class="font-semibold">Збережені версії</h2>
+      <p class="mt-0.5 text-xs text-muted">Найновіша — зверху. Версії не видаляються.</p>
+    </header>
+    @if (versions.value().length) {
+      <ul class="divide-y divide-line">
+        @for (item of versions.value(); track item.id) {
+          <li
+            class="flex items-start gap-2 px-5 py-3 text-sm"
+            [class.bg-brand-50]="isOpen(item)"
+            [attr.aria-current]="isOpen(item) ? 'true' : null"
+          >
+            <button
+              type="button"
+              class="min-w-0 flex-1 cursor-pointer rounded-md text-left focus-visible:outline-2 focus-visible:outline-brand-600"
+              (click)="openVersion(item)"
+            >
+              <span class="flex flex-wrap items-center gap-1.5">
+                <span class="font-medium tabular-nums">№ {{ item.number }}</span>
+                <ui-badge [tone]="tones[item.source]">{{ item.sourceLabel }}</ui-badge>
+                @if (item.current) {
+                  <ui-badge tone="ok">поточні дані</ui-badge>
+                }
+              </span>
+              <span class="mt-1 block text-xs text-muted">
+                {{ item.createdAt | uaDateTime }} · {{ author(item) }}
+              </span>
+              <span class="block text-xs text-muted">Діє з {{ item.effectiveDate | uaDate }}</span>
+              @if (item.changedFields.length) {
+                <span class="mt-1 block text-xs"
+                  >Змінено: {{ fieldsText(item.changedFields) }}</span
+                >
+              }
+              @if (item.reason) {
+                <span class="mt-1 block text-xs text-muted">Причина: {{ item.reason }}</span>
+              }
+            </button>
+            <ui-menu [actions]="versionActions(item)" [label]="'Дії: версія № ' + item.number" />
+          </li>
+        }
+      </ul>
+    } @else if (versions.isLoading()) {
+      <div class="p-5"><ui-skeleton-list [rows]="4" /></div>
+    } @else {
+      <ui-empty-state
+        icon="clock"
+        title="Версій ще немає"
+        text="Перша з’явиться після найближчого збереження картки."
+      />
+    }
+  </aside>
+</div>
+
+<app-restore-dialog
+  [card]="restoring()"
+  [open]="!!restoring()"
+  (closed)="restoring.set(null)"
+  (restored)="restored()"
+/>

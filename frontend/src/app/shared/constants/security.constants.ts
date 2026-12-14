@@ -8,6 +8,7 @@ export const SECURITY_KIND_GROUPS: { label: string; kinds: SecurityEventKind[] }
     kinds: ['MFA_ENABLED', 'MFA_DISABLED', 'MFA_RESET', 'MFA_RECOVERY_USED', 'MFA_CODES_RENEWED'],
   },
   { label: 'Дані', kinds: ['EXPORT_LIMIT', 'MASS_VIEW', 'UPLOAD_BLOCKED', 'HR_PUSH_DENIED'] },
+  { label: 'Сервісний доступ', kinds: ['SUPPORT_ACCESS'] },
 ];
 
 export const SECURITY_KIND_TEXT: Record<SecurityEventKind, string> = {
@@ -24,6 +25,7 @@ export const SECURITY_KIND_TEXT: Record<SecurityEventKind, string> = {
   MASS_VIEW: 'Переглянуто дуже багато карток',
   UPLOAD_BLOCKED: 'Заблоковано небезпечний файл',
   HR_PUSH_DENIED: 'Відхилено надсилання з 1С',
+  SUPPORT_ACCESS: 'Сервісний доступ головного адміністратора',
 };
 
 export const SECURITY_LEVEL_TEXT: Record<SecurityLevel, string> = {
@@ -34,8 +36,8 @@ export const SECURITY_LEVEL_TEXT: Record<SecurityLevel, string> = {
 
 export const SECURITY_LEVEL_CLASS: Record<SecurityLevel, string> = {
   INFO: 'bg-sunken text-muted',
-  WARN: 'bg-[#fdf9f2] text-warning',
-  CRITICAL: 'bg-[#fdf1ef] text-danger',
+  WARN: 'bg-warning/10 text-warning',
+  CRITICAL: 'bg-danger/10 text-danger',
 };
 
 /** The words of the details of an event. */
@@ -51,6 +53,8 @@ export const SECURITY_DETAIL_LABELS: Record<string, string> = {
   by: 'хто',
   left: 'залишилось кодів',
   repeats: 'повторів',
+  note: 'підстава',
+  until: 'до',
 };
 
 /** Why a file was refused — in words. */

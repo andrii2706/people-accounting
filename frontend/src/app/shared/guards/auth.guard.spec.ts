@@ -3,7 +3,16 @@ import { provideRouter, Router, type UrlTree } from '@angular/router';
 import type { AuthUser } from '../interfaces/auth.interface';
 import { AuthService } from '../services/auth.service';
 import { PLATFORM_ID } from '@angular/core';
-import { adminGuard, authGuard, guestGuard, moduleGuard, passwordChangeGuard } from './auth.guard';
+import {
+  accountantGuard,
+  adminGuard,
+  authGuard,
+  guestGuard,
+  managerGuard,
+  moduleGuard,
+  passwordChangeGuard,
+  staffGuard,
+} from './auth.guard';
 
 const user = (patch: Partial<AuthUser> = {}) =>
   ({
@@ -63,6 +72,42 @@ describe('auth guards', () => {
     const router = setup(user({ mustChangePassword: true }));
     expect(urlOf(await run(passwordChangeGuard, '/employees'), router)).toBe('/profile');
     expect(await run(passwordChangeGuard, '/profile')).toBe(true);
+  });
+});
+
+describe('бухгалтер (лише оплата й реквізити)', () => {
+  const accountant = () => user({ role: 'ACCOUNTANT', legalEntityId: 'le1' });
+
+  it('реєстр (меню, працівники, списки, друк) закрито — веде на «Мої оплати»', async () => {
+    const router = setup(accountant());
+    expect(urlOf(await run(accountantGuard, '/'), router)).toBe('/account/subscription');
+    expect(urlOf(await run(accountantGuard, '/employees'), router)).toBe('/account/subscription');
+  });
+
+  it('інших не зупиняє', async () => {
+    for (const role of ['HR', 'DIRECTOR', 'ENTITY_ADMIN', 'ADMIN'] as const) {
+      TestBed.resetTestingModule();
+      setup(user({ role, legalEntityId: 'le1' }));
+      expect(await run(accountantGuard)).toBe(true);
+    }
+  });
+
+  it('особистий кабінет (оплата) відкритий — бухгалтер не постачальник', async () => {
+    setup(accountant());
+    expect(await run(staffGuard, '/account/subscription')).toBe(true);
+  });
+
+  it('картка юрособи й користувачі — не для нього', async () => {
+    const router = setup(accountant());
+    expect(urlOf(await run(managerGuard, '/settings/users'), router)).toBe('/settings');
+  });
+
+  it('тимчасовий пароль — його профіль в особистому кабінеті', async () => {
+    const router = setup({ ...accountant(), mustChangePassword: true });
+    expect(urlOf(await run(passwordChangeGuard, '/account/subscription'), router)).toBe(
+      '/account/profile',
+    );
+    expect(await run(passwordChangeGuard, '/account/profile')).toBe(true);
   });
 });
 

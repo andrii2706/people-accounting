@@ -69,6 +69,13 @@ export const KYIV_DATETIME = new Intl.DateTimeFormat('uk-UA', {
   minute: '2-digit',
 });
 
+/** «14:35» in Kyiv time. */
+export const KYIV_TIME = new Intl.DateTimeFormat('uk-UA', {
+  timeZone: 'Europe/Kyiv',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 /** ISO date + days (negative — back). */
 export function addDaysIso(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);

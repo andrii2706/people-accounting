@@ -1,7 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import type { SelectOption } from '../../../shared/interfaces/ui.interface';
 import {
   SECURITY_KIND_GROUPS,
@@ -10,6 +7,7 @@ import {
   SECURITY_LEVEL_TEXT,
   SECURITY_PAGE_SIZE,
 } from '../../../shared/constants/security.constants';
+import { SECURITY_TABLE_HEADERS } from '../../../shared/constants/settings-table.constants';
 import type {
   ExportTrace,
   SecurityEventKind,
@@ -20,6 +18,13 @@ import { AuthService } from '../../../shared/services/auth.service';
 import { SecurityService } from '../../../shared/services/security.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { securityDetails, sha256Hex } from '../../../shared/utils/security.utils';
+import {
+  UiButtonComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiSkeletonListComponent,
+} from '@mr/ui';
 
 /**
  * Settings → «Безпека»: what looked like a break-in or a leak (with the letters that went out about it),
@@ -28,7 +33,14 @@ import { securityDetails, sha256Hex } from '../../../shared/utils/security.utils
 @Component({
   selector: 'app-security',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, IconComponent, SelectComponent, UaDateTimePipe],
+  imports: [
+    UiSkeletonListComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
+    UiSelectComponent,
+    UaDateTimePipe,
+    UiButtonComponent,
+  ],
   templateUrl: './security.component.html',
 })
 export class SecurityComponent {
@@ -43,6 +55,7 @@ export class SecurityComponent {
   protected readonly levelText = SECURITY_LEVEL_TEXT;
   protected readonly levelClass = SECURITY_LEVEL_CLASS;
   protected readonly details = securityDetails;
+  protected readonly cols = SECURITY_TABLE_HEADERS;
 
   protected readonly kind = signal<SecurityEventKind | ''>('');
   protected readonly page = signal(1);

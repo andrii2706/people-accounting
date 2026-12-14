@@ -3,6 +3,7 @@ import {
   extractsResolver,
   listsPageResolver,
   operationalReportResolver,
+  vtoReportResolver,
 } from './resolvers/report.resolvers';
 
 /** Feature module "Reports": lists (Annex 5), extracts for the TCKs and operational report (Annex 12). */
@@ -29,5 +30,12 @@ export const REPORTS_ROUTES: Routes = [
     runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     loadComponent: () =>
       import('./operational/operational.component').then((m) => m.OperationalComponent),
+  },
+  {
+    path: 'vto',
+    title: 'Відомість ВТО · Військовий облік',
+    resolve: { report: vtoReportResolver },
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+    loadComponent: () => import('./vto/vto-report.component').then((m) => m.VtoReportComponent),
   },
 ];

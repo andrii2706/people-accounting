@@ -15,6 +15,7 @@ export const SECURITY_POLICIES: Record<SecurityEventKind, SecurityPolicy> = {
   MASS_VIEW: { level: 'WARN', toUser: false, toManagers: true, quietMinutes: 60, merge: true },
   UPLOAD_BLOCKED: { level: 'CRITICAL', toUser: false, toManagers: true, quietMinutes: 30, merge: false },
   HR_PUSH_DENIED: { level: 'WARN', toUser: false, toManagers: true, quietMinutes: 60, merge: true },
+  SUPPORT_ACCESS: { level: 'WARN', toUser: false, toManagers: true, quietMinutes: 0, merge: false },
 };
 
 /** The line in the journal and the subject of the letter. */
@@ -32,6 +33,7 @@ export const SECURITY_TITLES: Record<SecurityEventKind, string> = {
   MASS_VIEW: 'Переглянуто дуже багато карток',
   UPLOAD_BLOCKED: 'Заблоковано небезпечний файл',
   HR_PUSH_DENIED: 'Відхилено надсилання з 1С',
+  SUPPORT_ACCESS: 'Сервісний доступ головного адміністратора',
 };
 
 /** What the person should do — the last paragraph of the letter. */
@@ -52,6 +54,8 @@ export const SECURITY_ADVICE: Partial<Record<SecurityEventKind, string>> = {
   MASS_VIEW: 'Обліковий запис переглядає картки швидше, ніж зазвичай буває в роботі. Перевірте, чи це законна робота.',
   UPLOAD_BLOCKED:
     'Файл містив макрос, скрипт або програму й не був прийнятий. Перевірте комп’ютер, з якого його завантажили, антивірусом.',
+  SUPPORT_ACCESS:
+    'Головний адміністратор системи відкрив дані вашої юрособи: лише перегляд, не довше години. Підстава — у «Журналі безпеки». Якщо ви не зверталися по допомогу — повідомте постачальника системи.',
   HR_PUSH_DENIED: 'Якщо адреса чужа — відкличте ключ 1С і видайте новий (Налаштування → юрособа → «Інтеграція з 1С»).',
 };
 

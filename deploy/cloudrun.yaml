@@ -1,0 +1,180 @@
+# Cloud Run «oblik»: one service, its containers talk over localhost — exactly as in docker compose.
+#   gateway — nginx of «Військовий облік» (ingress, :8080): /oblik/api/… → the API, the rest of /oblik/ → the pages
+#   web     — the pages (Angular SSR, :4000), built with --base-href /oblik/
+#   api     — the API (:3000)
+#   sql     — the Cloud SQL Auth Proxy: the database for the API at 127.0.0.1:5432 (IAM + TLS to Cloud SQL)
+# Only the load balancer reaches it (ingress); Cloud Armor stands in front. The placeholders (ENV_NAME, APP_DOMAIN, …) are filled in by
+# .github/workflows/deploy-platform.yml (envsubst) from the variables of the GitHub environment — no secret here: the
+# keys are read by Cloud Run from Secret Manager.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: oblik
+  labels:
+    platform: oblik
+    env: ${ENV_NAME}
+  annotations:
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+    # the load balancer carries no Google token: the service is closed by the ingress above, not by IAM
+    run.googleapis.com/invoker-iam-disabled: 'true'
+spec:
+  template:
+    metadata:
+      labels:
+        platform: oblik
+        env: ${ENV_NAME}
+        commit: ${COMMIT}
+      annotations:
+        autoscaling.knative.dev/minScale: '${MIN_INSTANCES}'
+        autoscaling.knative.dev/maxScale: '${MAX_INSTANCES}'
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/startup-cpu-boost: 'true'
+        run.googleapis.com/container-dependencies: '{"gateway":["web","api"],"web":["api"],"api":["sql"]}'
+    spec:
+      serviceAccountName: ${RUN_SA}
+      containerConcurrency: 80
+      timeoutSeconds: 120
+      containers:
+        - name: gateway
+          image: ${IMAGE_GATEWAY}
+          ports:
+            - name: http1
+              containerPort: 8080
+          env:
+            - name: OBLIK_WEB
+              value: 127.0.0.1:4000
+            - name: OBLIK_API
+              value: 127.0.0.1:3000
+          resources:
+            limits:
+              cpu: '1'
+              memory: 256Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 30
+
+        - name: web
+          image: ${IMAGE_WEB}
+          env:
+            # the pages ask the API next to them, not the load balancer
+            - name: API_INTERNAL_URL
+              value: http://127.0.0.1:3000
+            - name: NG_ALLOWED_HOSTS
+              value: ${APP_DOMAIN}
+            - name: TRUST_PROXY_HOPS
+              value: '${TRUST_PROXY_HOPS}'
+            # the frame of the signing widget (IIT)
+            - name: CSP_FRAME_SRC
+              value: https://eu.iit.com.ua
+          resources:
+            limits:
+              cpu: '1'
+              memory: 512Mi
+          startupProbe:
+            tcpSocket:
+              port: 4000
+            periodSeconds: 2
+            failureThreshold: 60
+
+        - name: api
+          image: ${IMAGE_API}
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: APP_ORIGIN
+              value: https://${APP_DOMAIN}
+            # the load balancer → Cloud Run → the nginx of the module (docs/PLATFORM-DEPLOY.md, «Адреса клієнта»)
+            - name: TRUST_PROXY_HOPS
+              value: '${TRUST_PROXY_HOPS}'
+            # the migrations run as a Cloud Run Job before the new revision gets the traffic
+            - name: DB_MIGRATIONS_RUN
+              value: 'false'
+            - name: APP_URL
+              value: https://${APP_DOMAIN}/oblik
+            - name: COOKIE_SECURE
+              value: 'true'
+            - name: SWAGGER
+              value: 'false'
+            # the signed documents: write-once bucket
+            - name: STORAGE_DRIVER
+              value: gcs
+            - name: STORAGE_BUCKET
+              value: ${GCP_BUCKET}
+            - name: ADMIN_EMAIL
+              value: ${ADMIN_EMAIL}
+            # the statement of the bank: Cloud Scheduler on working days at 9:00 and 17:00 (the deploy creates it)
+            - name: BANK_TICK
+              value: external
+            - name: BANK_PROVIDER
+              value: '${BANK_PROVIDER}'
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: OBLIK_DATABASE_URL_TCP
+                  key: latest
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: JWT_SECRET
+                  key: latest
+            - name: DATA_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: DATA_ENCRYPTION_KEY
+                  key: latest
+            - name: BLIND_INDEX_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: BLIND_INDEX_KEY
+                  key: latest
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ADMIN_PASSWORD
+                  key: latest
+            - name: BANK_TICK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: OBLIK_BANK_TICK_TOKEN
+                  key: latest
+            # the entrance from the portal: its ticket key, pinned (a hacked portal cannot hand over its own)
+            - name: PORTAL_TICKET_JWKS
+              valueFrom:
+                secretKeyRef:
+                  name: PORTAL_TICKET_JWKS
+                  key: latest
+          resources:
+            limits:
+              cpu: '1'
+              memory: 1Gi
+          startupProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 2
+            failureThreshold: 60
+
+        - name: sql
+          image: ${SQL_PROXY_IMAGE}
+          args:
+            - --port=5432
+            - --health-check
+            - --http-address=0.0.0.0
+            - --http-port=9090
+            - --structured-logs
+            - ${SQL_INSTANCE}
+          resources:
+            limits:
+              cpu: '0.5'
+              memory: 256Mi
+          startupProbe:
+            httpGet:
+              path: /startup
+              port: 9090
+            periodSeconds: 1
+            failureThreshold: 30
+  traffic:
+    - percent: 100
+      latestRevision: true

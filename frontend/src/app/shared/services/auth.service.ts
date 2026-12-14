@@ -1,8 +1,10 @@
-import { ENTITY_MANAGER_ROLES, ROLE_LABELS } from '../constants/auth.constants';
+import { ENTITY_MANAGER_ROLES, PORTAL_HOME, ROLE_LABELS } from '../constants/auth.constants';
 import { HttpClient } from '@angular/common/http';
+import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { UiActivityService, uiIdlePortalUrl } from '@mr/ui';
 import type {
   AuthUser,
   LogoutOptions,
@@ -22,6 +24,9 @@ import {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
+  /** The cover «Повертаємо на портал…» while the portal loads. */
+  private readonly activity = inject(UiActivityService);
 
   private readonly _user = signal<AuthUser | null>(null);
   private readonly _checked = signal(false);
@@ -31,17 +36,27 @@ export class AuthService {
 
   readonly user = this._user.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null);
+  /**
+   * Came in from the portal (its tile or switcher) — the portal and the other modules are offered in the menu.
+   * Signed in on the page of this module (it is sold on its own as well) — this module only.
+   */
+  readonly fromPortal = computed(() => this._user()?.via === 'portal');
   /** The main administrator: all legal entities, system settings. */
   readonly isAdmin = computed(() => this._user()?.role === 'ADMIN');
   readonly isDirector = computed(() => this._user()?.role === 'DIRECTOR');
+  /**
+   * The accountant of a legal entity: its payments, its general requisites and his own profile — the pages of the
+   * account area only, never the menu of the registration (the server answers 403 to everything else).
+   */
+  readonly isAccountant = computed(() => this._user()?.role === 'ACCOUNTANT');
   /** Runs a legal entity: its card, the access of its people, its accounts. */
   readonly isEntityManager = computed(() =>
     ENTITY_MANAGER_ROLES.includes(this._user()?.role ?? 'HR'),
   );
-  /** Every staff role works with the registration data of its legal entity. */
+  /** Every staff role works with the registration data of its legal entity (not the accountant, not the vendor). */
   readonly canEdit = computed(() => {
     const role = this._user()?.role;
-    return !!role && role !== 'VENDOR';
+    return !!role && role !== 'VENDOR' && role !== 'ACCOUNTANT';
   });
   /** Not bound to a legal entity yet: the director adds his, the others wait for the main administrator. */
   readonly needsEntity = computed(() => {
@@ -188,10 +203,35 @@ export class AuthService {
     this._user.set(null);
   }
 
-  /** `reason: 'idle'` — signed out after inactivity: the login page explains it and returns to `returnUrl`. */
-  async logout(opts: LogoutOptions = {}): Promise<void> {
+  /**
+   * 10 minutes without activity. Came in from the portal (the module behind /oblik/) — back to the portal, not to a
+   * sign-in: it tells why and, after a new sign-in if its session is over too, returns to this very page. Signed in
+   * on the page of this module, or the module alone on a domain — its sign-in page with the same explanation.
+   */
+  async idleLogout(): Promise<void> {
+    const fromPortal = this.fromPortal();
     await firstValueFrom(this.http.post<void>('api/auth/logout', {})).catch(() => undefined);
     this._user.set(null);
+    const location = this.document.location;
+    if (fromPortal && this.document.baseURI.endsWith('/oblik/')) {
+      location.replace(uiIdlePortalUrl('oblik', location.pathname + location.search));
+      return;
+    }
+    const returnUrl = this.router.url !== '/' ? this.router.url : undefined;
+    await this.router.navigate(['/login'], { queryParams: { reason: 'idle', returnUrl } });
+  }
+
+  /** `reason: 'idle'` — signed out after inactivity: the login page explains it and returns to `returnUrl`. */
+  async logout(opts: LogoutOptions = {}): Promise<void> {
+    const fromPortal = this.fromPortal();
+    await firstValueFrom(this.http.post<void>('api/auth/logout', {})).catch(() => undefined);
+    this._user.set(null);
+    // came in from the portal (the module behind /oblik/) — back to the portal, still signed in there
+    if (fromPortal && this.document.baseURI.endsWith('/oblik/')) {
+      this.activity.leave('Портал', 'portal');
+      this.document.location.assign(PORTAL_HOME);
+      return;
+    }
     const returnUrl = opts.returnUrl && opts.returnUrl !== '/' ? opts.returnUrl : undefined;
     await this.router.navigate(['/login'], {
       queryParams: opts.reason ? { reason: opts.reason, returnUrl } : {},

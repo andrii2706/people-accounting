@@ -19,7 +19,7 @@ import { EmployeeEducation } from './employee-education.entity.js';
 import { EmployeePosition } from './employee-position.entity.js';
 import { FamilyMember } from './family-member.entity.js';
 import { MilitaryDocument } from './military-document.entity.js';
-import type { MaritalStatus } from '../../shared/interfaces/dictionary.interface.js';
+import type { CompositionKey, MaritalStatus } from '../../shared/interfaces/dictionary.interface.js';
 
 /**
  * Employee card. Corresponds to one sheet 01–21 of the Excel file,
@@ -169,6 +169,13 @@ export class Employee {
   @Column({ type: 'date', nullable: true })
   dismissalOrderDate: string | null;
 
+  /**
+   * «Водій (оператор, машиніст)»: works on a vehicle or a machine — counted in the statement of the military
+   * transport duty (ВТО). Never a reason for a notice to the TCK.
+   */
+  @Column({ type: 'boolean', default: false })
+  isDriver: boolean;
+
   @Column({ type: 'boolean', default: true })
   militaryRegistered: boolean;
 
@@ -176,9 +183,20 @@ export class Employee {
   @Column({ type: 'text', default: '', transformer: encrypted })
   registryNumber: string;
 
-  /** Rank code 0–22 (0 — conscript). */
+  /**
+   * Rank code: 0–22 — the current ranks (0 — conscript), negative — the old titles and «Інше звання»
+   * (military/ranks.ts).
+   */
   @Column({ type: 'int', nullable: true })
   rankCode: number | null;
+
+  /** «Інше звання»: the title as written in the document; null for any other rank. */
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  rankCustom: string | null;
+
+  /** «Інше звання»: its composition — the rules (officer, VOS, age limit) follow it; null for any other rank. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  rankCustomComposition: CompositionKey | null;
 
   /** Navy ranks. */
   @Column({ type: 'boolean', default: false })

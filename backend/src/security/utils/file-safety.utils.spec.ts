@@ -44,6 +44,15 @@ describe('inspectUpload — what is accepted', () => {
     expect(await inspectUpload(Buffer.from('MIIB+abc/=='), 'a.p7s', 'signature')).toBeNull();
   });
 
+  it('a proof of sending: a PDF scan or a JPG / PNG photo', async () => {
+    const jpg = Buffer.from('ffd8ffe000104a464946' + '00'.repeat(20), 'hex');
+    const png = Buffer.from('89504e470d0a1a0a' + '00'.repeat(20), 'hex');
+    expect(await inspectUpload(Buffer.from('%PDF-1.7\n<< /Type /Page >>'), 'скан.pdf', 'proof')).toBeNull();
+    expect(await inspectUpload(jpg, 'фото.JPG', 'proof')).toBeNull();
+    expect(await inspectUpload(jpg, 'фото.jpeg', 'proof')).toBeNull();
+    expect(await inspectUpload(png, 'знімок.png', 'proof')).toBeNull();
+  });
+
   it('a template on the local disk is fine', async () => {
     const rels =
       '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="file:///C:\\Users\\hr\\Templates\\Лист.dotx" TargetMode="External"/></Relationships>';
@@ -187,6 +196,18 @@ describe('inspectUpload — what is refused', () => {
       reason: 'TYPE_MISMATCH',
     });
     expect(await inspectUpload(Buffer.alloc(0), 'a.csv', 'table')).toMatchObject({ reason: 'EMPTY' });
+    const png = Buffer.from('89504e470d0a1a0a' + '00'.repeat(20), 'hex');
+    expect(await inspectUpload(png, 'скан.pdf', 'proof')).toMatchObject({ reason: 'TYPE_MISMATCH', dangerous: false });
+    expect(await inspectUpload(await docx(), 'скан.docx', 'proof')).toMatchObject({ reason: 'TYPE_MISMATCH' });
+    expect(await inspectUpload(Buffer.from('hello'), 'a.jpg', 'proof')).toMatchObject({ reason: 'TYPE_MISMATCH' });
+  });
+
+  it('a proof with a script inside is refused with an alarm', async () => {
+    const jpg = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.from('<script>alert(1)</script>')]);
+    expect(await inspectUpload(jpg, 'a.jpg', 'proof')).toMatchObject({ reason: 'SCRIPT', dangerous: true });
+    expect(await inspectUpload(Buffer.from('%PDF-1.4 /JavaScript (x)'), 'a.pdf', 'proof')).toMatchObject({
+      dangerous: true,
+    });
   });
 });
 
@@ -214,5 +235,7 @@ describe('pdfDanger / sniff', () => {
     expect(sniff(Buffer.from('PK\x03\x04'))).toBe('zip');
     expect(sniff(Buffer.from('%PDF-'))).toBe('pdf');
     expect(sniff(Buffer.from('a,b\n'))).toBe('text');
+    expect(sniff(Buffer.from('ffd8ffe0', 'hex'))).toBe('jpeg');
+    expect(sniff(Buffer.from('89504e470d0a1a0a', 'hex'))).toBe('png');
   });
 });

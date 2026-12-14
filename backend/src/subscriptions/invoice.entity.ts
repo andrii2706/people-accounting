@@ -69,6 +69,18 @@ export class Invoice {
   @Column({ type: 'date', nullable: true })
   paidAt: IsoDate | null;
 
+  /** bank — recognised in the statement of the bank; manual — marked by the vendor. */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  paidHow: 'bank' | 'manual' | null;
+
+  /** The payment of the statement that paid it. */
+  @Column({ type: 'uuid', nullable: true })
+  bankTransactionId: string | null;
+
+  /** Last sent by mail (with the .docx). */
+  @Column({ type: 'timestamptz', nullable: true })
+  sentAt: Date | null;
+
   @Column({ type: 'jsonb' })
   seller: SellerDetails;
 

@@ -1,0 +1,50 @@
+<ui-modal [open]="open()" heading="Зареєструвати лист з відомістю ВТО" (closed)="closed.emit()">
+  <form
+    id="vto-letter-form"
+    class="grid gap-4 py-2 sm:grid-cols-2"
+    novalidate
+    (submit)="register($event)"
+  >
+    <ui-form-field label="Дата листа" [required]="true" [field]="form.date">
+      <ui-date-input [formField]="form.date" ariaLabel="Дата листа" />
+    </ui-form-field>
+    <ui-form-field
+      label="Номер"
+      hint="Порожньо — наступний у журналі вихідних"
+      [field]="form.number"
+    >
+      <input
+        class="input font-mono"
+        autocomplete="off"
+        aria-label="Номер листа"
+        [formField]="form.number"
+      />
+    </ui-form-field>
+  </form>
+  <div class="mt-2 card p-4 text-sm">
+    <p class="font-semibold">Що піде у відомість на {{ display(reportDate()) }}</p>
+    <p class="mt-2 text-muted">
+      Транспорт і техніка: <b>{{ snapshot().vehicles.length }}</b> од.
+    </p>
+    <p class="text-muted">
+      Водіїв усього: <b>{{ snapshot().driversTotal }}</b
+      >, з них військовозобов’язаних: <b>{{ snapshot().driversLiable }}</b>
+    </p>
+    <p class="text-muted">Адресат: {{ snapshot().tckName || '—' }}</p>
+    @for (w of warnings(); track w.code) {
+      <p class="mt-2 text-warning">{{ w.message }}</p>
+    }
+  </div>
+  <div modal-footer>
+    <ui-button (click)="closed.emit()">Скасувати</ui-button>
+    <ui-button
+      variant="primary"
+      type="submit"
+      form="vto-letter-form"
+      [busy]="saving()"
+      [disabled]="saving()"
+    >
+      Зареєструвати лист
+    </ui-button>
+  </div>
+</ui-modal>

@@ -10,19 +10,25 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Response } from 'express';
 import type { Repository } from 'typeorm';
 import { SessionService } from '../../auth/session.service.js';
-import { modulesOf, toAuthUser } from '../../auth/utils/auth.utils.js';
+import { modulesOf, sessionUser, toAuthUser } from '../../auth/utils/auth.utils.js';
 import { MODULE_NOT_CONNECTED } from '../../platform/contracts/session.js';
 import { BILLING_BLOCKED_MESSAGE, BILLING_DEBT_CODE } from '../../billing/billing.constants.js';
 import { BillingService } from '../../billing/billing.service.js';
 import { blockedMessage } from '../../billing/utils/billing.utils.js';
 import { OfferGateService } from '../../subscriptions/offer-gate.service.js';
 import { SubscriptionGateService } from '../../subscriptions/subscription-gate.service.js';
-import { PLAN_REQUIRED, SUBSCRIPTION_EXPIRED, TERMS_REQUIRED } from '../../subscriptions/subscriptions.constants.js';
+import {
+  PLAN_REQUIRED,
+  SUBSCRIPTION_EXPIRED,
+  SUBSCRIPTION_MANAGERS,
+  TERMS_REQUIRED,
+} from '../../subscriptions/subscriptions.constants.js';
 import { loadEnv } from '../../config/env.js';
 import { passwordExpiresAt } from '../utils/password-policy.utils.js';
 import { User } from '../../users/user.entity.js';
 import type { MaybeAuthenticatedRequest, UserRole } from '../../shared/interfaces/auth.interface.js';
 import {
+  ALLOW_ACCOUNTANT,
   IDENTITY_ROUTE,
   ALLOW_PENDING_PASSWORD,
   ALLOW_PENDING_TERMS,
@@ -32,7 +38,11 @@ import {
   IS_PUBLIC,
   NO_LEGAL_ENTITY,
   PASSWORD_CHANGE_REQUIRED,
+  PAYMENTS_ONLY,
+  PAYMENTS_ONLY_MESSAGE,
+  READ_METHODS,
   ROLES,
+  SUPPORT_READ_ONLY,
 } from '../constants/auth.constants.js';
 
 /**
@@ -88,7 +98,14 @@ export class AuthGuard implements CanActivate {
       await this.users.update(user.id, { mustChangePassword: true });
       user.mustChangePassword = true;
     }
-    req.user = toAuthUser(user, await this.offers.accepted(user));
+    const current = sessionUser(toAuthUser(user, await this.offers.accepted(user)), payload);
+    if (!current) {
+      this.sessions.clear(res);
+      throw new UnauthorizedException('Сервісний доступ завершився, увійдіть знову');
+    }
+    req.user = current;
+    // a support access of the main administrator: one company, read-only (the reason is in its journal)
+    if (current.support && !READ_METHODS.includes(req.method)) throw new ForbiddenException(SUPPORT_READ_ONLY);
 
     // «Військовий облік» is one application of the domain: an account without it (only «Кадровий облік») is let
     // in only to the sign-in service (/api/auth/*)
@@ -123,6 +140,12 @@ export class AuthGuard implements CanActivate {
       throw new ForbiddenException('Обліковий запис постачальника має доступ лише до сторінки оплати');
     }
 
+    // the accountant of a legal entity: its payments, its general requisites and his own profile — an allow-list
+    // of routes (@AllowAccountant), never the employees, lists, letters, reports or anything else about people
+    if (user.role === 'ACCOUNTANT' && !allows(ALLOW_ACCOUNTANT)) {
+      throw new ForbiddenException({ statusCode: 403, code: PAYMENTS_ONLY, message: PAYMENTS_ONLY_MESSAGE });
+    }
+
     // everyone except the main administrator (and the vendor, who sees no legal entity data) works inside
     // one legal entity; without it — only the profile and (the director) adding his legal entity
     if (
@@ -148,10 +171,9 @@ export class AuthGuard implements CanActivate {
         throw new ForbiddenException({
           statusCode: 403,
           code: PLAN_REQUIRED,
-          message:
-            user.role === 'HR'
-              ? 'Керівник ще не обрав тариф — зверніться до нього'
-              : 'Оберіть тариф, щоб почати роботу',
+          message: SUBSCRIPTION_MANAGERS.includes(user.role)
+            ? 'Оберіть тариф, щоб почати роботу'
+            : 'Керівник ще не обрав тариф — зверніться до нього',
         });
       }
       if (gate === 'EXPIRED') {
@@ -176,11 +198,15 @@ export class AuthGuard implements CanActivate {
       }
     }
 
+    // the role the session works with (a support access — the administrator of one company, not the main one)
     const roles = this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES, targets);
-    if (roles?.length && !roles.includes(user.role)) throw new ForbiddenException('Недостатньо прав');
+    if (roles?.length && !roles.includes(current.role)) throw new ForbiddenException('Недостатньо прав');
 
-    // sliding idle timeout
-    if (this.sessions.shouldRefresh(payload)) await this.sessions.issue(res, user, payload.sst);
+    // sliding idle timeout (a support access — never past its end)
+    if (this.sessions.shouldRefresh(payload)) {
+      const subject = current.support ? { ...user, legalEntityId: current.support.legalEntityId } : user;
+      await this.sessions.issue(res, subject, payload.sst, payload.via, payload.sup ?? null, payload.lim ?? null);
+    }
     return true;
   }
 }

@@ -434,7 +434,7 @@ export class UsersService {
     });
     // local development without a mailbox: the password is only in the server log
     if (!mailSent && !this.env.isProduction) {
-      this.logger.warn(`[розробка] пошту не налаштовано — тимчасовий пароль для ${email}: ${temporaryPassword}`);
+      this.logger.warn(`[development] mail is not configured — temporary password for ${email}: ${temporaryPassword}`);
     }
     return user;
   }

@@ -28,7 +28,7 @@ async function seed() {
       await tckRepo.save(tckRepo.create(t));
       added++;
     }
-    console.log(`ТЦК: ${await tckRepo.count()} (додано: ${added})`);
+    console.log(`TCKs: ${await tckRepo.count()} (added: ${added})`);
 
     const entities = app.get(LegalEntitiesService);
     if (!(await entities.list()).length) {
@@ -68,7 +68,7 @@ async function seed() {
     const tck = (prefix: string) => tcks.find((t) => t.name.startsWith(prefix))!.id;
     const employees = app.get(EmployeesService);
     if ((await employees.list({ status: 'all' })).total > 0) {
-      console.log('Працівники вже є — демо-дані пропущено');
+      console.log('Employees already exist — demo data skipped');
       return;
     }
 
@@ -294,7 +294,7 @@ async function seed() {
       },
       actor,
     );
-    console.log(`Демо-працівників: ${created.length}`);
+    console.log(`Demo employees: ${created.length}`);
   } finally {
     await app.close();
   }

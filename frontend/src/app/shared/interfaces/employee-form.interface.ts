@@ -89,11 +89,16 @@ export interface EmployeeFormModel {
   militaryRegistered: boolean;
   registryNumber: string;
   rankCode: string;
+  /** «Інше звання»: the title as written in the document. */
+  rankCustom: string;
+  /** «Інше звання»: its composition (CompositionKey) or ''. */
+  rankCustomComposition: string;
   navy: boolean;
   vos: string;
   trainingProfile: string;
   accountingCategory: string;
   servedInArmy: boolean;
+  isDriver: boolean;
   militaryDocuments: MilitaryDocumentForm[];
   tckId: string;
   /** The legal entity (employer); '' — the server takes the only one. */

@@ -1,6 +1,11 @@
 import { EMPTY_LEGAL_ENTITY } from '../constants/legal-entity.constants';
-import { legalEntitiesCount, legalEntityBody, legalEntityToForm } from './legal-entity.utils';
-import type { LegalEntity } from '../interfaces/legal-entity.interface';
+import {
+  entityInfoRows,
+  legalEntitiesCount,
+  legalEntityBody,
+  legalEntityToForm,
+} from './legal-entity.utils';
+import type { LegalEntity, LegalEntityInfo } from '../interfaces/legal-entity.interface';
 
 describe('legalEntityBody', () => {
   it('квота: відсоток числом, порожні дати документа — null', () => {
@@ -40,5 +45,39 @@ describe('кількість юросіб (бачить лише головни�
     expect(legalEntitiesCount(5)).toBe('5 юридичних осіб');
     expect(legalEntitiesCount(12)).toBe('12 юридичних осіб');
     expect(legalEntitiesCount(22)).toBe('22 юридичні особи');
+  });
+});
+
+describe('entityInfoRows — «Юридична особа» бухгалтера', () => {
+  const info: LegalEntityInfo = {
+    id: 'le1',
+    fullName: 'Товариство з обмеженою відповідальністю «Приклад»',
+    shortName: 'ТОВ «Приклад»',
+    edrpou: '40000003',
+    address: 'м. Тестове, вул. Уявна, 1',
+    postalCode: '01001',
+    phone: '+380440000000',
+    email: '',
+    headPosition: 'Директор',
+    headName: 'Вигаданий Директор Тестович',
+    billingRequired: true,
+  };
+
+  it('реквізити, адреса з індексом, керівник: посада — ПІБ', () => {
+    const rows = entityInfoRows(info);
+    expect(rows.map((r) => r.label)).toEqual([
+      'Повна назва',
+      'Скорочена назва',
+      'Код ЄДРПОУ',
+      'Адреса',
+      'Телефон',
+      'Email',
+      'Керівник',
+    ]);
+    expect(rows.find((r) => r.label === 'Адреса')?.value).toBe('01001, м. Тестове, вул. Уявна, 1');
+    expect(rows.find((r) => r.label === 'Керівник')?.value).toBe(
+      'Директор — Вигаданий Директор Тестович',
+    );
+    expect(rows.find((r) => r.label === 'Email')?.value).toBe('');
   });
 });

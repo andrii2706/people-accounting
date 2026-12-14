@@ -12,8 +12,6 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
-import { ActionsMenuComponent } from '../../../shared/components/actions-menu/actions-menu.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import type {
   EmployeeList,
@@ -37,10 +35,22 @@ import {
   hasDanger,
   isDismissed,
   initials,
+  dismissalNoticeText,
   matchesView,
   statusBadges,
   warningCount,
 } from '../../../shared/utils/employee-list.utils';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiIconComponent,
+  UiMenuComponent,
+  UiToastService,
+} from '@mr/ui';
+import { LettersService } from '../../../shared/services/letters.service';
+import { FileDownloadService } from '../../../shared/services/file-download.service';
+import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
+import { lettersCreatedMessage } from '../../../shared/utils/notice-letter.utils';
 
 /**
  * Employee list. Data comes from employeeListResolver (everyone, dismissed included); the search, group and
@@ -52,12 +62,14 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
-    IconComponent,
-    ActionsMenuComponent,
+    UiIconComponent,
+    UiMenuComponent,
     UaDatePipe,
     EmployeePreviewComponent,
     InViewDirective,
     LegalEntityFilterComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './employee-list.component.html',
 })
@@ -65,6 +77,9 @@ export class EmployeeListComponent {
   protected readonly auth = inject(AuthService);
   protected readonly dict = inject(DictionariesService);
   private readonly reportsService = inject(ReportsService);
+  private readonly lettersService = inject(LettersService);
+  protected readonly files = inject(FileDownloadService);
+  private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
   private readonly updateQuery = injectQueryParamsUpdate();
   protected readonly isLoading = inject(NavigationStateService).isNavigating;
@@ -134,6 +149,17 @@ export class EmployeeListComponent {
     return this.loaded().filter((e) => e.onLists && !isDismissed(e, today)).length;
   });
 
+  /** «Звільнені» as an .xlsx (the same search and legal entity). */
+  protected readonly dismissedXlsxUrl = computed(() => {
+    const params = new URLSearchParams();
+    if (this.entity()) params.set('legalEntityId', this.entity());
+    if (this.search()) params.set('search', this.search());
+    const q = params.toString();
+    return `api/employees/dismissed.xlsx${q ? `?${q}` : ''}`;
+  });
+  protected readonly dismissedView = computed(() => this.currentView() === 'dismissed');
+  protected readonly dismissalNoticeText = dismissalNoticeText;
+
   /** The full lists need one legal entity: the filter, or the only one there is. */
   protected readonly exportUrl = computed(() =>
     this.dict.severalLegalEntities() && !this.entity()
@@ -164,6 +190,31 @@ export class EmployeeListComponent {
     const [entity] = entities;
     return this.reportsService.listsDocxUrl({ ids: [...ids], entity: entity ?? '' });
   });
+
+  /** «Сформувати лист ТЦК» is being made for the selected employees. */
+  protected readonly creatingLetter = signal(false);
+
+  /**
+   * «Сформувати лист ТЦК»: the notices about the pending changes of the selected employees — one letter per legal
+   * entity and TCK. One letter opens at once; several — the list of the notice letters. Employees without changes
+   * are left out (the toast says how many).
+   */
+  protected async createLetter() {
+    const ids = [...this.selected()];
+    if (!ids.length || this.creatingLetter()) return;
+    this.creatingLetter.set(true);
+    try {
+      const letters = await this.lettersService.createChangeNotices(ids);
+      this.selected.set(new Set());
+      this.toast.success(lettersCreatedMessage(letters, ids.length));
+      if (letters.length === 1) await this.router.navigate(['/letters', letters[0].id]);
+      else await this.router.navigate(['/letters'], { queryParams: { type: 'CHANGE_NOTICE' } });
+    } catch (err) {
+      this.toast.error(apiErrorMessage(err));
+    } finally {
+      this.creatingLetter.set(false);
+    }
+  }
 
   /** Employee shown in the side panel. */
   protected readonly previewId = signal<string | null>(null);

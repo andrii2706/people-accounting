@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import type { InboxItem } from '../../interfaces/inbox.interface';
 import { INBOX_KIND_LABELS } from '../../constants/badges.constants';
-import { IconComponent } from '../icon/icon.component';
+import { UiIconComponent } from '@mr/ui';
 
 /** List of in-app notifications: used in the bell panel and in the window after login. */
 @Component({
   selector: 'app-inbox-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent],
+  imports: [UiIconComponent],
   templateUrl: './inbox-list.component.html',
 })
 export class InboxListComponent {

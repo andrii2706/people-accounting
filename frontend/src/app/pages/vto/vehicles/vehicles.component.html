@@ -1,0 +1,219 @@
+<ui-page-header
+  eyebrow="Військово-транспортний обов’язок"
+  title="Транспорт і техніка"
+  subtitle="Транспортні засоби й техніка юридичної особи (зокрема причепи) та працівники, закріплені за ними. Звідси бере дані відомість ВТО у «Звітності»."
+>
+  <app-legal-entity-filter
+    [value]="entityId() ?? ''"
+    [clearable]="false"
+    placeholder="Оберіть юридичну особу"
+    (changed)="setEntity($event)"
+  />
+</ui-page-header>
+
+@if (!entityId()) {
+  <ui-empty-state
+    icon="building"
+    title="Оберіть юридичну особу"
+    text="Транспорт обліковується окремо для кожної юридичної особи — оберіть її вгорі сторінки."
+  />
+} @else if (data.error()) {
+  <div class="card p-5" role="alert">
+    <p class="text-sm">Не вдалося завантажити дані.</p>
+    <ui-button class="mt-3" icon="refresh" (click)="data.reload()">Спробувати ще раз</ui-button>
+  </div>
+} @else if (!data.hasValue()) {
+  <div class="card p-4 sm:p-5"><ui-skeleton-list [rows]="4" /></div>
+} @else {
+  @if (banner(); as b) {
+    <section
+      class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3"
+      role="status"
+    >
+      <div class="flex items-start gap-3">
+        <ui-icon name="alert" [size]="20" class="mt-0.5 shrink-0" />
+        <div>
+          <p class="text-sm font-semibold">{{ b.heading }}</p>
+          <p class="text-sm text-muted">{{ b.text }}</p>
+        </div>
+      </div>
+      <a uiButton="secondary" routerLink="/reports/vto" [queryParams]="reportQuery()">
+        <ui-icon name="fileText" /> До відомості
+      </a>
+    </section>
+  } @else if (sent()) {
+    <section
+      class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3"
+      role="status"
+    >
+      <p class="flex items-center gap-2 text-sm font-semibold">
+        <ui-icon name="check" [size]="18" /> Відомість ВТО за цей період подано
+      </p>
+      <a uiButton="secondary" routerLink="/reports/vto" [queryParams]="reportQuery()">
+        <ui-icon name="fileText" /> До відомості
+      </a>
+    </section>
+  }
+
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <ui-checkbox [checked]="showDisposed()" (checkedChange)="showDisposed.set($event)">
+      Показати зняті з обліку ({{ disposedCount() }})
+    </ui-checkbox>
+    @if (auth.canEdit()) {
+      <ui-button variant="primary" icon="plus" (click)="openAdd()">Додати транспорт</ui-button>
+    }
+  </div>
+
+  @if (vehicles().length === 0) {
+    <ui-empty-state
+      icon="board"
+      title="Транспорту ще немає — відомість буде «нульовою»"
+      text="Якщо в юридичної особи є автомобілі, причепи чи техніка, внесіть їх — і вони потраплять у відомість."
+    >
+      @if (auth.canEdit()) {
+        <ui-button variant="primary" icon="plus" (click)="openAdd()">Додати транспорт</ui-button>
+      }
+    </ui-empty-state>
+  } @else {
+    <div class="card overflow-x-auto">
+      <table class="table-base">
+        <thead>
+          <tr>
+            <th class="w-12">№</th>
+            <th>Тип</th>
+            <th>Марка</th>
+            <th>Держномер</th>
+            <th>Технічний стан</th>
+            <th class="text-right">Рік</th>
+            <th class="text-right whitespace-nowrap">Вартість, тис. грн</th>
+            <th>Закріплений працівник</th>
+            <th class="w-14"><span class="sr-only">Дії</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.vehicle.id; let i = $index) {
+            <tr [class.opacity-60]="r.vehicle.disposedAt">
+              <td>{{ i + 1 }}</td>
+              <td>{{ r.vehicle.type }}</td>
+              <td>
+                {{ r.vehicle.brand }}
+                @if (r.vehicle.disposedAt) {
+                  <span class="block text-xs text-muted"
+                    >знято з обліку {{ display(r.vehicle.disposedAt) }}</span
+                  >
+                }
+              </td>
+              <td class="font-mono whitespace-nowrap">{{ r.vehicle.plateNumber || '—' }}</td>
+              <td>
+                @if (r.vehicle.technicalCondition) {
+                  <ui-badge [tone]="tone(r.vehicle.technicalCondition)">{{
+                    r.vehicle.technicalCondition
+                  }}</ui-badge>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="text-right tabular-nums">{{ r.vehicle.manufactureYear ?? '—' }}</td>
+              <td class="text-right tabular-nums">
+                {{ formatThousands(r.vehicle.residualValue) }}
+              </td>
+              <td>
+                @if (r.vehicle.driverEmployeeId) {
+                  <a
+                    class="font-medium text-brand-700 hover:underline"
+                    [routerLink]="['/employees', r.vehicle.driverEmployeeId]"
+                    >{{ r.driver?.fullName ?? r.vehicle.driverName }}</a
+                  >
+                  @if (r.driver) {
+                    <span class="block text-xs text-muted">{{ detail(r) }}</span>
+                  } @else {
+                    <span class="block text-xs text-warning">не позначений водієм</span>
+                  }
+                } @else {
+                  —
+                }
+              </td>
+              <td class="text-right">
+                @if (r.actions.length) {
+                  <ui-menu
+                    [actions]="r.actions"
+                    [label]="'Дії: ' + r.vehicle.brand + ' ' + r.vehicle.plateNumber"
+                  />
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="py-6 text-center text-sm text-muted">
+                Увесь транспорт знято з обліку — позначте «Показати зняті з обліку».
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <div class="mt-4 grid gap-3 sm:grid-cols-3">
+    <div class="card p-4">
+      <p class="text-xs text-muted">Водіїв (операторів, машиністів)</p>
+      <p class="text-2xl font-semibold tabular-nums">{{ drivers().length }}</p>
+      <p class="text-xs text-muted">позначені в картках працівників</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-xs text-muted">З них військовозобов’язаних</p>
+      <p class="text-2xl font-semibold tabular-nums">{{ liableCount() }}</p>
+      <p class="text-xs text-muted">категорія обліку на сьогодні</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-xs text-muted">Водіїв без закріпленого транспорту</p>
+      <p class="text-2xl font-semibold tabular-nums">{{ withoutVehicleCount() }}</p>
+      <p class="text-xs text-muted">у відомості — лише в рядку «усього»</p>
+    </div>
+  </div>
+  <p class="mt-3 text-xs text-muted">
+    Дії рядка (⋯): «Редагувати», «Зняти з обліку» (продано, списано, передано — з дати), «Видалити»
+    (лише внесене помилково).
+  </p>
+
+  @if (entityId(); as id) {
+    <app-vehicle-dialog
+      [entityId]="id"
+      [vehicle]="editing()"
+      [drivers]="drivers()"
+      [open]="dialogOpen()"
+      (closed)="dialogOpen.set(false)"
+      (saved)="onSaved()"
+    />
+  }
+
+  <ui-modal [open]="!!disposing()" heading="Зняти з обліку" (closed)="disposing.set(null)">
+    <p class="text-sm text-muted">
+      {{ disposing()?.brand }} {{ disposing()?.plateNumber }} — з цієї дати транспорт не потрапляє у
+      відомість (продано, списано, передано).
+    </p>
+    <ui-form-field
+      class="mt-3 block"
+      label="Дата зняття з обліку"
+      [required]="true"
+      [warning]="disposeError()"
+    >
+      <ui-date-input
+        ariaLabel="Дата зняття з обліку"
+        [value]="disposeDate()"
+        (valueChange)="disposeDate.set($event)"
+      />
+    </ui-form-field>
+    <div modal-footer>
+      <ui-button (click)="disposing.set(null)">Скасувати</ui-button>
+      <ui-button
+        variant="primary"
+        [busy]="disposeSaving()"
+        [disabled]="disposeSaving() || !!disposeError()"
+        (click)="dispose()"
+      >
+        Зняти з обліку
+      </ui-button>
+    </div>
+  </ui-modal>
+}

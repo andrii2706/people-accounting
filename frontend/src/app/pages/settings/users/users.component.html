@@ -1,4 +1,4 @@
-<app-page-header
+<ui-page-header
   eyebrow="Налаштування"
   title="Користувачі"
   [subtitle]="
@@ -7,11 +7,11 @@
       : 'Облікові записи вашої юрособи. Адміністратора юрособи призначає головний адміністратор. Усі дії записуються в журнал.'
   "
 >
-  <a routerLink="/settings" class="btn btn-ghost"><app-icon name="arrowLeft" /> Назад</a>
-</app-page-header>
+  <a uiButton="ghost" routerLink="/settings"><ui-icon name="arrowLeft" /> Назад</a>
+</ui-page-header>
 
 @if (issuedPassword(); as issued) {
-  <section class="mb-6 rounded-xl border border-warning/40 bg-[#fdf9f2] p-5" role="alert">
+  <section class="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-5" role="alert">
     <p class="font-semibold text-warning">Тимчасовий пароль для «{{ issued.user }}»</p>
     <p class="mt-1 text-sm text-muted">
       @if (issued.mailedTo) {
@@ -30,12 +30,8 @@
         class="rounded-lg border border-line bg-surface px-3 py-2 font-mono text-base tracking-wider"
         >{{ issued.password }}</code
       >
-      <button type="button" class="btn btn-secondary cursor-pointer" (click)="copyPassword()">
-        Копіювати
-      </button>
-      <button type="button" class="btn btn-ghost cursor-pointer" (click)="issuedPassword.set(null)">
-        Сховати
-      </button>
+      <ui-button (click)="copyPassword()"> Копіювати </ui-button>
+      <ui-button variant="ghost" (click)="issuedPassword.set(null)"> Сховати </ui-button>
     </div>
   </section>
 }
@@ -50,10 +46,10 @@
             <th>Юрособа</th>
           }
           <th>Роль</th>
-          <th>Останній вхід</th>
+          <th [title]="cols.lastLogin.full">{{ cols.lastLogin.short }}</th>
           <th>Стан</th>
-          <th title="Нагадування на пошту">Листи</th>
-          <th class="text-right">Дії</th>
+          <th [title]="cols.notify.full">{{ cols.notify.short }}</th>
+          <th class="w-12"><span class="sr-only">Дії</span></th>
         </tr>
       </thead>
       <tbody>
@@ -62,10 +58,10 @@
             <td>
               @if (editModel().id === u.id) {
                 <form class="w-64 space-y-2" (submit)="saveEdit($event, u)" novalidate>
-                  <app-form-field label="Ім’я та прізвище" [field]="editForm.fullName">
+                  <ui-form-field label="Ім’я та прізвище" [field]="editForm.fullName">
                     <input class="input" [formField]="editForm.fullName" />
-                  </app-form-field>
-                  <app-form-field
+                  </ui-form-field>
+                  <ui-form-field
                     label="Email для входу"
                     hint="Після зміни — вхід з новою адресою"
                     [field]="editForm.email"
@@ -76,27 +72,28 @@
                       autocomplete="off"
                       [formField]="editForm.email"
                     />
-                  </app-form-field>
+                  </ui-form-field>
                   <div class="flex gap-2">
-                    <button
+                    <ui-button
+                      variant="primary"
+                      size="sm"
+                      [busy]="editForm().submitting()"
                       type="submit"
-                      class="btn btn-primary btn-sm cursor-pointer"
                       [disabled]="editForm().submitting()"
                     >
                       Зберегти
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-sm cursor-pointer"
-                      (click)="cancelEdit()"
-                    >
+                    </ui-button>
+                    <ui-button variant="ghost" size="sm" (click)="cancelEdit()">
                       Скасувати
-                    </button>
+                    </ui-button>
                   </div>
                 </form>
               } @else {
                 <p class="font-medium">{{ u.fullName }}</p>
                 <p class="text-xs text-muted">{{ u.email }}</p>
+                @if (!canManage(u)) {
+                  <p class="text-xs text-muted">керує головний адміністратор</p>
+                }
               }
             </td>
             @if (auth.isAdmin()) {
@@ -104,7 +101,7 @@
                 @if (u.role === 'ADMIN') {
                   <span class="text-sm text-muted">усі юрособи</span>
                 } @else {
-                  <app-select
+                  <ui-select
                     class="w-48"
                     ariaLabel="Юридична особа"
                     placeholder="не прив’язано"
@@ -118,10 +115,9 @@
             }
             <td>
               @if (canManage(u)) {
-                <app-select
+                <ui-select
                   class="w-48"
                   ariaLabel="Роль"
-                  [clearable]="false"
                   [options]="roleOptions()"
                   [value]="u.role"
                   [disabled]="u.id === auth.user()?.id"
@@ -149,20 +145,16 @@
                     </label>
                   }
                   <div class="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      class="btn btn-primary btn-sm cursor-pointer"
-                      (click)="saveModules(u)"
-                    >
+                    <ui-button variant="primary" size="sm" (click)="saveModules(u)">
                       Зберегти
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-sm cursor-pointer"
+                    </ui-button>
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
                       (click)="modulesEdit.set({ id: '', modules: [] })"
                     >
                       Скасувати
-                    </button>
+                    </ui-button>
                   </div>
                 </fieldset>
               } @else {
@@ -175,17 +167,17 @@
             <td class="space-y-1">
               @if (!u.isActive) {
                 <span
-                  class="inline-flex rounded-full bg-[#fbe9e7] px-2 py-0.5 text-xs font-medium text-danger"
+                  class="inline-flex rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger"
                   >заблокований</span
                 >
               } @else if (lockedIds().has(u.id)) {
                 <span
-                  class="inline-flex rounded-full bg-[#f6ecdf] px-2 py-0.5 text-xs font-medium text-warning"
+                  class="inline-flex rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning"
                   >вхід тимчасово заблоковано</span
                 >
               } @else {
                 <span
-                  class="inline-flex rounded-full bg-[#e3f1e5] px-2 py-0.5 text-xs font-medium text-ok"
+                  class="inline-flex rounded-full bg-ok/10 px-2 py-0.5 text-xs font-medium text-ok"
                   >активний</span
                 >
               }
@@ -218,20 +210,28 @@
               }
             </td>
             <td>
-              <input
-                type="checkbox"
-                class="size-4 cursor-pointer accent-brand-600"
-                [attr.aria-label]="'Нагадування на пошту для ' + u.fullName"
-                [checked]="u.notify ?? true"
-                [disabled]="!u.isActive || !canManage(u)"
-                (change)="setNotify(u, $any($event.target).checked)"
-              />
-            </td>
-            <td class="text-right whitespace-nowrap">
-              @if (!canManage(u)) {
-                <span class="text-xs text-muted">керує головний адміністратор</span>
+              @if (u.role === 'ACCOUNTANT') {
+                <!-- the reminders are about the employees: the accountant never gets them -->
+                <span class="text-faint" title="Бухгалтер не отримує нагадувань про працівників"
+                  >—</span
+                >
               } @else {
-                <app-actions-menu [actions]="userActions(u)" [label]="'Дії: ' + u.fullName" />
+                <input
+                  type="checkbox"
+                  class="size-4 cursor-pointer accent-brand-600"
+                  [attr.aria-label]="'Нагадування на пошту для ' + u.fullName"
+                  [checked]="u.notify ?? true"
+                  [disabled]="!u.isActive || !canManage(u)"
+                  (change)="setNotify(u, $any($event.target).checked)"
+                />
+              }
+            </td>
+            <td class="text-right">
+              @if (canManage(u)) {
+                @let actions = userActions(u);
+                @if (actions.length) {
+                  <ui-menu [actions]="actions" [label]="'Дії: ' + u.fullName" />
+                }
               }
             </td>
           </tr>
@@ -242,23 +242,23 @@
 
   <form class="card space-y-4 p-5" (submit)="create($event)" novalidate>
     <h2 class="font-semibold">Новий користувач</h2>
-    <app-form-field
+    <ui-form-field
       label="Ім’я та прізвище"
       [required]="true"
       hint="Видно в журналі дій і в листах"
       [field]="userForm.fullName"
     >
       <input class="input" [formField]="userForm.fullName" />
-    </app-form-field>
-    <app-form-field
+    </ui-form-field>
+    <ui-form-field
       label="Email"
       [required]="true"
       hint="Логін для входу, напр. hr@company.ua"
       [field]="userForm.email"
     >
       <input class="input" type="email" autocomplete="off" [formField]="userForm.email" />
-    </app-form-field>
-    <app-form-field
+    </ui-form-field>
+    <ui-form-field
       label="Тимчасовий пароль"
       [required]="true"
       [field]="userForm.password"
@@ -270,24 +270,19 @@
         autocomplete="new-password"
         [formField]="userForm.password"
       />
-    </app-form-field>
-    <app-form-field
+    </ui-form-field>
+    <ui-form-field
       label="Роль"
       [hint]="
         auth.isAdmin()
-          ? 'Адміністратор юрособи й директор керують своєю юрособою; відповідальний — веде облік'
-          : 'Відповідальний веде облік; директор ще й керує юрособою та її користувачами'
+          ? 'Адміністратор юрособи й директор керують своєю юрособою; відповідальний — веде облік; бухгалтер — лише оплата, без працівників'
+          : 'Відповідальний веде облік; директор ще й керує юрособою та її користувачами; бухгалтер бачить лише оплату й реквізити — без працівників'
       "
     >
-      <app-select
-        ariaLabel="Роль"
-        [clearable]="false"
-        [options]="roleOptions()"
-        [formField]="$any(userForm.role)"
-      />
-    </app-form-field>
+      <ui-select ariaLabel="Роль" [options]="roleOptions()" [formField]="$any(userForm.role)" />
+    </ui-form-field>
     @if (auth.isAdmin() && userModel().role !== 'ADMIN') {
-      <app-form-field
+      <ui-form-field
         label="Юридична особа"
         [required]="userModel().role !== 'DIRECTOR'"
         [hint]="
@@ -297,39 +292,23 @@
         "
         [field]="userForm.legalEntityId"
       >
-        <app-select
+        <ui-select
+          [clearable]="true"
           ariaLabel="Юридична особа"
           placeholder="Оберіть юрособу"
           [options]="entityOptions()"
           [formField]="$any(userForm.legalEntityId)"
         />
-      </app-form-field>
+      </ui-form-field>
     }
-    @if (userModel().role !== 'ADMIN') {
-      <fieldset class="space-y-1.5">
-        <legend class="label">Модулі</legend>
-        @for (a of apps; track a.id) {
-          <label class="flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              class="size-4 cursor-pointer accent-brand-600"
-              [checked]="newModules().includes(a.id)"
-              (change)="toggleNewModule(a.id)"
-            />
-            <span>{{ a.title }}</span>
-            @if (!a.ready) {
-              <span class="text-xs text-muted">незабаром</span>
-            }
-          </label>
-        }
-      </fieldset>
-    }
-    <button
+    <ui-button
+      class="w-full"
+      variant="primary"
+      [busy]="userForm().submitting()"
       type="submit"
-      class="btn btn-primary w-full cursor-pointer"
       [disabled]="userForm().submitting()"
     >
       Створити
-    </button>
+    </ui-button>
   </form>
 </div>

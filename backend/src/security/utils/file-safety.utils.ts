@@ -17,6 +17,7 @@ import {
   UPLOAD_MAX_RATIO,
   UPLOAD_MAX_UNPACKED_BYTES,
   UPLOAD_PDF_DANGER,
+  PROOF_EXTENSIONS,
 } from '../upload-safety.constants.js';
 
 export interface FileVerdict extends UnsafeFileVerdict {
@@ -37,6 +38,8 @@ export function sniff(buffer: Buffer): string {
   if (hex.startsWith('4c0000000114020000')) return 'lnk';
   if (hex.startsWith('504b0304') || hex.startsWith('504b0506')) return 'zip';
   if (hex.startsWith('25504446')) return 'pdf';
+  if (hex.startsWith('ffd8ff')) return 'jpeg';
+  if (hex.startsWith('89504e470d0a1a0a')) return 'png';
   if (hex.startsWith('526172211a07')) return 'rar';
   if (hex.startsWith('377abcaf271c')) return '7z';
   if (hex.startsWith('1f8b')) return 'gzip';
@@ -68,7 +71,7 @@ export async function inspectUpload(buffer: Buffer, fileName: string, kind: Uplo
     const danger = pdfDanger(buffer);
     if (danger) return verdict('SCRIPT', `PDF містить ${danger} — такі файли не приймаються`);
   }
-  if (type === 'text' || type === 'binary') {
+  if (type === 'text' || type === 'binary' || type === 'jpeg' || type === 'png') {
     const marker = scriptMarker(buffer.toString('latin1'));
     if (marker) return verdict('SCRIPT', `Файл містить ${marker}. Такі файли не приймаються.`);
   }
@@ -84,6 +87,11 @@ export async function inspectUpload(buffer: Buffer, fileName: string, kind: Uplo
       return type === 'der' || (type === 'text' && /^[\sA-Za-z0-9+/=_\-:]*$/.test(buffer.toString('latin1')))
         ? null
         : mismatch('файл підпису .p7s');
+    case 'proof': {
+      const expected = PROOF_EXTENSIONS[ext];
+      if (!expected) return mismatch('скан PDF або фото JPG / PNG');
+      return type === expected ? null : mismatch(`файл .${ext}`);
+    }
   }
 }
 

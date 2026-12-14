@@ -55,7 +55,7 @@ describe('заборгованість за користування', () => {
       kind: 'debt',
       details: { amount: 1500.5, debtSince: '2026-11-01', paymentContact: 'тел. 123' },
     });
-    expect(() => parseBillingArgs(['--debt', '--since', '01.11.2026'])).toThrow('РРРР-ММ-ДД');
+    expect(() => parseBillingArgs(['--debt', '--since', '01.11.2026'])).toThrow('YYYY-MM-DD');
     expect(parseBillingArgs(['--create-vendor', 'v@example.com', 'Постачальник'])).toEqual({
       kind: 'create-vendor',
       email: 'v@example.com',

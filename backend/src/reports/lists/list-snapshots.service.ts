@@ -13,6 +13,8 @@ import type {
   ListSnapshotReport,
   ListSnapshotSummary,
 } from '../../shared/interfaces/list-settings.interface.js';
+import { OutgoingLetter } from '../../letters/entities/outgoing-letter.entity.js';
+import type { LetterNumberDate } from '../../shared/interfaces/letter.interface.js';
 import { ReportsService } from '../reports.service.js';
 import { ListSnapshot } from './list-snapshot.entity.js';
 import { LIST_SNAPSHOTS_SHOWN } from './lists.constants.js';
@@ -103,8 +105,35 @@ export class ListSnapshotsService {
       { lists: [null, `${s.date} ${section ?? 'all'} (сформовані)`] },
       user,
     );
-    const doc = await this.reports.listsDocx(s.date, { legalEntityId: s.legalEntityId, rows: s.rows, section });
+    const letter = await this.registeredLetter(s.id);
+    const doc = await this.reports.listsDocx(s.date, {
+      legalEntityId: s.legalEntityId,
+      rows: s.rows,
+      section,
+      letter,
+    });
     return { ...doc, date: s.date };
+  }
+
+  /**
+   * The outgoing letter these formed lists were registered with (the latest, if several): its number and date go
+   * into the document — «Вихідний номер … Дата …», as in the letter itself. Not registered yet — the blanks stay.
+   */
+  private async registeredLetter(snapshotId: string): Promise<LetterNumberDate | null> {
+    const letter = await this.snapshots.manager
+      .getRepository(OutgoingLetter)
+      .createQueryBuilder('l')
+      .select(['l.id', 'l.number', 'l.date'])
+      .where(`l.type = 'LISTS' AND (l.params->>'snapshotId') = :snapshotId`, { snapshotId })
+      // an extract of the same formed lists (for a TCK or for some people) has its own number
+      .andWhere(`COALESCE(l.params->>'byTck', 'false') <> 'true'`)
+      .andWhere(
+        `CASE WHEN jsonb_typeof(l.params->'employeeIds') = 'array' THEN jsonb_array_length(l.params->'employeeIds') ELSE 0 END = 0`,
+      )
+      .orderBy('l.date', 'DESC')
+      .addOrderBy('l.sequence', 'DESC')
+      .getOne();
+    return letter ? { number: letter.number, date: letter.date } : null;
   }
 
   async remove(id: string, scope: Scope, user: AuthUser) {

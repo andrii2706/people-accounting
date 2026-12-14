@@ -1,6 +1,8 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
@@ -45,8 +47,21 @@ export class ListSectionSettingsDto implements Omit<ListSectionSettings, 'templa
   @IsIn(LIST_COLUMN_KEYS, { each: true, message: 'Невідома колонка' })
   columns: ListColumnKey[];
 
-  @IsIn(LIST_SORTS, { message: 'Оберіть порядок' }) sort: ListSort;
-  @IsIn(LIST_GROUPINGS, { message: 'Оберіть групування' }) groupBy: ListGrouping;
+  /** The criteria of the order by priority; the missing ones are added after them in the default priority. */
+  @IsArray({ message: 'Оберіть порядок' })
+  @ArrayMinSize(1, { message: 'Оберіть порядок' })
+  @ArrayMaxSize(LIST_SORTS.length, { message: 'Оберіть порядок' })
+  @ArrayUnique({ message: 'Кожен критерій порядку — один раз' })
+  @IsIn(LIST_SORTS, { each: true, message: 'Невідомий критерій порядку' })
+  sort: ListSort[];
+
+  /** The levels of sub-headings, the outer first; empty — no sub-headings. */
+  @IsArray({ message: 'Оберіть підзаголовки' })
+  @ArrayMaxSize(LIST_GROUPINGS.length, { message: 'Забагато рівнів підзаголовків' })
+  @ArrayUnique({ message: 'Кожен рівень підзаголовків — один раз' })
+  @IsIn(LIST_GROUPINGS, { each: true, message: 'Невідомий рівень підзаголовків' })
+  groupBy: ListGrouping[];
+
   @IsString() @MaxLength(MAX_LIST_TITLE, { message: `Не більше ${MAX_LIST_TITLE} символів` }) title: string;
   @IsString() @MaxLength(MAX_LIST_SUBTITLE, { message: `Не більше ${MAX_LIST_SUBTITLE} символів` }) subtitle: string;
   @IsBoolean() showOutgoing: boolean;

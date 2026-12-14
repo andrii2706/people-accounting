@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, type Repository } from 'typeorm';
+import { loadEnv } from '../config/env.js';
 import { User } from '../users/user.entity.js';
 import type { BillingLoginGate, BillingRecord, BillingStatus } from '../shared/interfaces/billing.interface.js';
 import { BillingStatusEntity } from './billing-status.entity.js';
@@ -21,6 +22,8 @@ export class BillingService {
   ) {}
 
   private cached: { row: BillingStatusEntity; at: number } | null = null;
+  /** Locally (not production) a debt closes nothing. */
+  private readonly enforce = loadEnv().enforcePayment;
 
   private async row(): Promise<BillingStatusEntity> {
     const found = await this.repo.findOneBy({ id: BILLING_ROW_ID });
@@ -83,6 +86,7 @@ export class BillingService {
     sessionStartSec: number,
   ): Promise<{ gate: BillingLoginGate; contact: string }> {
     const row = await this.debtState();
+    if (!this.enforce) return { gate: 'ok', contact: row.paymentContact };
     return { gate: sessionGate(row, user, sessionStartSec), contact: row.paymentContact };
   }
 
@@ -91,7 +95,7 @@ export class BillingService {
    * answers — the guard closes the module for the later sessions.
    */
   async loginGate(user: Pick<User, 'id' | 'role' | 'debtGraceUsedAt'>): Promise<BillingLoginGate> {
-    if (user.role === 'VENDOR') return 'ok';
+    if (user.role === 'VENDOR' || !this.enforce) return 'ok';
     const row = await this.row();
     if (!row.hasDebt) return 'ok';
     if (graceUsed(user.debtGraceUsedAt, row.debtSetAt)) return 'blocked';

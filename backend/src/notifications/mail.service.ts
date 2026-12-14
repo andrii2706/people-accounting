@@ -29,7 +29,7 @@ export class MailService {
    */
   async sendAccess(to: string, letter: MailLetter): Promise<boolean> {
     if (!this.accessConfigured) {
-      this.logger.warn(`Пошту для доступів не налаштовано — лист «${letter.subject}» не надіслано`);
+      this.logger.warn('Access mail is not configured — email not sent');
       return false;
     }
     this.accessTransport ??= nodemailer.createTransport(this.env.accessSmtpUrl, {
@@ -46,12 +46,41 @@ export class MailService {
     return true;
   }
 
-  /** Sends one letter; recipients go to Bcc so they do not see each other's addresses. */
-  async send(to: string[], subject: string, text: string): Promise<boolean> {
+  /** One HTML letter (+ its text) to many: recipients go to Bcc, as in send(). */
+  async sendLetter(to: string[], letter: MailLetter): Promise<boolean> {
     const recipients = [...new Set(to.map((x) => x.trim().toLowerCase()).filter(Boolean))];
     if (!recipients.length) return false;
     if (!this.configured) {
-      this.logger.warn(`E-mail не налаштовано (SMTP_URL / MAIL_FROM) — лист «${subject}» не надіслано`);
+      this.logger.warn('Email is not configured (SMTP_URL / MAIL_FROM) — email not sent');
+      return false;
+    }
+    this.transport ??= nodemailer.createTransport(this.env.smtpUrl, {
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    });
+    await this.transport.sendMail({
+      from: this.env.mailFrom,
+      to: this.env.mailFrom,
+      bcc: recipients,
+      subject: letter.subject,
+      text: `${letter.text}\n\n—\nВійськовий облік · ${this.env.appUrl}\nЛист надіслано автоматично. Відписатися: Профіль → «Отримувати сповіщення на пошту».`,
+      html: letter.html,
+    });
+    return true;
+  }
+
+  /** Sends one letter; recipients go to Bcc so they do not see each other's addresses. */
+  /** `file` — the invoice (.docx) of a letter about the payment. */
+  async send(
+    to: string[],
+    subject: string,
+    text: string,
+    file?: { filename: string; content: Buffer; contentType: string },
+  ): Promise<boolean> {
+    const recipients = [...new Set(to.map((x) => x.trim().toLowerCase()).filter(Boolean))];
+    if (!recipients.length) return false;
+    if (!this.configured) {
+      this.logger.warn('Email is not configured (SMTP_URL / MAIL_FROM) — email not sent');
       return false;
     }
     this.transport ??= nodemailer.createTransport(this.env.smtpUrl, {
@@ -64,6 +93,7 @@ export class MailService {
       bcc: recipients,
       subject,
       text: `${text}\n\n—\nВійськовий облік · ${this.env.appUrl}\nЛист надіслано автоматично. Відписатися: Профіль → «Отримувати сповіщення на пошту».`,
+      attachments: file ? [{ filename: file.filename, content: file.content, contentType: file.contentType }] : [],
     });
     return true;
   }

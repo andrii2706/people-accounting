@@ -1,14 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, maxLength, pattern, required, submit } from '@angular/forms/signals';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import type { Tck, TckFilter } from '../../../shared/interfaces/dictionary.interface';
+import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import type { PendingTckImport, TckForm } from '../../../shared/interfaces/organization.interface';
 import { AuthService } from '../../../shared/services/auth.service';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import {
   EMPTY_TCK_FILTER,
@@ -23,19 +19,39 @@ import {
   tckPlaceDetails,
   tckToForm,
 } from '../../../shared/utils/tck.utils';
+import { splitTck } from '../../../shared/utils/lists-view.utils';
 import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
+import {
+  UiButtonComponent,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiMenuComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
+import { TckMatchesComponent } from '../../../shared/components/tck-matches/tck-matches.component';
 
 /** Directory of TCKs: addresses and e-mails for letters, notices and extracts; filters by region, town, district. */
 @Component({
   selector: 'app-tck-directory',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, FormField, FormFieldComponent, IconComponent, SelectComponent],
+  imports: [
+    UiPageHeaderComponent,
+    FormField,
+    UiFormFieldComponent,
+    UiIconComponent,
+    UiSelectComponent,
+    TckMatchesComponent,
+    UiButtonComponent,
+    UiMenuComponent,
+  ],
   templateUrl: './tck-directory.component.html',
 })
 export class TckDirectoryComponent {
   protected readonly auth = inject(AuthService);
   protected readonly dict = inject(DictionariesService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly notifyError = (message: string) => this.toast.error(message);
 
   // TCK import file is produced by `npm run tck:export`
@@ -92,6 +108,7 @@ export class TckDirectoryComponent {
     return !!(f.query || f.region || f.city || f.district);
   });
   protected readonly placeDetails = tckPlaceDetails;
+  protected readonly splitTck = splitTck;
 
   private inScope(f: Partial<TckFilter>) {
     return this.dict.tcks().filter((t) => tckMatches(t, { ...EMPTY_TCK_FILTER, ...f }));
@@ -123,6 +140,8 @@ export class TckDirectoryComponent {
     this.filter.set({ ...EMPTY_TCK_FILTER });
   }
   protected readonly editingTck = signal<string | null>(null);
+  /** The TCK just added — for «Підтягнути в картки?». */
+  protected readonly addedTck = signal<string | null>(null);
   protected readonly tckModel = signal<TckForm>({ ...EMPTY_TCK_FORM });
   protected readonly tckForm = form(this.tckModel, (p) => {
     required(p.name, { message: 'Вкажіть назву' });
@@ -138,6 +157,12 @@ export class TckDirectoryComponent {
     maxLength(p.city, TCK_PLACE_MAX, { message: MESSAGE.tooLong(TCK_PLACE_MAX) });
   });
 
+  /** The «⋯» menu of a row: editing (the main administrator only). */
+  protected tckActions(t: Tck): MenuAction[] {
+    if (!this.auth.isAdmin()) return [];
+    return [{ label: 'Редагувати', icon: 'edit', run: () => this.editTck(t) }];
+  }
+
   protected editTck(t: Tck | null) {
     this.editingTck.set(t?.id ?? 'new');
     this.tckModel.set(tckToForm(t));
@@ -149,8 +174,10 @@ export class TckDirectoryComponent {
     await submit(this.tckForm, async () => {
       try {
         const id = this.editingTck();
-        await this.dict.saveTck(this.tckModel(), id && id !== 'new' ? id : undefined);
+        const saved = await this.dict.saveTck(this.tckModel(), id && id !== 'new' ? id : undefined);
         this.editingTck.set(null);
+        // a new TCK: the cards whose document was issued by it are offered to get it
+        this.addedTck.set(id === 'new' ? saved.id : null);
         await this.dict.reloadTcks();
         this.toast.success('ТЦК збережено');
         return undefined;

@@ -1,9 +1,10 @@
 /**
  * ADMIN — the main administrator: all legal entities. ENTITY_ADMIN — administrator of one legal entity.
  * DIRECTOR — the head of one legal entity (adds it himself). HR — responsible for the military registration.
+ * ACCOUNTANT — the accountant of one legal entity: its payments and general requisites only, no employees.
  * VENDOR — the system's supplier: sees only the payment page.
  */
-export type UserRole = 'ADMIN' | 'ENTITY_ADMIN' | 'DIRECTOR' | 'HR' | 'VENDOR';
+export type UserRole = 'ADMIN' | 'ENTITY_ADMIN' | 'DIRECTOR' | 'HR' | 'ACCOUNTANT' | 'VENDOR';
 
 export interface AuthUser {
   id: string;
@@ -24,6 +25,13 @@ export interface AuthUser {
   address?: string;
   /** The applications of the domain the account may open (oblik, kadry, docs). */
   modules?: string[];
+  /** Came in from the portal (a ticket) or through the sign-in of this application — where «Вийти» leads. */
+  via?: 'portal' | 'login';
+  /**
+   * A support access of the main administrator from the portal: the data of one company (legalEntityId), read-only,
+   * until `until` (seconds), with the reason the company sees in its security journal; absent — none.
+   */
+  support?: { legalEntityId: string; reason: string; until: number } | null;
 }
 
 export type SignupSource = 'ADMIN' | 'SELF';
@@ -229,3 +237,6 @@ export interface MfaCodesResult {
 
 /** Where the sign-in page is: the password, the code, setting up the app, the recovery codes. */
 export type LoginStep = 'password' | 'code' | 'setup' | 'codes';
+
+/** Why the entrance from the portal was refused (?sso=… on the sign-in page; the same codes as the API). */
+export type SsoFailure = 'off' | 'keys' | 'expired' | 'used' | 'invalid' | 'account' | 'support';

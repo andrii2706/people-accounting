@@ -92,6 +92,15 @@ export interface OperationalReport {
   rows: OperationalRow[];
 }
 
+/** «Усі юридичні особи»: one legal entity in the list — its own document and letter. */
+export interface EntityOperational {
+  id: string;
+  name: string;
+  edrpou: string;
+  /** People in the report of this legal entity (rows «1.» and «2.»); null — not counted (error). */
+  total: number | null;
+}
+
 /** One line of «Що зробити сьогодні»: several notifications can be one task (e.g. all TCK notices). */
 export interface DashboardTask {
   key: string;
@@ -154,6 +163,9 @@ export interface ListsDocxParams {
 export interface TckExtractSummary {
   tckId: string | null;
   tckName: string;
+  /** The legal entity the extract goes from (with several — one row per TCK and legal entity). */
+  legalEntityId: string | null;
+  legalEntityName: string;
   sections: Record<ListSection, number>;
   total: number;
   /** The latest extract registered as a letter to this TCK. */

@@ -1,5 +1,6 @@
 import {
   ENTITY_ISSUED_ROLES,
+  NEW_ACCOUNT_MODULES,
   ROLE_LABELS,
   ROLE_OPTIONS,
 } from '../../../shared/constants/auth.constants';
@@ -14,9 +15,6 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import type {
   IssuedPassword,
   ManagedUser,
@@ -29,14 +27,11 @@ import { modulesLabel, toggleModule } from '../../../shared/utils/modules.utils'
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { KYIV_DATETIME } from '../../../shared/utils/date.utils';
 import { AuthService } from '../../../shared/services/auth.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { UsersService } from '../../../shared/services/users.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { MESSAGE, PATTERN } from '../../../shared/validators/employee-rules';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 import { temporaryPasswordProblems } from '../../../shared/validators/password.validators';
-import { SelectComponent } from '../../../shared/components/select/select.component';
-import { ActionsMenuComponent } from '../../../shared/components/actions-menu/actions-menu.component';
 import type { MenuAction, SelectOption } from '../../../shared/interfaces/ui.interface';
 import { DictionariesService } from '../../../shared/services/dictionaries.service';
 import {
@@ -45,6 +40,18 @@ import {
   temporaryPasswordExpired,
 } from '../../../shared/utils/user-policy.utils';
 import { legalEntityName } from '../../../shared/utils/legal-entity.utils';
+import { USERS_TABLE_HEADERS } from '../../../shared/constants/settings-table.constants';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiFormFieldComponent,
+  UiIconComponent,
+  UiMenuComponent,
+  UiPageHeaderComponent,
+  UiSelectComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * Accounts: the main administrator — all of them (role, legal entity); the administrator / director of a
@@ -54,25 +61,30 @@ import { legalEntityName } from '../../../shared/utils/legal-entity.utils';
   selector: 'app-users',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ActionsMenuComponent,
-    SelectComponent,
-    PageHeaderComponent,
+    UiMenuComponent,
+    UiSelectComponent,
+    UiPageHeaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
     RouterLink,
     UaDateTimePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './users.component.html',
 })
 export class UsersComponent {
+  private readonly dialogs = inject(UiConfirmService);
   private readonly usersService = inject(UsersService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   private readonly refresh = injectRouteRefresh();
   protected readonly auth = inject(AuthService);
   private readonly dict = inject(DictionariesService);
 
   readonly users = input.required<ManagedUser[]>();
+
+  protected readonly cols = USERS_TABLE_HEADERS;
 
   /** Temporary password after a reset — shown once. */
   protected readonly issuedPassword = signal<IssuedPassword | null>(null);
@@ -109,11 +121,6 @@ export class UsersComponent {
   protected readonly apps = APPS;
   protected modulesLabel(u: ManagedUser) {
     return modulesLabel(u.role, u.modules);
-  }
-  /** The modules of a new account (the main administrator opens all of them anyway). */
-  protected readonly newModules = signal<string[]>(['oblik']);
-  protected toggleNewModule(id: string) {
-    this.newModules.update((list) => toggleModule(list, id));
   }
 
   /** «Модулі» of one account, right in the table. */
@@ -259,10 +266,12 @@ export class UsersComponent {
     const emailChanged = this.editModel().email.trim().toLowerCase() !== u.email;
     if (
       emailChanged &&
-      typeof window !== 'undefined' &&
-      !window.confirm(
-        `Змінити email для входу на ${this.editModel().email.trim()}? Сесії «${u.fullName}» буде завершено, лист прийде на стару й нову адреси.`,
-      )
+      !(await this.dialogs.confirm({
+        title: `Змінити email для входу на ${this.editModel().email.trim()}?`,
+        text: `Сесії «${u.fullName}» буде завершено, лист прийде на стару й нову адреси.`,
+        confirmLabel: 'Змінити email',
+        tone: 'warning',
+      }))
     )
       return;
     await submit(this.editForm, async () => {
@@ -287,10 +296,10 @@ export class UsersComponent {
         const created = await this.usersService.create({
           ...rest,
           legalEntityId: rest.role === 'ADMIN' ? null : legalEntityId || null,
-          modules: this.newModules(),
+          // an account made here opens «Військовий облік»; other modules are given in the portal
+          modules: NEW_ACCOUNT_MODULES,
         });
         this.userModel.set({ ...this.blank });
-        this.newModules.set(['oblik']);
         this.userForm().reset();
         const until = created.temporaryPasswordExpiresAt
           ? ` Тимчасовий пароль діє до ${KYIV_DATETIME.format(new Date(created.temporaryPasswordExpiresAt))}.`
@@ -362,7 +371,8 @@ export class UsersComponent {
       );
       await this.resetPassword(
         user,
-        `Тимчасовий пароль «${user.fullName}» прострочено, тому зі старим паролем увійти не вийде. Видати новий тимчасовий пароль зараз?`,
+        `Видати «${user.fullName}» новий тимчасовий пароль?`,
+        'Старий тимчасовий пароль прострочено, тому з ним увійти не вийде.',
       );
     } catch (err) {
       this.toast.error(apiErrorMessage(err));
@@ -371,13 +381,13 @@ export class UsersComponent {
 
   /** Letter 2: «change your password» with a link; until changed the user gets only the password page. */
   protected async requestPasswordChange(u: ManagedUser) {
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm(
-        `Надіслати «${u.fullName}» лист на зміну пароля? До зміни пароля він зможе відкрити лише сторінку пароля.`,
-      )
-    )
-      return;
+    const ok = await this.dialogs.confirm({
+      title: `Надіслати «${u.fullName}» лист на зміну пароля?`,
+      text: 'До зміни пароля він зможе відкрити лише сторінку пароля.',
+      confirmLabel: 'Надіслати лист',
+      icon: 'send',
+    });
+    if (!ok) return;
     try {
       const { mailSent, email } = await this.usersService.requestPasswordChange(u.id);
       if (mailSent) this.toast.success(`Лист на зміну пароля надіслано на ${email}`);
@@ -393,9 +403,17 @@ export class UsersComponent {
 
   protected async resetPassword(
     u: ManagedUser,
-    question = `Скинути пароль для «${u.fullName}»? Усі його сесії буде завершено.`,
+    question = `Скинути пароль для «${u.fullName}»?`,
+    text = 'Усі його сесії буде завершено, новий тимчасовий пароль ви побачите тут.',
   ) {
-    if (typeof window !== 'undefined' && !window.confirm(question)) return;
+    const ok = await this.dialogs.confirm({
+      title: question,
+      text,
+      confirmLabel: 'Видати тимчасовий пароль',
+      tone: 'warning',
+      icon: 'lock',
+    });
+    if (!ok) return;
     try {
       const { temporaryPassword, mailSent, expiresAt } = await this.usersService.resetPassword(
         u.id,

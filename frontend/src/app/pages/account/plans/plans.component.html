@@ -1,6 +1,6 @@
 @let d = data();
 <div class="mb-6">
-  <p class="text-xs font-semibold tracking-wider text-brand-600 uppercase">Крок 3/3 · тариф</p>
+  <p class="text-xs font-semiboldr text-brand-600">Крок 3/3 · тариф</p>
   <h1 class="mt-1 text-2xl font-semibold tracking-tight">Оберіть тариф</h1>
   <p class="mt-1 text-sm text-muted">
     @if (d.trialUntil && d.state === 'TRIAL') {
@@ -43,7 +43,7 @@
         <span class="flex items-center justify-between">
           <span class="text-lg font-semibold">{{ p.label }}</span>
           @if (selected() === p.plan) {
-            <app-icon name="check" class="text-brand-600" />
+            <ui-icon name="check" class="text-brand-600" />
           }
         </span>
         <span class="mt-3 text-2xl font-semibold tabular-nums">
@@ -74,9 +74,9 @@
   }
 
   <div class="mt-6 flex flex-wrap items-center gap-3">
-    <button
-      type="button"
-      class="btn btn-primary cursor-pointer"
+    <ui-button
+      variant="primary"
+      [busy]="saving()"
       [disabled]="!selected() || saving()"
       (click)="choose()"
     >
@@ -87,9 +87,9 @@
             ? 'Надіслати заявку'
             : 'Обрати й отримати рахунок'
       }}
-    </button>
+    </ui-button>
     @if (d.state !== 'NONE') {
-      <a routerLink="/account/subscription" class="btn btn-ghost cursor-pointer">Скасувати</a>
+      <a uiButton="ghost" routerLink="/account/subscription">Скасувати</a>
     }
     @if (!d.sellerReady) {
       <p class="text-xs text-muted">

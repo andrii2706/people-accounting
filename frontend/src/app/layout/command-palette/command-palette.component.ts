@@ -12,16 +12,16 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { IconComponent } from '../../shared/components/icon/icon.component';
 import type { EmployeeListItem } from '../../shared/interfaces/employee.interface';
 import type { IconName, PaletteEntry } from '../../shared/interfaces/ui.interface';
 import { EmployeesService } from '../../shared/services/employees.service';
+import { UiIconComponent } from '@mr/ui';
 
 /** Global search (Ctrl K): employees by name, РНОКПП, personnel number, plus quick actions. */
 @Component({
   selector: 'app-command-palette',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent],
+  imports: [UiIconComponent],
   templateUrl: './command-palette.component.html',
 })
 export class CommandPaletteComponent {

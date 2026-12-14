@@ -34,6 +34,20 @@ export function buildTasks(items: InboxItem[]): DashboardTask[] {
     });
   }
 
+  // the director decides the requests for a repeat fetch of 1C (no reason here — it is on the page)
+  for (const item of items.filter((i) => i.kind === 'APPROVAL' && i.legalEntityId)) {
+    tasks.push({
+      key: item.key,
+      level: 'warning',
+      title: 'Розглянути запит на повторне отримання даних з 1С',
+      detail: [item.employeeName, 'погодьте або відхиліть — без вашого рішення дані не отримають']
+        .filter(Boolean)
+        .join(' · '),
+      action: 'Переглянути запит',
+      link: ['/settings/legal-entities', item.legalEntityId!, '1c'],
+    });
+  }
+
   for (const item of items) {
     const { code } = parseKey(item.key);
     const rule = PER_EMPLOYEE[code];

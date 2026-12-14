@@ -19,6 +19,7 @@ import type { Scope } from '../shared/interfaces/auth.interface.js';
 import type { EnvelopeLabel, ResponsibleInfo } from '../shared/interfaces/document.interface.js';
 import type {
   EntityCountRow,
+  LegalEntityInfo,
   LegalEntitySummary,
   TckUsageRow,
   RegistryCompany,
@@ -27,12 +28,15 @@ import { REGISTRY_SOURCE_LABEL, REGISTRY_TIMEOUT_MS } from './legal-entities.con
 import type { CreateLegalEntityDto, UpdateLegalEntityDto } from './legal-entities.dto.js';
 import { LegalEntity } from './legal-entity.entity.js';
 import { User } from '../users/user.entity.js';
-import { pickRegistryCompany, toRegistryCompany } from './utils/registry.utils.js';
+import { documentHeadName, pickRegistryCompany, toRegistryCompany } from './utils/registry.utils.js';
+import { toLegalEntityInfo } from './utils/entity-info.utils.js';
 import { Tck } from '../dictionaries/tck.entity.js';
 import { SAMPLE_RECIPIENT } from '../documents/label-settings.constants.js';
 import { senderParty, tckParty } from '../documents/utils/label-party.utils.js';
 import { labelSettingsProblems, withLabelDefaults } from '../documents/utils/label-settings.utils.js';
 import type { LabelSettings } from '../shared/interfaces/label-settings.interface.js';
+import type { LetterheadRequisites, LetterheadSettings } from '../shared/interfaces/letterhead.interface.js';
+import { withLetterheadDefaults } from '../documents/utils/letterhead.utils.js';
 import { entityQuota, quotaStanding } from './utils/quota.utils.js';
 
 /** Legal entities of the client: requisites, the head and the person responsible for military registration. */
@@ -90,6 +94,11 @@ export class LegalEntitiesService {
     return entity;
   }
 
+  /** The general requisites of a legal entity (no people but its head) — the accountant's «Юридична особа». */
+  async info(id: string): Promise<LegalEntityInfo> {
+    return toLegalEntityInfo(await this.get(id));
+  }
+
   async create(dto: CreateLegalEntityDto): Promise<LegalEntity> {
     await this.assertUniqueCode(dto.edrpou);
     return this.repo.save(this.repo.create(this.clean(dto)));
@@ -143,7 +152,7 @@ export class LegalEntitiesService {
   /** Requisites for the documents: the legal entity + the global settings of the system. */
   async requisites(id: string | null): Promise<Organization> {
     const [settings, entity] = await Promise.all([this.org.get(), id ? this.repo.findOneBy({ id }) : this.single()]);
-    if (!entity) return settings;
+    if (!entity) return { ...settings, headName: documentHeadName(settings.headName) };
     return {
       ...settings,
       fullName: entity.fullName,
@@ -156,7 +165,8 @@ export class LegalEntitiesService {
       email: entity.email,
       letterNumberPrefix: entity.letterNumberPrefix,
       headPosition: entity.headPosition,
-      headName: entity.headName,
+      // every letter, inventory and list signs with the surname in capitals
+      headName: documentHeadName(entity.headName),
     };
   }
 
@@ -171,6 +181,39 @@ export class LegalEntitiesService {
   async labelSettings(id: string | null): Promise<LabelSettings> {
     const entity = id ? await this.repo.findOneBy({ id }) : await this.single();
     return withLabelDefaults(entity?.labelSettings);
+  }
+
+  /** The letterhead of the letters of the legal entity (the defaults when none are saved). */
+  async letterheadSettings(id: string | null): Promise<LetterheadSettings> {
+    const entity = id ? await this.repo.findOneBy({ id }) : await this.single();
+    return withLetterheadDefaults(entity?.letterheadSettings);
+  }
+
+  /** Saves the letterhead; the settings before and after — for the journal. */
+  async saveLetterheadSettings(
+    id: string,
+    dto: LetterheadSettings,
+  ): Promise<{ before: LetterheadSettings; after: LetterheadSettings }> {
+    const entity = await this.get(id);
+    const before = withLetterheadDefaults(entity.letterheadSettings);
+    const after = withLetterheadDefaults(dto);
+    entity.letterheadSettings = after;
+    await this.repo.save(entity);
+    return { before, after };
+  }
+
+  /** The requisites the letterhead is made of — the preview of the settings page. */
+  async letterheadRequisites(id: string): Promise<LetterheadRequisites> {
+    const org = await this.requisites(id);
+    return {
+      fullName: org.fullName,
+      shortName: org.shortName,
+      address: org.address,
+      postalCode: org.postalCode,
+      edrpou: org.edrpou,
+      phone: org.phone,
+      email: org.email,
+    };
   }
 
   /** Saves the label settings when they fit on the paper; the settings before and after — for the journal. */

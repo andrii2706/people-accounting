@@ -47,6 +47,9 @@ export const CHANGE_RULES: ChangeRule[] = [
   { type: 'PASSPORT', value: passportText, requireValue: true },
 ];
 
+/** Contacts and addresses whose changes are kept with the date they happened (employee_field_history). */
+export const HISTORY_CONTACT_FIELDS = ['phone', 'email', 'registeredAddress', 'actualAddress'] as const;
+
 /** The change types the TCK is notified about — the rules above plus the hiring and the dismissal. */
 export const NOTICE_CHANGE_TYPES: ChangeType[] = [...CHANGE_RULES.map((r) => r.type), 'HIRE', 'DISMISSAL'];
 
@@ -94,9 +97,12 @@ export const FIELD_LABELS: Record<string, string> = {
   dismissalOrderDocName: 'Документ про звільнення',
   dismissalOrderNumber: 'Номер наказу про звільнення',
   dismissalOrderDate: 'Дата наказу про звільнення',
+  isDriver: 'Водій (оператор, машиніст)',
   militaryRegistered: 'На військовому обліку',
   registryNumber: 'Номер у реєстрі «Оберіг»',
   rankCode: 'Військове звання',
+  rankCustom: 'Звання (як у документі)',
+  rankCustomComposition: 'Склад (інше звання)',
   navy: 'Корабельний склад (ВМС)',
   vos: 'ВОС',
   trainingProfile: 'Склад (профіль підготовки)',
@@ -131,12 +137,15 @@ export const FIELD_LABELS: Record<string, string> = {
   readmissionOrder: 'Наказ про допуск до роботи',
   notes: 'Примітки',
   dismissalBasis: 'Підстава звільнення',
+  restoredFrom: 'Повернуто дані',
+  restoreReason: 'Причина повернення',
 };
 
 export const ACTION_LABELS: Record<string, string> = {
   CREATE: 'Створено картку',
   UPDATE: 'Змінено дані',
   DISMISS: 'Звільнено',
+  RESTORE: 'Повернуто попередні дані',
   DELETE: 'Видалено',
   VIEW: 'Переглянуто',
   EXPORT: 'Вивантажено',
@@ -147,3 +156,7 @@ export const MARITAL_STATUS_CODES: MaritalStatus[] = ['SINGLE', 'MARRIED', 'DIVO
 
 /** Allowed relations of family members. */
 export const FAMILY_RELATIONS: FamilyRelation[] = ['HUSBAND', 'WIFE', 'SON', 'DAUGHTER'];
+
+/** Fields that identify the person and are not edited once the card exists (except by an administrator). */
+export const IDENTITY_FIELDS = ['personnelNumber', 'rnokpp', 'birthDate'] as const;
+export const IDENTITY_LOCKED = 'Не змінюється після створення картки — виправити може адміністратор';

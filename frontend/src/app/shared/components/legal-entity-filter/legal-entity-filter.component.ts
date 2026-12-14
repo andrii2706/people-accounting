@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { DictionariesService } from '../../services/dictionaries.service';
-import { SelectComponent } from '../select/select.component';
+import { UiSelectComponent } from '@mr/ui';
 
 /**
  * Legal entity choice for lists, reports and extracts. Shown only when there are several legal entities:
@@ -9,10 +9,10 @@ import { SelectComponent } from '../select/select.component';
 @Component({
   selector: 'app-legal-entity-filter',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SelectComponent],
+  imports: [UiSelectComponent],
   template: `
     @if (dict.severalLegalEntities()) {
-      <app-select
+      <ui-select
         class="w-64"
         ariaLabel="Юридична особа"
         [placeholder]="placeholder()"

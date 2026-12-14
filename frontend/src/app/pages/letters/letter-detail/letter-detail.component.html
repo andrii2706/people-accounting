@@ -2,12 +2,12 @@
   <a
     routerLink="/letters"
     class="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
-    ><app-icon name="arrowLeft" [size]="16" /> Журнал листів</a
+    ><ui-icon name="arrowLeft" [size]="16" /> Журнал листів</a
   >
 
   <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
     <div>
-      <p class="mb-1 text-xs font-semibold tracking-[0.14em] text-brand-600 uppercase">
+      <p class="mb-1 text-xs font-semibold text-brand-600">
         {{ typeLabel() }}
       </p>
       <h1 class="text-2xl font-semibold tracking-tight">
@@ -18,7 +18,7 @@
     <div class="flex items-center gap-2">
       <app-letter-status [status]="l.status" />
       @if (signed()) {
-        <span class="rounded-full bg-[#e3f1e5] px-2 py-0.5 text-xs font-medium text-ok"
+        <span class="rounded-full bg-ok/10 px-2 py-0.5 text-xs font-medium text-ok"
           >Підписано КЕП</span
         >
       }
@@ -29,11 +29,8 @@
           >внесено вручну</span
         >
       } @else {
-        <a
-          class="btn btn-secondary cursor-pointer"
-          [href]="lettersService.documentUrl(l.id)"
-          download
-          ><app-icon name="download" /> Документ .docx</a
+        <a uiButton="secondary" [href]="lettersService.documentUrl(l.id)" download
+          ><ui-icon name="download" /> Документ .docx</a
         >
       }
     </div>
@@ -73,15 +70,15 @@
         </dl>
 
         @if (l.notices.length) {
-          <h3 class="mt-5 mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
+          <h3 class="mt-5 mb-2 text-xs font-semibold text-muted">
             Повідомлення у додатках ({{ l.notices.length }})
           </h3>
           <ul class="divide-y divide-line rounded-lg border border-line text-sm">
             @for (n of l.notices; track n.id) {
-              <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <div class="min-w-0">
+              <li class="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
+                <div class="min-w-0 flex-1">
                   <p>
-                    <span class="font-mono font-semibold">№ {{ n.number }}</span>
+                    <span class="font-semibold">Додаток {{ n.sequence }}</span>
                     · {{ n.typeLabel }}
                     <span class="text-muted">з {{ n.effectiveDate | uaDate }}</span>
                   </p>
@@ -94,16 +91,72 @@
                   } @else {
                     <p class="text-xs text-muted">{{ n.employeeName }}</p>
                   }
+                  @if (n.items?.length) {
+                    <details
+                      class="group mt-1.5"
+                      [attr.id]="'notice-' + n.sequence"
+                      [open]="l.notices.length === 1"
+                    >
+                      <summary
+                        class="cursor-pointer text-xs font-medium text-brand-600 hover:underline"
+                      >
+                        Текст повідомлення (Додаток 4)
+                      </summary>
+                      <div class="mt-2 rounded-lg border border-line bg-sunken/40 p-3">
+                        <p class="text-center text-xs font-semibold tracking-wide">
+                          ПОВІДОМЛЕННЯ про зміну облікових даних
+                        </p>
+                        <dl
+                          class="mt-2 grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+                        >
+                          @for (item of n.items; track item.label) {
+                            <dt class="text-muted">{{ item.label }}</dt>
+                            <dd class="font-medium whitespace-pre-line">{{ item.value }}</dd>
+                          }
+                        </dl>
+                      </div>
+                    </details>
+                  }
+                  @if (n.gaps?.length) {
+                    <p class="mt-1 flex gap-1 text-xs text-warning" role="note">
+                      <ui-icon name="alert" [size]="14" class="mt-px shrink-0" />
+                      <span>
+                        Не заповнено: {{ n.gaps!.join('; ') }}.
+                        @if (l.status === 'DRAFT' && !l.frozen && n.employeeId) {
+                          Доповніть
+                          <a class="underline" [routerLink]="['/employees', n.employeeId, 'edit']"
+                            >картку працівника</a
+                          >
+                          — поки лист чернетка, повідомлення оновиться само.
+                        }
+                      </span>
+                    </p>
+                  }
                 </div>
-                @if (!l.external) {
-                  <a
-                    class="btn btn-ghost btn-sm"
-                    [href]="lettersService.noticeDocxUrl(n.id)"
-                    download
-                    title="Лише це повідомлення (Додаток 4)"
-                    ><app-icon name="download" [size]="14" /> .docx</a
-                  >
-                }
+                <div class="flex flex-wrap items-center gap-1">
+                  @if (n.employeeId && auth.canEdit()) {
+                    <ui-button
+                      size="sm"
+                      variant="ghost"
+                      icon="copy"
+                      [busy]="copying() === n.id"
+                      [disabled]="!!copying() && copying() !== n.id"
+                      title="Нова чернетка з таким самим повідомленням по цьому працівнику"
+                      (click)="copyNotice(n.id)"
+                      >Створити таке саме</ui-button
+                    >
+                  }
+                  @if (!l.external) {
+                    <a
+                      uiButton="ghost"
+                      size="sm"
+                      [href]="lettersService.noticeDocxUrl(n.id)"
+                      download
+                      title="Лише це повідомлення (Додаток 4)"
+                      ><ui-icon name="download" [size]="14" /> .docx</a
+                    >
+                  }
+                </div>
               </li>
             }
           </ul>
@@ -115,8 +168,9 @@
           </p>
         } @else {
           <p class="mt-4 text-xs text-muted">
-            У документі: супровідний лист, повідомлення про зміну облікових даних (Додаток 4) та
-            опис вкладення ф. 107 — якщо лист надсилається Укрпоштою.
+            У документі: супровідний лист із номером і додатки до нього — повідомлення про зміну
+            облікових даних (Додаток 4) без власних номерів. Опис вкладення ф. 107 — окремим файлом,
+            якщо лист надсилається Укрпоштою.
           </p>
         }
       </section>
@@ -144,21 +198,18 @@
             /></label>
             <label class="block"
               ><span class="label">Дата</span
-              ><app-date-input
+              ><ui-date-input
                 ariaLabel="Дата листа"
                 [value]="date()"
                 (valueChange)="date.set($event)"
             /></label>
-            <button type="button" class="btn btn-secondary cursor-pointer" (click)="saveMeta()">
-              Зберегти
-            </button>
+            <ui-button (click)="saveMeta()"> Зберегти </ui-button>
           </div>
           <label class="mt-3 block">
             <span class="label">ТЦК-адресат</span>
-            <app-select
+            <ui-select
               ariaLabel="ТЦК-адресат"
               placeholder="— оберіть —"
-              [clearable]="false"
               [options]="tckOptions()"
               [value]="l.tckId ?? ''"
               (valueChange)="changeTck($event)"
@@ -169,104 +220,125 @@
     </div>
 
     <aside class="space-y-4">
+      @if (l.status === 'SENT') {
+        <section class="card space-y-3 p-5" aria-labelledby="delivery-title">
+          <h2 id="delivery-title" class="flex items-center gap-2 font-semibold">
+            <ui-icon name="send" /> Передача в ТЦК
+          </h2>
+          <app-letter-delivery [letter]="l" (changed)="refreshPage()" />
+        </section>
+      }
       <section class="card space-y-3 p-5">
         <h2 class="flex items-center gap-2 font-semibold">
-          <app-icon name="send" /> Передача в ТЦК
+          @if (l.status === 'SENT') {
+            <ui-icon name="printer" /> Документи для передачі
+          } @else {
+            <ui-icon name="send" /> Передача в ТЦК
+          }
         </h2>
-        <p class="text-sm text-muted">
-          Застосунок не надсилає листи сам. Завантажте документ (кнопка вгорі) або, якщо його
-          підписано, «Пакет для ТЦК (.zip)» у блоці «Підпис КЕП». Передайте його в ТЦК звичним
-          способом — Укрпоштою, нарочно, через СЕД чи електронний кабінет, — і позначте лист як
-          переданий.
-        </p>
+        @if (l.status !== 'SENT') {
+          <p class="text-sm text-muted">
+            Застосунок не надсилає листи сам. Завантажте документ (кнопка вгорі) або, якщо його
+            підписано, «Пакет для ТЦК (.zip)» у блоці «Підпис КЕП». Передайте його в ТЦК —
+            Укрпоштою, нарочно, через СЕД чи e-mail з КЕП, — позначте лист переданим і додайте
+            підтвердження: штамп ТЦК на вашому примірнику, квитанцію чи опис Укрпошти.
+          </p>
+        }
         @if (l.type === 'LISTS' && !l.external) {
           <div class="space-y-2 rounded-lg bg-sunken/60 p-3">
-            <p class="text-xs font-medium tracking-wide text-muted uppercase">Для звірки</p>
+            <p class="text-xs font-medium text-muted">Для звірки</p>
             <div class="grid gap-2">
-              <button
-                type="button"
-                class="btn btn-secondary cursor-pointer justify-start"
-                title="«Щодо звірки облікових даних»: перелік працівників, додатки (витяг — 2 прим., єВОД — по 1) і опис документів"
+              <ui-button
+                title="«Щодо звірки облікових даних»: перелік працівників, додатки (витяг — 2 прим., єВОД — по 1)"
                 [disabled]="files.busy() === lettersService.reconciliationUrl(l.id, 'cover')"
                 (click)="files.download(lettersService.reconciliationUrl(l.id, 'cover'))"
+                buttonClass="justify-start"
+                icon="file"
               >
-                <app-icon name="file" /> Супровідний лист з описом
-              </button>
-              <button
-                type="button"
-                class="btn btn-secondary cursor-pointer justify-start"
+                Супровідний лист
+              </ui-button>
+              <ui-button
                 title="Окремо — для пошти: опис вкладення у цінний лист, форма 107 Укрпошти"
                 [disabled]="files.busy() === lettersService.reconciliationUrl(l.id, 'inventory')"
                 (click)="files.download(lettersService.reconciliationUrl(l.id, 'inventory'))"
+                buttonClass="justify-start"
+                icon="table"
               >
-                <app-icon name="table" /> Опис вкладення на пошту (ф. 107)
-              </button>
-              <button
-                type="button"
-                class="btn btn-ghost btn-sm cursor-pointer justify-start"
-                title="Архів із 4 документів: супровідний лист з описом, витяг, опис для пошти (ф. 107) і наклейка на конверт"
+                Опис вкладення на пошту (ф. 107)
+              </ui-button>
+              <ui-button
+                variant="ghost"
+                size="sm"
+                title="Архів із 4 документів: супровідний лист, витяг, опис для пошти (ф. 107) і наклейка на конверт"
                 [disabled]="files.busy() === lettersService.reconciliationUrl(l.id, 'all')"
                 (click)="files.download(lettersService.reconciliationUrl(l.id, 'all'))"
+                buttonClass="justify-start"
+                icon="download"
               >
-                <app-icon name="download" [size]="14" /> Усе для звірки (.zip)
-              </button>
+                Усе для звірки (.zip)
+              </ui-button>
             </div>
           </div>
         }
-        @if ((l.type === 'OPERATIONAL_REPORT' || l.type === 'OTHER') && !l.external) {
-          <button
-            type="button"
-            class="btn btn-secondary w-full cursor-pointer justify-start"
-            [title]="
-              l.tckId
-                ? 'Опис вкладення у цінний лист, форма 107 Укрпошти — на ім’я ТЦК-адресата'
-                : 'Спершу оберіть ТЦК-адресата'
-            "
-            [disabled]="!l.tckId || files.busy() === lettersService.inventoryUrl(l.id)"
-            (click)="files.download(lettersService.inventoryUrl(l.id))"
-          >
-            <app-icon name="table" /> Опис вкладення на пошту (ф. 107)
-          </button>
+        @if (l.type !== 'LISTS' && !l.external) {
+          <div class="space-y-2 rounded-lg bg-sunken/60 p-3">
+            <p class="text-xs font-medium text-muted">Для пошти</p>
+            <div class="grid gap-2">
+              <ui-button
+                [title]="
+                  l.tckId
+                    ? 'Опис вкладення у цінний лист, форма 107 Укрпошти — окремим файлом, на ім’я ТЦК-адресата'
+                    : 'Спершу оберіть ТЦК-адресата'
+                "
+                [disabled]="!l.tckId || files.busy() === lettersService.inventoryUrl(l.id)"
+                (click)="files.download(lettersService.inventoryUrl(l.id))"
+                buttonClass="justify-start"
+                icon="table"
+              >
+                Опис вкладення на пошту (ф. 107)
+              </ui-button>
+              <ui-button
+                variant="ghost"
+                size="sm"
+                title="Архів окремих файлів: лист, опис для пошти (ф. 107) і наклейка на конверт"
+                [disabled]="!l.tckId || files.busy() === lettersService.postPackageUrl(l.id)"
+                (click)="files.download(lettersService.postPackageUrl(l.id))"
+                buttonClass="justify-start"
+                icon="download"
+              >
+                Усе для пошти (.zip)
+              </ui-button>
+            </div>
+          </div>
         }
         <div class="flex gap-2">
           <a
-            class="btn btn-secondary flex-1 cursor-pointer"
+            uiButton="secondary"
+            class="flex-1"
             [href]="lettersService.labelsPrintUrl([l.id])"
             target="_blank"
             title="Друк на конверті або наклейці — за налаштуваннями юрособи"
-            ><app-icon name="printer" /> Конверт / наклейка</a
+            ><ui-icon name="printer" /> Конверт / наклейка</a
           >
           <a
-            class="btn btn-ghost cursor-pointer"
+            uiButton="ghost"
             [href]="lettersService.labelsUrl([l.id])"
             download
             title="Наклейка файлом Word"
-            ><app-icon name="download" /> .docx</a
+            ><ui-icon name="download" /> .docx</a
           >
         </div>
         @if (l.status !== 'SENT') {
+          <app-letter-delivery [letter]="l" (changed)="refreshPage()" />
+        }
+        @if (l.status !== 'SENT' && !signed()) {
           @if (auth.canEdit()) {
-            <button
-              type="button"
-              class="btn btn-primary w-full cursor-pointer"
-              (click)="markSent()"
-            >
-              Позначити як переданий у ТЦК
-            </button>
+            <ui-button class="w-full" variant="danger" (click)="remove()">
+              Видалити чернетку
+            </ui-button>
           }
-          @if (!signed()) {
-            @if (auth.canEdit()) {
-              <button type="button" class="btn btn-danger w-full cursor-pointer" (click)="remove()">
-                Видалити чернетку
-              </button>
-            }
-            <p class="text-xs text-muted">
-              Після видалення зміни повернуться в чергу «Повідомлення ТЦК».
-            </p>
-          }
-        } @else {
-          <p class="text-sm text-muted">
-            Передано в ТЦК {{ l.sentAt | uaDateTime }}. Переданий лист не редагується.
+          <p class="text-xs text-muted">
+            Після видалення зміни повернуться в чергу «Повідомлення ТЦК».
           </p>
         }
       </section>

@@ -9,16 +9,10 @@ import {
 } from '@angular/core';
 import { applyEach, form, FormField, maxLength, required, submit } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { SelectComponent } from '../../../shared/components/select/select.component';
 import { SortableListComponent } from '../../../shared/components/sortable-list/sortable-list.component';
 import {
   LIST_COLUMN_OPTIONS,
-  LIST_GROUPING_OPTIONS,
   LIST_SECTION_TABS,
-  LIST_SORT_OPTIONS,
   MAX_LIST_SIGNERS,
   MAX_LIST_SUBTITLE,
   MAX_LIST_TITLE,
@@ -27,25 +21,40 @@ import {
 import type { ListSection } from '../../../shared/interfaces/dictionary.interface';
 import type {
   ListColumnKey,
-  ListGrouping,
   ListSectionSettingsBody,
   ListSettings,
   ListSettingsPageData,
   ListSort,
+  PriorityItem,
+  PriorityToggle,
 } from '../../../shared/interfaces/list-settings.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
 import { ListsService } from '../../../shared/services/lists.service';
-import { ToastService } from '../../../shared/services/toast.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import {
   columnItems,
+  enabledGrouping,
   fileSize,
+  groupingItems,
+  orderExample,
   sectionBody,
+  sortItems,
   toggleColumn,
   withNumberFirst,
 } from '../../../shared/utils/list-settings.utils';
+import { PriorityListComponent } from './priority-list/priority-list.component';
 import { MESSAGE } from '../../../shared/validators/employee-rules';
+import {
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiConfirmService,
+  UiFormFieldComponent,
+  UiIconButtonComponent,
+  UiIconComponent,
+  UiPageHeaderComponent,
+  UiToastService,
+} from '@mr/ui';
 
 /**
  * How the four lists of a legal entity look in the documents: the columns and their order, the order of the
@@ -55,20 +64,24 @@ import { MESSAGE } from '../../../shared/validators/employee-rules';
   selector: 'app-list-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    PageHeaderComponent,
-    IconComponent,
+    UiPageHeaderComponent,
+    UiIconComponent,
     RouterLink,
     FormField,
-    FormFieldComponent,
-    SelectComponent,
+    UiFormFieldComponent,
     SortableListComponent,
+    PriorityListComponent,
     UaDateTimePipe,
+    UiButtonComponent,
+    UiButtonLinkDirective,
+    UiIconButtonComponent,
   ],
   templateUrl: './list-settings.component.html',
 })
 export class ListSettingsComponent {
+  private readonly dialogs = inject(UiConfirmService);
   private readonly service = inject(ListsService);
-  private readonly toast = inject(ToastService);
+  private readonly toast = inject(UiToastService);
   protected readonly auth = inject(AuthService);
   private readonly notifyError = (message: string) => this.toast.error(message);
 
@@ -77,8 +90,6 @@ export class ListSettingsComponent {
 
   protected readonly tabs = LIST_SECTION_TABS;
   protected readonly columnOptions = LIST_COLUMN_OPTIONS;
-  protected readonly sortOptions = LIST_SORT_OPTIONS;
-  protected readonly groupingOptions = LIST_GROUPING_OPTIONS;
   protected readonly maxSigners = MAX_LIST_SIGNERS;
   protected readonly fileSize = fileSize;
 
@@ -107,12 +118,30 @@ export class ListSettingsComponent {
 
   protected readonly chosen = computed(() => new Set(this.model().columns));
   protected readonly columnItems = computed(() => columnItems(this.model().columns));
+  /** «Порядок осіб»: all the criteria, the main one first. */
+  protected readonly sortItems = computed(() => sortItems(this.model().sort));
+  /** «Підзаголовки»: the levels with switches; the rows keep their place on the screen. */
+  protected readonly groupingItems = linkedSignal<
+    ListSectionSettingsBody['groupBy'],
+    PriorityItem[]
+  >({
+    source: () => this.model().groupBy,
+    computation: (groupBy, previous) => groupingItems(groupBy, previous?.value),
+  });
+  protected readonly orderExample = computed(() =>
+    orderExample(this.model().sort, this.model().groupBy),
+  );
   protected readonly busy = signal(false);
 
-  protected selectSection(section: ListSection) {
+  protected async selectSection(section: ListSection) {
     if (section === this.section()) return;
-    if (this.dirty() && !window.confirm('Зміни цього списку не збережено. Перейти без збереження?'))
-      return;
+    if (this.dirty()) {
+      const choice = await this.dialogs.unsaved({
+        text: 'Ви змінили налаштування цього списку. Якщо перейти до іншого без збереження, зміни пропадуть.',
+      });
+      if (choice === 'stay') return;
+      if (choice === 'save' && !(await this.saveSection())) return;
+    }
     this.section.set(section);
   }
 
@@ -136,12 +165,25 @@ export class ListSettingsComponent {
     );
   }
 
-  protected setSort(value: string) {
-    this.set('sort', value as ListSort);
+  protected reorderSort(order: string[]) {
+    this.set('sort', order as ListSort[]);
   }
 
-  protected setGrouping(value: string) {
-    this.set('groupBy', value as ListGrouping);
+  protected reorderGrouping(order: string[]) {
+    const byValue = new Map(this.groupingItems().map((i) => [i.value, i]));
+    this.setGrouping(order.map((v) => byValue.get(v)!));
+  }
+
+  protected toggleGrouping(change: PriorityToggle) {
+    this.setGrouping(
+      this.groupingItems().map((i) => (i.value === change.value ? { ...i, on: change.on } : i)),
+    );
+  }
+
+  /** The rows as they are on the screen; the switched-on ones nest in their order. */
+  private setGrouping(items: PriorityItem[]) {
+    this.groupingItems.set(items);
+    this.set('groupBy', enabledGrouping(items));
   }
 
   protected setShowOutgoing(event: Event) {
@@ -166,16 +208,25 @@ export class ListSettingsComponent {
 
   protected async save(event: Event) {
     event.preventDefault();
+    await this.saveSection();
+  }
+
+  /** Saves the list on the screen; false — not saved (the errors are on the fields or in a snackbar). */
+  private async saveSection(): Promise<boolean> {
+    let saved = false;
     await submit(this.settingsForm, async () => {
       try {
-        const saved = await this.service.save(this.data().entityId, this.section(), this.model());
-        this.settings.set(saved);
+        this.settings.set(
+          await this.service.save(this.data().entityId, this.section(), this.model()),
+        );
         this.toast.success('Вигляд списку збережено');
+        saved = true;
         return undefined;
       } catch (err) {
         return formSubmitErrors(err, this.settingsForm, this.notifyError);
       }
     });
+    return saved;
   }
 
   protected exampleUrl() {
@@ -216,12 +267,13 @@ export class ListSettingsComponent {
   }
 
   protected async removeTemplate() {
-    if (
-      !window.confirm(
-        'Прибрати власний шаблон? Документ цього списку знову буде у вбудованому вигляді.',
-      )
-    )
-      return;
+    const ok = await this.dialogs.confirm({
+      title: 'Прибрати власний шаблон?',
+      text: 'Документ цього списку знову буде у вбудованому вигляді.',
+      confirmLabel: 'Прибрати шаблон',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.busy.set(true);
     try {
       const unsaved = this.dirty() ? this.model() : null;

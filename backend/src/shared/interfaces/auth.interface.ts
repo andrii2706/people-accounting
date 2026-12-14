@@ -1,6 +1,14 @@
 import type { Request } from 'express';
+import type { SupportGrant } from '../../platform/contracts/session.js';
 
 import type { User } from '../../users/user.entity.js';
+export type SessionEntry = 'portal' | 'login';
+
+/** A support access as the screens see it: the company, why and until when (seconds). */
+export interface SupportAccess extends SupportGrant {
+  legalEntityId: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -19,6 +27,10 @@ export interface AuthUser {
   address?: string;
   /** The applications the account may open (oblik, kadry, docs). */
   modules?: string[];
+  /** How this session began (GET /api/auth/me only). */
+  via?: SessionEntry;
+  /** A support access of the main administrator (read-only, until a time, to one company); absent — none. */
+  support?: SupportAccess | null;
 }
 
 export type SignupSource = 'ADMIN' | 'SELF';
@@ -30,8 +42,20 @@ export interface SessionPayload {
   /** Session start (seconds) — for the absolute session lifetime limit. */
   sst: number;
   role: UserRole;
+  /**
+   * How the person came in: from the portal (a ticket) — «Вийти» takes them back to the portal; through the sign-in
+   * of this application — to its sign-in page.
+   */
+  via?: SessionEntry;
   /** The shared session (ES256): the legal entity and the applications — for the other applications. */
   ent?: string | null;
+  /**
+   * A support access of the main administrator from the portal: the company is `ent`, read-only, ends at
+   * `until` at the latest, with its reason in the journal.
+   */
+  sup?: SupportGrant;
+  /** The temporary access of the vendor after a missed payment (from the portal): the session ends then (seconds). */
+  lim?: number;
   mods?: string[];
   iss?: string;
   aud?: string;
@@ -44,9 +68,11 @@ export interface SessionPayload {
  * ENTITY_ADMIN — administrator of one legal entity: its employees, documents, card, accounts (HR / director).
  * DIRECTOR — the head of one legal entity: the same as ENTITY_ADMIN, and adds his legal entity himself.
  * HR — responsible for the military registration in one legal entity: employees, notices, letters, reports.
+ * ACCOUNTANT — the accountant of one legal entity: its payments (plan, invoices, payment orders) and its general
+ *   requisites only — never its employees, lists, letters or any other personal data.
  * VENDOR — the system's supplier: sees only the payment page, no personal data.
  */
-export type UserRole = 'ADMIN' | 'ENTITY_ADMIN' | 'DIRECTOR' | 'HR' | 'VENDOR';
+export type UserRole = 'ADMIN' | 'ENTITY_ADMIN' | 'DIRECTOR' | 'HR' | 'ACCOUNTANT' | 'VENDOR';
 
 export type CredentialsResult =
   | { status: 'ok'; user: User }
@@ -173,3 +199,12 @@ export interface MfaStatus {
   required: boolean;
   recoveryLeft: number;
 }
+
+/**
+ * Why the entrance from the portal (SSO) was refused — goes to the sign-in page of the module as ?sso=…:
+ * off — the key of the portal is not set (PORTAL_TICKET_JWKS); keys — the key does not know the ticket (locally: the
+ * keys of the portal could not be fetched); expired / used — the ticket is old or opened already; invalid — not a
+ * ticket of the portal for this module; account — no account of this module for this person (an administrator
+ * adds it here) or it is switched off; support — the main administrator without a support access of the portal.
+ */
+export type SsoFailure = 'off' | 'keys' | 'expired' | 'used' | 'invalid' | 'account' | 'support';

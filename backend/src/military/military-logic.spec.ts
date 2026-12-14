@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fullYears } from '../common/utils/dates.utils.js';
 import {
+  compositionText,
   dutyCategory,
+  hasReachedAgeLimit,
   hasMobilizationOrder,
   isInExtractAt,
   isOnListsAt,
@@ -148,5 +150,32 @@ describe('military logic', () => {
         (w) => w.code === 'RESERVATION_EXPIRED',
       ),
     ).toBe(false);
+  });
+});
+
+describe('старі звання й «Інше звання» — правила за відповідником / складом', () => {
+  it('генерал-полковник — офіцер (група 1), граничний вік 65', () => {
+    const general = { ...base, rankCode: -6, birthDate: '1962-01-01' };
+    expect(listGroup(general)).toBe('G1');
+    expect(compositionText({ ...general, trainingProfile: 'загальновійськовий' })).toBe('загальновійськовий');
+    expect(hasReachedAgeLimit(general, '2026-10-01')).toBe(false);
+    expect(hasReachedAgeLimit(general, '2027-01-01')).toBe(true);
+  });
+
+  it('рядовий — рядовий склад (група 2)', () => {
+    const r = { ...base, rankCode: -1 };
+    expect(listGroup(r)).toBe('G2');
+    expect(compositionText(r)).toBe('рядовий');
+    expect(compositionText({ ...base, rankCode: -4, navy: true })).toBe('старшинський');
+  });
+
+  it('«Інше звання» з офіцерським складом — офіцер; без складу — не офіцер', () => {
+    const other = { ...base, rankCode: -99, rankCustomComposition: 'SENIOR_OFFICER' as const };
+    expect(listGroup(other)).toBe('G1');
+    expect(listGroup({ ...other, rankCustomComposition: 'SENIOR_NCO' })).toBe('G2');
+    expect(dutyCategory(other)).toBe('LIABLE');
+    expect(recordWarnings({ ...other, birthDate: '1960-01-01' }, '2026-10-01').map((w) => w.code)).toContain(
+      'AGE_LIMIT',
+    );
   });
 });

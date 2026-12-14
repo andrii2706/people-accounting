@@ -12,17 +12,29 @@ import { Subscription } from './subscription.entity.js';
 import { SubscriptionGateService } from './subscription-gate.service.js';
 import { SubscriptionsController, TermsController } from './subscriptions.controller.js';
 import { SubscriptionsService } from './subscriptions.service.js';
-import { VendorBillingController } from './vendor-billing.controller.js';
+import { BankTickController, VendorBillingController } from './vendor-billing.controller.js';
+import { BankService } from './bank/bank.service.js';
+import { BankSyncRun } from './bank-sync-run.entity.js';
+import { BankTransaction } from './bank-transaction.entity.js';
 
 /** Global: the AuthGuard asks the gate on every request. */
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Subscription, Invoice, BillingSettings, LegalEntity, User, OfferSignature]),
+    TypeOrmModule.forFeature([
+      Subscription,
+      Invoice,
+      BillingSettings,
+      LegalEntity,
+      User,
+      OfferSignature,
+      BankTransaction,
+      BankSyncRun,
+    ]),
     LegalEntitiesModule,
   ],
-  providers: [SubscriptionsService, SubscriptionGateService, OfferGateService, OfferService],
-  controllers: [TermsController, SubscriptionsController, VendorBillingController],
+  providers: [SubscriptionsService, SubscriptionGateService, OfferGateService, OfferService, BankService],
+  controllers: [TermsController, SubscriptionsController, VendorBillingController, BankTickController],
   exports: [SubscriptionGateService, SubscriptionsService, OfferGateService],
 })
 export class SubscriptionsModule {}

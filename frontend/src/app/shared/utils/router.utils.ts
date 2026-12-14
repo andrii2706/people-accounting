@@ -8,7 +8,7 @@ import {
   Router,
 } from '@angular/router';
 import { catchError, EMPTY, type Observable, of } from 'rxjs';
-import { ToastService } from '../services/toast.service';
+import { UiToastService } from '@mr/ui';
 
 /**
  * Wrapper for resolvers: 404 → redirect to the fallback with a message,
@@ -19,7 +19,7 @@ export function resolveOr<T>(
   fallback: string,
 ): Observable<T | RedirectCommand> {
   const router = inject(Router);
-  const toast = inject(ToastService);
+  const toast = inject(UiToastService);
   return source.pipe(
     catchError((err: unknown) => {
       if (err instanceof HttpErrorResponse && err.status === 401) return EMPTY;

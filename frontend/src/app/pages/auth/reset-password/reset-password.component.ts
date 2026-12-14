@@ -1,5 +1,3 @@
-import { CopyrightComponent } from '../../../shared/components/copyright/copyright.component';
-import { PasswordInputComponent } from '../../../shared/components/password-input/password-input.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,14 +9,20 @@ import {
 } from '@angular/core';
 import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import type { NewPasswordForm } from '../../../shared/interfaces/auth.interface';
 import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { AuthService } from '../../../shared/services/auth.service';
 import { apiErrorMessage, formSubmitErrors } from '../../../shared/utils/api-error.utils';
 import { orEmpty } from '../../../shared/utils/router.utils';
 import { passwordProblems } from '../../../shared/validators/password.validators';
+import {
+  UiAppIconComponent,
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiCopyrightComponent,
+  UiFormFieldComponent,
+  UiPasswordInputComponent,
+} from '@mr/ui';
 
 /**
  * «Set a new password» by the link from a letter (the password expires soon, or the administrator asked
@@ -28,13 +32,15 @@ import { passwordProblems } from '../../../shared/validators/password.validators
   selector: 'app-reset-password',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    PasswordInputComponent,
+    UiPasswordInputComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
+    UiFormFieldComponent,
+    UiAppIconComponent,
     RouterLink,
     UaDateTimePipe,
-    CopyrightComponent,
+    UiCopyrightComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './reset-password.component.html',
 })

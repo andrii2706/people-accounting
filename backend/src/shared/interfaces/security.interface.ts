@@ -22,7 +22,9 @@ export type SecurityEventKind =
   /** A file with a script, macro or program was not accepted. */
   | 'UPLOAD_BLOCKED'
   /** The 1C key came from an address that is not allowed or after its end. */
-  | 'HR_PUSH_DENIED';
+  | 'HR_PUSH_DENIED'
+  /** The main administrator opened the data of the legal entity from the portal (support, read-only, with a reason). */
+  | 'SUPPORT_ACCESS';
 
 export type SecurityLevel = 'INFO' | 'WARN' | 'CRITICAL';
 
@@ -88,4 +90,4 @@ export interface UnsafeFileVerdict {
 }
 
 /** What an upload is expected to be. */
-export type UploadKind = 'table' | 'docx' | 'signature';
+export type UploadKind = 'table' | 'docx' | 'signature' | 'proof';

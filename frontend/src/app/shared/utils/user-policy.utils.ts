@@ -3,7 +3,7 @@ import type { AuthUser, ManagedUser, UserRole } from '../interfaces/auth.interfa
 
 /**
  * May the user manage the account (the server checks the same): the main administrator — any;
- * the entity administrator / director — the HR and director accounts of his legal entity.
+ * the entity administrator / director — the HR, director and accountant accounts of his legal entity.
  */
 export function canManageUser(
   actor: Pick<AuthUser, 'role' | 'legalEntityId'> | null,
@@ -21,7 +21,7 @@ export function canManageUser(
 
 /** Roles that need a legal entity (the director may be without one — he adds his). */
 export function roleNeedsEntity(role: UserRole): boolean {
-  return role === 'ENTITY_ADMIN' || role === 'HR';
+  return role === 'ENTITY_ADMIN' || role === 'HR' || role === 'ACCOUNTANT';
 }
 
 /**

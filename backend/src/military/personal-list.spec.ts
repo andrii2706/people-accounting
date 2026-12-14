@@ -76,6 +76,25 @@ describe('Annex 5 personal lists', () => {
     expect(cells[17]).toContain('вих. № 1');
   });
 
+  it('prints an old title as chosen, «Інше звання» as typed; the VOS of a non-officer — 3 digits', () => {
+    const soldier = personalListCells(employee({ rankCode: -1, vos: '999097' }), '2026-10-27', '');
+    expect([soldier[2], soldier[7]]).toEqual(['рядовий', '999']);
+    expect(personalListCells(employee({ rankCode: 2, vos: '999097' }), '2026-10-27', '')[7]).toBe('999');
+    const general = personalListCells(employee({ rankCode: -6, vos: '999097' }), '2026-10-27', '');
+    expect([general[2], general[7]]).toEqual(['генерал-полковник', '999097']);
+    const other = personalListCells(
+      employee({
+        rankCode: -99,
+        rankCustom: 'капітан медичної служби',
+        rankCustomComposition: 'JUNIOR_OFFICER',
+        vos: '999097',
+      }),
+      '2026-10-27',
+      '',
+    );
+    expect([other[2], other[7]]).toEqual(['капітан медичної служби', '999097']);
+  });
+
   it('leaves rank, specialty, service and mobilization columns empty for conscripts', () => {
     const cells = personalListCells(employee({ rankCode: 0, vos: '' }), '2026-10-27', '');
     expect(cells[1]).toBe('призовник');
@@ -145,5 +164,29 @@ describe('notificationDeadline (Resolution No. 812)', () => {
   it('other data — by the 5th of the next month', () => {
     expect(notificationDeadline('REGISTERED_ADDRESS', '2026-10-14')).toBe('2026-11-05');
     expect(notificationDeadline('POSITION', '2026-12-20')).toBe('2027-01-05');
+  });
+});
+
+describe('column 17 and the titles without «Реквізити»', () => {
+  it('the appointment and the dismissal apart by «/»', () => {
+    const cells = personalListCells(
+      employee({
+        dismissalDate: '2026-11-19',
+        dismissalOrderDocName: 'наказ',
+        dismissalOrderNumber: '45-к',
+        dismissalOrderDate: '2026-11-19',
+      }),
+      '2026-11-21',
+      'про призначення: вих. № 15 від 03.03.2020 р. / про звільнення: вих. № 77 від 20.11.2026 р.',
+    );
+    expect(cells[16]).toMatch(
+      /наказ № 1-к від 10\.01\.2020 р\. \/ звільнений 19\.11\.2026 р\., наказ № 45-к від 19\.11\.2026 р\.$/,
+    );
+    expect(cells[17]).toMatch(/^про призначення: .* \/ про звільнення: вих\. № 77/);
+  });
+
+  it('no column title starts with «Реквізити»', () => {
+    expect(LIST_TITLES.filter((t) => /реквізит/i.test(t))).toEqual([]);
+    expect(LIST_TITLES[16]).toBe('Посада, акт про призначення на посаду/ звільнення з посади');
   });
 });

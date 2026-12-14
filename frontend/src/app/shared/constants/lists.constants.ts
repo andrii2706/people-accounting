@@ -81,6 +81,14 @@ export const EXTRACT_SECTIONS: SelectOption<ListSection>[] = LIST_TABS.filter(
   (t): t is SelectOption<ListSection> => t.value !== 'ALL',
 );
 
+/** Short headers of the extracts table (the full title is in the tooltip). */
+export const EXTRACT_SECTION_SHORT: Record<ListSection, string> = {
+  OFFICERS: 'Офіц.',
+  SOLDIERS: 'Ряд./серж.',
+  WOMEN: 'Жінки',
+  CONSCRIPTS: 'Призов.',
+};
+
 /** Names of the reports — in the menu, the search, the titles of the pages. */
 export const REPORT_NAMES = {
   lists: 'Списки персонального обліку призовників, військовозобов’язаних та резервістів',

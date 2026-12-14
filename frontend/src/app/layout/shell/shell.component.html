@@ -10,57 +10,49 @@
 <div class="flex min-h-screen">
   <!-- sidebar: drawer below 1024px, compact icon rail 1024–1279px, full panel from 1280px -->
   <aside
-    class="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-[#fbfbf9] transition-transform lg:w-[72px] lg:translate-x-0 xl:w-64"
+    class="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-surface transition-transform lg:w-[72px] lg:translate-x-0 xl:w-64"
     [class.-translate-x-full]="!menuOpen()"
   >
     <div
       class="flex items-center gap-3 px-5 py-5 lg:justify-center lg:px-0 xl:justify-start xl:px-5"
     >
-      <span class="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-600 text-white"
-        ><app-icon name="shield" [size]="18"
-      /></span>
+      <ui-app-icon app="oblik" [size]="36" />
       <div class="min-w-0 leading-tight lg:hidden xl:block">
         <p class="text-sm font-semibold">Військовий облік</p>
         <p class="truncate text-xs text-muted">{{ orgName() || 'персонал підприємства' }}</p>
       </div>
     </div>
-    @if (otherApps().length) {
-      <!-- the other applications of the domain: plain links, the session is shared — no sign-in again -->
-      <nav
-        class="mx-3 mb-1 rounded-xl bg-sunken p-1 text-[13px] lg:hidden xl:block"
-        aria-label="Застосунки"
-      >
-        @for (a of otherApps(); track a.path) {
-          <a
-            [href]="a.path"
-            class="block truncate rounded-lg px-3 py-1.5 text-muted hover:bg-surface hover:text-ink"
-            >{{ a.title }}</a
-          >
-        }
-      </nav>
+    @if (toPortal()) {
+      <!-- the portal and the other modules of the account: plain links (the session is shared — no sign-in again)
+           with the cover of leaving; only icons on the rail (1024–1279 px); only for the one who came from the
+           portal -->
+      <ui-app-switcher current="oblik" [rail]="true" class="mx-3 mb-1" />
     }
 
     <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 py-1" aria-label="Головне меню">
       @for (group of navGroups(); track group.title) {
-        <p
-          class="px-3 pt-4 pb-1.5 text-[11px] tracking-[0.08em] text-muted uppercase first:pt-1 lg:hidden xl:block"
-        >
+        <p class="px-3 pt-4 pb-1 text-xs font-medium text-faint first:pt-1 lg:hidden xl:block">
           {{ group.title }}
         </p>
         @for (item of group.items; track item.path) {
           <a
             [routerLink]="item.path"
-            routerLinkActive="!bg-brand-100 !font-semibold !text-brand-700"
+            routerLinkActive="!bg-sunken !font-semibold !text-ink shadow-[inset_3px_0_0_var(--color-brand-600)]"
             [routerLinkActiveOptions]="{ exact: !!item.exact }"
             [attr.title]="item.label"
-            [attr.aria-label]="item.label"
-            class="relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-[#3a3f34] transition-colors hover:bg-sunken lg:justify-center xl:justify-start"
+            [attr.aria-label]="
+              item.path === '/notifications' && pendingCount() > 0
+                ? item.label + ' ' + pendingCount() + ' — змін чекають листа'
+                : item.label
+            "
+            class="relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium text-muted transition-colors hover:bg-sunken hover:text-ink lg:justify-center xl:justify-start"
           >
-            <app-icon [name]="item.icon" [size]="17" />
+            <ui-icon [name]="item.icon" [size]="17" />
             <span class="flex-1 lg:hidden xl:inline">{{ item.label }}</span>
             @if (item.path === '/notifications' && pendingCount() > 0) {
-              <span
-                class="rounded-full bg-[#fbe9e7] px-1.5 text-[11px] font-semibold text-danger lg:absolute lg:top-0.5 lg:right-1 xl:static"
+              {{ ' '
+              }}<span
+                class="rounded-full bg-danger/12 px-1.5 text-[11px] font-semibold text-danger lg:absolute lg:top-0.5 lg:right-1 xl:static"
                 >{{ pendingCount() }}</span
               >
             }
@@ -72,12 +64,12 @@
     <div class="border-t border-line p-3">
       <a
         routerLink="/settings"
-        routerLinkActive="!bg-brand-100 !font-semibold !text-brand-700"
+        routerLinkActive="!bg-sunken !font-semibold !text-ink shadow-[inset_3px_0_0_var(--color-brand-600)]"
         title="Налаштування"
         aria-label="Налаштування"
-        class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-[#3a3f34] hover:bg-sunken lg:justify-center xl:justify-start"
+        class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium text-muted hover:bg-sunken hover:text-ink lg:justify-center xl:justify-start"
       >
-        <app-icon name="settings" [size]="17" />
+        <ui-icon name="settings" [size]="17" />
         <span class="lg:hidden xl:inline">Налаштування</span>
       </a>
     </div>
@@ -96,30 +88,31 @@
     <header
       class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur sm:px-6 xl:px-8"
     >
-      <button
+      <ui-icon-button
+        class="lg:hidden"
+        icon="menu"
+        size="lg"
         type="button"
-        class="icon-btn size-9 lg:hidden"
         (click)="menuOpen.set(true)"
-        aria-label="Меню"
-      >
-        <app-icon name="menu" />
-      </button>
+        label="Меню"
+      />
       <button
         type="button"
-        class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[10px] border border-line bg-canvas px-3 py-2 text-left text-sm text-muted transition-colors hover:border-[#d8d7cf] sm:max-w-[30rem]"
+        class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-sunken px-3 py-2 text-left text-sm text-muted transition-colors hover:border-[var(--ui-field-border)] sm:max-w-[30rem]"
         (click)="paletteOpen.set(true)"
       >
-        <app-icon name="search" [size]="16" />
+        <ui-icon name="search" [size]="16" />
         <span class="flex-1 truncate">Знайти працівника, РНОКПП, лист або дію…</span>
         <kbd
-          class="hidden rounded-md border border-[#d8d7cf] bg-surface px-1.5 py-0.5 text-[11px] sm:inline"
+          class="hidden rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] sm:inline"
           >Ctrl K</kbd
         >
       </button>
       <span class="ml-auto hidden text-sm whitespace-nowrap text-muted md:inline">{{ today }}</span>
+      <ui-theme-toggle />
       <button
         type="button"
-        class="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border border-line bg-surface text-[#3a3f34] hover:bg-sunken"
+        class="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
         [class.!bg-sunken]="inboxOpen()"
         [attr.aria-expanded]="inboxOpen()"
         [attr.aria-label]="
@@ -128,7 +121,7 @@
         title="Сповіщення"
         (click)="toggleInbox()"
       >
-        <app-icon name="bell" [size]="18" />
+        <ui-icon name="bell" [size]="18" />
         @if (inbox.unreadCount()) {
           <span
             class="absolute -top-1.5 -right-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] leading-[18px] font-semibold text-white"
@@ -141,7 +134,7 @@
           type="button"
           class="grid size-9 cursor-pointer place-items-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700"
           [attr.aria-expanded]="profileOpen()"
-          aria-label="Профіль"
+          [attr.aria-label]="auth.initials() + ' — профіль'"
           (click)="profileOpen.set(!profileOpen())"
         >
           {{ auth.initials() }}
@@ -168,33 +161,51 @@
               role="menuitem"
               class="flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-sunken"
               (click)="profileOpen.set(false)"
-              ><app-icon name="key" [size]="16" /> Профіль і пароль</a
+              ><ui-icon name="key" [size]="16" /> Профіль і пароль</a
             >
-            @if (account.billingRequired()) {
-              <a
-                routerLink="/account/subscription"
-                role="menuitem"
-                class="flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-sunken"
-                (click)="profileOpen.set(false)"
-                ><app-icon name="file" [size]="16" /> Підписка й рахунки</a
-              >
-            }
+            <a
+              routerLink="/accessibility"
+              role="menuitem"
+              class="flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-sunken"
+              (click)="profileOpen.set(false)"
+              ><ui-icon name="accessibility" [size]="16" /> <span class="flex-1">Доступність</span>
+              @if (a11y.changed()) {
+                <span class="badge bg-sunken text-muted">{{ a11y.changed() }}</span>
+              }
+            </a>
             <button
               type="button"
               role="menuitem"
               class="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left text-sm text-danger hover:bg-sunken"
               (click)="logout()"
             >
-              <app-icon name="logout" [size]="16" /> Вийти
+              <ui-icon name="logout" [size]="16" /> Вийти
             </button>
           </div>
         }
       </div>
     </header>
-    <main class="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 sm:py-8 xl:px-8">
+    @if (support(); as s) {
+      <!-- a support access of the main administrator: the company sees it in its security journal -->
+      <div
+        class="mx-4 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-warning/25 bg-warning/5 px-4 py-2.5 text-sm sm:mx-6 xl:mx-8"
+        role="status"
+      >
+        <b class="font-semibold text-warning">Сервісний доступ — лише перегляд</b>
+        <span class="text-muted">до {{ s.untilText }}</span>
+        <span class="min-w-0 flex-[1_1_240px] truncate text-muted" [title]="s.reason"
+          >Підстава: {{ s.reason }}</span
+        >
+      </div>
+    }
+    <main
+      id="main"
+      tabindex="-1"
+      class="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 xl:px-8"
+    >
       <router-outlet />
     </main>
-    <app-copyright class="px-4 pb-6" />
+    <ui-copyright class="px-4 pb-6" />
   </div>
 </div>
 
@@ -202,25 +213,12 @@
   <app-command-palette (closed)="paletteOpen.set(false)" />
 }
 
-@if (idle.secondsLeft(); as seconds) {
-  <div
-    class="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-[min(34rem,calc(100%-2rem))] items-center gap-4 rounded-xl border border-warning/40 bg-surface px-5 py-4 shadow-lg"
-    role="alertdialog"
-    aria-live="assertive"
-    aria-labelledby="idle-title"
-  >
-    <app-icon name="clock" class="shrink-0 text-warning" />
-    <div class="min-w-0 flex-1 text-sm">
-      <p id="idle-title" class="font-semibold">Вихід через {{ seconds }} с через бездіяльність</p>
-      <p class="text-muted">
-        Незбережені зміни буде втрачено. Порухайте мишкою або натисніть кнопку.
-      </p>
-    </div>
-    <button type="button" class="btn btn-primary cursor-pointer" (click)="idle.touch()">
-      Залишитися
-    </button>
-  </div>
-}
+<ui-idle-host
+  appTitle="Військовий облік"
+  [leaving]="toPortal() ? 'Повертаємо на портал…' : 'Відкриваємо вхід…'"
+  [href]="toPortal() ? '/' : 'login'"
+  [linkText]="toPortal() ? 'Перейти на портал' : 'Увійти знову'"
+/>
 
 @if (inboxOpen()) {
   <button
@@ -243,13 +241,9 @@
       </h2>
       <div class="flex items-center gap-1">
         @if (inbox.unreadCount()) {
-          <button type="button" class="btn btn-ghost btn-sm" (click)="markAllRead()">
-            Прочитати все
-          </button>
+          <ui-button variant="ghost" size="sm" (click)="markAllRead()"> Прочитати все </ui-button>
         }
-        <button type="button" class="icon-btn" aria-label="Закрити" (click)="closeInbox()">
-          <app-icon name="x" [size]="16" />
-        </button>
+        <ui-icon-button icon="x" type="button" label="Закрити" (click)="closeInbox()" />
       </div>
     </header>
     <div class="overflow-y-auto">
@@ -279,7 +273,7 @@
       @if (inbox.unreadCount()) {
         <header class="border-b border-line px-5 py-4">
           <h3 class="flex items-center gap-2 text-lg font-semibold">
-            <app-icon name="bell" class="text-brand-600" /> Нові сповіщення:
+            <ui-icon name="bell" class="text-brand-600" /> Нові сповіщення:
             {{ inbox.unreadCount() }}
           </h3>
           <p class="mt-1 flex flex-wrap gap-x-4 text-sm text-muted">
@@ -310,16 +304,10 @@
       }
       <footer class="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
         @if (inbox.unreadCount()) {
-          <button type="button" class="btn btn-ghost cursor-pointer" (click)="markAllRead()">
-            Позначити все прочитаним
-          </button>
-          <button type="button" class="btn btn-secondary cursor-pointer" (click)="showAll()">
-            Усі сповіщення
-          </button>
+          <ui-button variant="ghost" (click)="markAllRead()"> Позначити все прочитаним </ui-button>
+          <ui-button (click)="showAll()"> Усі сповіщення </ui-button>
         }
-        <button type="button" class="btn btn-primary cursor-pointer" (click)="closeInbox()">
-          Зрозуміло
-        </button>
+        <ui-button variant="primary" (click)="closeInbox()"> Зрозуміло </ui-button>
       </footer>
     </section>
   </div>

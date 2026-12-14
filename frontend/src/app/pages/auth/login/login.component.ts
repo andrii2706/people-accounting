@@ -1,7 +1,11 @@
 import { REPORT_NAMES } from '../../../shared/constants/lists.constants';
-import { BILLING_CLOSED_TEXT } from '../../../shared/constants/auth.constants';
-import { PasswordInputComponent } from '../../../shared/components/password-input/password-input.component';
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import {
+  BILLING_CLOSED_TEXT,
+  PORTAL_HOME,
+  SSO_FAILURE_TEXT,
+} from '../../../shared/constants/auth.constants';
+import { COPYRIGHT_TEXT } from '../../../shared/constants/subscription.constants';
+import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,33 +17,45 @@ import {
 } from '@angular/core';
 import { email, form, FormField, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { CopyrightComponent } from '../../../shared/components/copyright/copyright.component';
+import { LoginPreviewComponent } from './login-preview/login-preview.component';
 import { AccountService } from '../../../shared/services/account.service';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { AuthService } from '../../../shared/services/auth.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
-import { CodeInputComponent } from '../../../shared/components/code-input/code-input.component';
-import { RecoveryCodesComponent } from '../../../shared/components/recovery-codes/recovery-codes.component';
-import { TwoFactorSetupComponent } from '../../../shared/components/two-factor-setup/two-factor-setup.component';
-import type { LoginStep } from '../../../shared/interfaces/auth.interface';
-import { isCodeLike, normalizeCode } from '../../../shared/utils/two-factor.utils';
+import type { LoginStep, SsoFailure } from '../../../shared/interfaces/auth.interface';
 import type { LoginChallenge, TwoFactorSetup } from '../../../../platform/contracts/session';
+import {
+  UiAlertComponent,
+  UiAppIconComponent,
+  UiButtonComponent,
+  UiCodeInputComponent,
+  UiFormFieldComponent,
+  uiIsCodeLike,
+  UiLeaveDirective,
+  uiNormalizeCode,
+  UiPasswordInputComponent,
+  UiRecoveryCodesComponent,
+  UiTwoFactorSetupComponent,
+} from '@mr/ui';
 
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    PasswordInputComponent,
+    UiLeaveDirective,
+    UiPasswordInputComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
+    UiFormFieldComponent,
+    UiAppIconComponent,
     RouterLink,
-    CopyrightComponent,
-    CodeInputComponent,
-    RecoveryCodesComponent,
-    TwoFactorSetupComponent,
+    UiCodeInputComponent,
+    UiRecoveryCodesComponent,
+    UiTwoFactorSetupComponent,
+    UiAlertComponent,
+    LoginPreviewComponent,
+    NgTemplateOutlet,
+    UiButtonComponent,
   ],
+  host: { class: 'flex min-h-dvh' },
   templateUrl: './login.component.html',
 })
 export class LoginComponent {
@@ -52,11 +68,22 @@ export class LoginComponent {
   readonly reason = input<string>('');
   /** ?signup=rejected — the KEP sign-up was not confirmed. */
   readonly signup = input<string>('');
+  /** ?reason=sso&sso=keys — why the entrance from the portal was refused. */
+  readonly sso = input<string>('');
+
+  /** The text of a refused entrance from the portal; an unknown code — the general one. */
+  protected readonly ssoMessage = computed(() =>
+    this.reason() === 'sso'
+      ? (SSO_FAILURE_TEXT[this.sso() as SsoFailure] ?? SSO_FAILURE_TEXT.invalid)
+      : '',
+  );
+  protected readonly portalHome = PORTAL_HOME;
 
   protected readonly error = signal('');
   /** ?reason=billing — the module was closed for a debt (the text of the API, if it came). */
   protected readonly closedMessage = this.auth.closedMessage;
   protected readonly billingClosedText = BILLING_CLOSED_TEXT;
+  protected readonly copyright = COPYRIGHT_TEXT;
   /** The password → the code from the app (or setting the app up) → the recovery codes. */
   protected readonly step = signal<LoginStep>('password');
   private readonly challenge = signal<LoginChallenge | null>(null);
@@ -66,7 +93,7 @@ export class LoginComponent {
   /** The phone is not at hand — a recovery code instead. */
   protected readonly recovery = signal(false);
   protected readonly busy = signal(false);
-  protected readonly codeReady = computed(() => isCodeLike(this.code()));
+  protected readonly codeReady = computed(() => uiIsCodeLike(this.code()));
   /** The link «Зареєструвати компанію» — when the self sign-up is on. */
   protected readonly signupEnabled = signal(false);
   /** The three reports — each its own paragraph under the title (the left panel). */
@@ -137,7 +164,7 @@ export class LoginComponent {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.auth.loginCode(ticket, normalizeCode(this.code()));
+      await this.auth.loginCode(ticket, uiNormalizeCode(this.code()));
       await this.done();
     } catch (err) {
       this.error.set(apiErrorMessage(err, 'Не вдалося увійти'));

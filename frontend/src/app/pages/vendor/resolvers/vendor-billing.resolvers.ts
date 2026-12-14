@@ -14,7 +14,11 @@ export const billingSettingsResolver: ResolveFn<BillingSettingsView> = () =>
 export const vendorSubscriptionsResolver: ResolveFn<VendorBillingData> = () => {
   const service = inject(VendorBillingService);
   return resolveOr(
-    forkJoin({ subscriptions: service.subscriptions(), invoices: service.invoices() }),
+    forkJoin({
+      subscriptions: service.subscriptions(),
+      invoices: service.invoices(),
+      entities: service.entities(),
+    }),
     '/vendor',
   ) as never;
 };

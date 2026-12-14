@@ -43,10 +43,19 @@ export const EMPLOYEES_ROUTES: Routes = [
       import('./employee-detail/employee-detail.component').then((m) => m.EmployeeDetailComponent),
   },
   {
+    path: ':id/history',
+    title: 'Дані станом на дату · Військовий облік',
+    loadComponent: () =>
+      import('./employee-history/employee-history.component').then(
+        (m) => m.EmployeeHistoryComponent,
+      ),
+  },
+  {
     path: ':id/edit',
     canActivate: [editorGuard],
     title: 'Редагування · Військовий облік',
-    resolve: { employee: employeeDetailsResolver },
+    // the notices — to show «№ і дата повідомлення до ТЦК» of the hiring and the dismissal in the form
+    resolve: { employee: employeeDetailsResolver, notices: employeeNoticesResolver },
     loadComponent: () =>
       import('./employee-form/employee-form.component').then((m) => m.EmployeeFormComponent),
   },

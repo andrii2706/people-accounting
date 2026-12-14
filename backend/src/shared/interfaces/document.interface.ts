@@ -1,3 +1,4 @@
+import type { LetterheadSettings } from './letterhead.interface.js';
 import type { IsoDate } from './common.interface.js';
 import type { ChangeType, ListSection } from './dictionary.interface.js';
 import type { ListLayout, ListSectionSettings, ListSigner } from './list-settings.interface.js';
@@ -85,6 +86,7 @@ export interface TextOpts {
 export interface CellSpec {
   text: string;
   bold?: boolean;
+  italics?: boolean;
   align?: TextOpts['align'];
   size?: number;
   colSpan?: number;
@@ -117,6 +119,8 @@ export interface ChangeNoticeInput {
   notices: NoticeItem[];
   org: Organization;
   responsible: ResponsibleInfo | null;
+  /** The letterhead of the legal entity (none — the requisites in the corner). */
+  letterhead?: LetterheadSettings;
 }
 
 /**
@@ -147,15 +151,22 @@ export interface InventoryItem {
 /** Cover letter and inventory for extracts (or lists) sent to a TCK for reconciliation. */
 export interface ReconciliationInput {
   letter: { number: string; date: IsoDate };
+  /** The declared value of every line of form 107, грн (the label settings of the legal entity). */
+  declaredValue?: number;
   /** «станом на» of the extracts */
   reportDate: IsoDate;
   tck: Tck | null;
   org: Organization;
   responsible: ResponsibleInfo | null;
+  /** The letterhead of the legal entity (none — the requisites in the corner). */
+  letterhead?: LetterheadSettings;
   /** Extracts about the people of the TCK (true) or the whole lists (false). */
   extract: boolean;
-  /** The lists in the package with the number of people in each (empty ones are left out). */
-  sections: { section: ListSection; people: number }[];
+  /**
+   * The lists in the package with the number of people in each (empty ones are left out) and the sheets of one
+   * copy (null — unknown, a blank for the pen).
+   */
+  sections: { section: ListSection; people: number; sheets?: number | null }[];
   /** The people of the extract, in the order of the lists. */
   people: ReconciliationPerson[];
   part: Exclude<ReconciliationPart, 'all'>;
@@ -164,6 +175,8 @@ export interface ReconciliationInput {
 export interface ListsInput {
   date: IsoDate;
   extract: boolean;
+  /** The TCK an extract is made for — printed under the title. */
+  tckName?: string;
   /** The four lists (officers, soldiers, women, conscripts) laid out by their settings. */
   sections: ListDocumentSection[];
   org: Organization;
@@ -217,6 +230,8 @@ export interface InventoryInput {
   org: Organization;
   tck: Tck | null | undefined;
   items: (string | InventoryItem)[];
+  /** The declared value of every line, грн (the label settings of the legal entity); 0 — left for the pen. */
+  declaredValue?: number;
 }
 
 /** The operational report rows on a date. */
@@ -230,4 +245,28 @@ export interface ResponsibleInfo {
   fullName: string;
   position: string;
   phone: string;
+}
+
+/** A cell for the estimate of pages: its text and size, points. */
+export interface PageEstimateCell {
+  text: string;
+  size: number;
+  colSpan?: number;
+}
+
+/** A block of text outside the table (a heading line, a signature), with its height in twips. */
+export interface PageEstimateBlock {
+  height: number;
+}
+
+/** A document of a text, a table with repeating header rows and a text after it — for the estimate of pages. */
+export interface PageEstimateInput {
+  /** The height of the text area of a page, twips. */
+  pageHeight: number;
+  /** The widths of the columns of the table, twips. */
+  widths: number[];
+  before: PageEstimateBlock[];
+  header: PageEstimateCell[][];
+  rows: PageEstimateCell[][];
+  after: PageEstimateBlock[];
 }

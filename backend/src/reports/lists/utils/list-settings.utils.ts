@@ -2,9 +2,11 @@ import { LIST_SECTIONS } from '../../../military/dictionaries.js';
 import type { FieldError } from '../../../shared/interfaces/common.interface.js';
 import type { ListSection } from '../../../shared/interfaces/dictionary.interface.js';
 import type {
+  ListGrouping,
   ListSectionSettings,
   ListSettings,
   ListSigner,
+  ListSort,
 } from '../../../shared/interfaces/list-settings.interface.js';
 import {
   DEFAULT_LIST_SECTION,
@@ -23,8 +25,8 @@ export function withListDefaults(saved: Partial<Record<ListSection, Partial<List
     const s = saved?.[section] ?? {};
     out[section] = {
       columns: visibleColumns(Array.isArray(s.columns) && s.columns.length ? s.columns : DEFAULT_LIST_SECTION.columns),
-      sort: LIST_SORTS.includes(s.sort!) ? s.sort! : DEFAULT_LIST_SECTION.sort,
-      groupBy: LIST_GROUPINGS.includes(s.groupBy!) ? s.groupBy! : DEFAULT_LIST_SECTION.groupBy,
+      sort: normalizeSort(s.sort),
+      groupBy: normalizeGrouping(s.groupBy),
       title: typeof s.title === 'string' ? s.title : '',
       subtitle: typeof s.subtitle === 'string' ? s.subtitle : '',
       showOutgoing: typeof s.showOutgoing === 'boolean' ? s.showOutgoing : DEFAULT_LIST_SECTION.showOutgoing,
@@ -33,6 +35,23 @@ export function withListDefaults(saved: Partial<Record<ListSection, Partial<List
     };
   }
   return out;
+}
+
+/**
+ * All the criteria of the order, each once: the saved ones first (an old single value — the main one), the rest in
+ * the default priority; unknown ones are dropped.
+ */
+export function normalizeSort(saved: unknown): ListSort[] {
+  const list = (Array.isArray(saved) ? saved : [saved]).filter((x): x is ListSort =>
+    LIST_SORTS.includes(x as ListSort),
+  );
+  return [...new Set([...list, ...LIST_SORTS])];
+}
+
+/** The levels of sub-headings, each once, known ones only; an old «NONE» — none, an old single value — one level. */
+export function normalizeGrouping(saved: unknown): ListGrouping[] {
+  const list = Array.isArray(saved) ? saved : [saved];
+  return [...new Set(list.filter((x): x is ListGrouping => LIST_GROUPINGS.includes(x as ListGrouping)))];
 }
 
 const cleanSigner = (s: Partial<ListSigner>): ListSigner => ({

@@ -27,7 +27,7 @@ import { DEMO_ENTITY_B, TEST_ACCOUNTS, TEST_ACCOUNTS_PASSWORD } from './test-acc
 
 async function seedTestAccounts() {
   if (loadEnv().isProduction) {
-    console.error('Тестові облікові записи не створюються в production.');
+    console.error('Test accounts are not created in production.');
     process.exitCode = 1;
     return;
   }
@@ -56,7 +56,7 @@ async function seedTestAccounts() {
     // legal entity A — the first one (npm run seed creates «Приклад»); B — the demo one
     const [first] = await entitiesRepo.find({ order: { createdAt: 'ASC' }, take: 1 });
     if (!first) {
-      console.error('Спершу додайте юрособу: npm run seed (або в «Налаштуваннях»).');
+      console.error('Add a legal entity first: npm run seed (or in Settings).');
       process.exitCode = 1;
       return;
     }
@@ -120,21 +120,21 @@ async function seedTestAccounts() {
     }
 
     const name = (e: LegalEntity) => e.shortName || e.fullName;
-    console.log(`\nЮрособа А: ${name(first)}\nЮрособа Б: ${name(b)}\n`);
+    console.log(`\nLegal entity A: ${name(first)}\nLegal entity B: ${name(b)}\n`);
     console.table([
       {
         email: admin.email,
-        роль: 'ADMIN',
-        юрособа: 'усі',
-        пароль: '(ADMIN_PASSWORD з .env)',
-        для_чого: 'головний адміністратор',
+        role: 'ADMIN',
+        entity: 'all',
+        password: '(ADMIN_PASSWORD from .env)',
+        purpose: 'main administrator',
       },
       ...TEST_ACCOUNTS.map((a) => ({
         email: a.email,
-        роль: a.role,
-        юрособа: a.entity ?? '—',
-        пароль: password,
-        для_чого: a.purpose,
+        role: a.role,
+        entity: a.entity ?? '—',
+        password,
+        purpose: a.purpose,
       })),
     ]);
   } finally {

@@ -11,9 +11,6 @@ import {
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
-import { CopyrightComponent } from '../../../shared/components/copyright/copyright.component';
-import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { KepSignComponent } from '../../../shared/components/kep-sign/kep-sign.component';
 import {
   EMPTY_SIGNUP_FORM,
@@ -31,6 +28,14 @@ import {
   formSubmitErrors,
 } from '../../../shared/utils/api-error.utils';
 import { fromBase64 } from '../../../shared/utils/file.utils';
+import {
+  UiAppIconComponent,
+  UiButtonComponent,
+  UiButtonLinkDirective,
+  UiCopyrightComponent,
+  UiFormFieldComponent,
+  UiPageLoaderComponent,
+} from '@mr/ui';
 
 /**
  * Sign-up of a company by its head: the code of the legal entity + the work e-mail → the statement signed with
@@ -41,12 +46,15 @@ import { fromBase64 } from '../../../shared/utils/file.utils';
   selector: 'app-register',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    UiPageLoaderComponent,
     FormField,
-    FormFieldComponent,
-    IconComponent,
+    UiFormFieldComponent,
+    UiAppIconComponent,
     RouterLink,
-    CopyrightComponent,
+    UiCopyrightComponent,
     KepSignComponent,
+    UiButtonComponent,
+    UiButtonLinkDirective,
   ],
   templateUrl: './register.component.html',
 })

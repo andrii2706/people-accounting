@@ -74,7 +74,7 @@ export class ExportInterceptor implements NestInterceptor {
       try {
         out = (await stampOfficeFile(original, stampText(id, user.fullName, new Date()))) ?? original;
       } catch (err) {
-        this.logger.warn(`Не вдалося позначити файл «${fileName}»: ${(err as Error).message}`);
+        this.logger.warn(`Exported file not stamped: ${(err as Error).message}`);
       }
     }
     await this.security.recordExport({

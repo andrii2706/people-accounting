@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -31,7 +32,7 @@ import {
   MARITAL_STATUSES,
   MILITARY_DOCUMENT_TYPES,
 } from '../military/dictionaries.js';
-import { COMPOSITION_LABELS, RANKS } from '../military/ranks.js';
+import { COMPOSITION_LABELS, CUSTOM_RANK_COMPOSITIONS, RANKS } from '../military/ranks.js';
 import { Tck } from './tck.entity.js';
 import { tckPlace, withPlace } from './utils/tck-place.utils.js';
 import { CreateTckDto } from './dictionaries.dto.js';
@@ -54,7 +55,14 @@ export class DictionariesController {
   @Get('dictionaries')
   all() {
     return {
-      ranks: RANKS.map((r) => ({ ...r, compositionLabel: COMPOSITION_LABELS[r.composition] })),
+      // the current ranks (0…22), then the old titles and «Інше звання» (legacy, equivalent, custom)
+      ranks: RANKS.map((r) => ({
+        ...r,
+        legacy: !!r.legacy,
+        compositionLabel: r.custom ? '' : COMPOSITION_LABELS[r.composition],
+      })),
+      /** The compositions «Інше звання» can be chosen with. */
+      rankCompositions: CUSTOM_RANK_COMPOSITIONS.map((value) => ({ value, label: COMPOSITION_LABELS[value] })),
       educationLevels: EDUCATION_LEVELS,
       maritalStatuses: MARITAL_STATUSES,
       militaryDocumentTypes: MILITARY_DOCUMENT_TYPES,
@@ -76,9 +84,15 @@ export class DictionariesController {
     return this.tckRepo.find({ order: { name: 'ASC' } });
   }
 
-  @Roles('ADMIN')
+  /** A missing TCK may be added by whoever keeps the cards (from the card itself); editing — only the administrator. */
+  @Roles('ADMIN', 'ENTITY_ADMIN', 'DIRECTOR', 'HR')
   @Post('tck')
   async createTck(@Body() dto: CreateTckDto) {
+    const same = await this.tckRepo
+      .createQueryBuilder('t')
+      .where('LOWER(TRIM(t.name)) = LOWER(TRIM(:name))', { name: dto.name })
+      .getOne();
+    if (same) throw new BadRequestException('Такий ТЦК уже є в довіднику — оберіть його зі списку');
     return this.tckRepo.save(this.tckRepo.create(await this.placed(dto)));
   }
 

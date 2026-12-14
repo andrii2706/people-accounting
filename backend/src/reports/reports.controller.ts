@@ -1,7 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { NIL_UUID } from '../common/constants/common.constants.js';
-import { docxFile, listsFile } from '../common/utils/file-response.utils.js';
+import { formatUa } from '../common/utils/dates.utils.js';
+import { docxFile, fileNamePart, listsFile } from '../common/utils/file-response.utils.js';
+import { EXTRACT_FILE_NAME } from './lists/lists.constants.js';
 import { parseEntityId, parseListGroups, parseReportDate, parseTckId } from './utils/report-params.utils.js';
 import { CurrentUser, EntityScope } from '../common/decorators/auth.decorators.js';
 import { scopedEntity } from '../common/utils/entity-scope.utils.js';
@@ -70,7 +72,12 @@ export class ReportsController {
       legalEntityId: scopedEntity(scope, parseEntityId(entity)),
       tckId,
     });
-    return listsFile(doc, `${ids || tckId ? 'Витяг' : 'Списки'} військового обліку ${d}`);
+    // an extract — named as the page: «Витяг зі списків персонального обліку для звірок <ТЦК> 02.12.2026»
+    const name =
+      ids || tckId
+        ? [EXTRACT_FILE_NAME, doc.tckName ? fileNamePart(doc.tckName) : '', formatUa(d)].filter(Boolean).join(' ')
+        : `Списки військового обліку ${d}`;
+    return listsFile(doc, name);
   }
 
   @Get('operational')

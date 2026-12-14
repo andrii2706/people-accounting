@@ -18,6 +18,9 @@ export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): Da
     migrationsTableName: 'migrations',
     synchronize: false,
     logging: env.DB_LOGGING === 'true',
+    // JIT off: the queries here are small, but the eager relations make the planner's estimate large on fresh
+    // tables, and compiling a query took ~1 s per call (e.g. the queue of changes for the TCK) for a few rows
+    extra: { options: '-c jit=off' },
   };
 }
 

@@ -1,6 +1,7 @@
 import type { Routes } from '@angular/router';
 import { ShellComponent } from './layout/shell/shell.component';
 import {
+  accountantGuard,
   authGuard,
   moduleGuard,
   entityAssignedGuard,
@@ -55,7 +56,7 @@ export const routes: Routes = [
       import('./pages/account/offer/offer.component').then((m) => m.OfferComponent),
   },
   {
-    // the agreement, the plans, the subscription — without the menu of the app
+    // the agreement, the plans, the payments; the accountant's requisites and profile — without the menu of the app
     path: 'account',
     canActivate: [authGuard, moduleGuard, staffGuard],
     canActivateChild: [passwordChangeGuard],
@@ -70,14 +71,15 @@ export const routes: Routes = [
   {
     // printing from the browser (envelope labels) — without the menu of the app
     path: 'print',
-    canActivate: [authGuard, moduleGuard, staffGuard],
+    canActivate: [authGuard, moduleGuard, staffGuard, accountantGuard],
     canActivateChild: [passwordChangeGuard, termsGuard, entityAssignedGuard, subscriptionGuard],
     loadChildren: () => import('./pages/print/print.routes').then((m) => m.PRINT_ROUTES),
   },
   {
     path: '',
     component: ShellComponent,
-    canActivate: [authGuard, moduleGuard, staffGuard],
+    // the accountant: «Мої оплати», the requisites and his profile in the account area — never the registration
+    canActivate: [authGuard, moduleGuard, staffGuard, accountantGuard],
     canActivateChild: [passwordChangeGuard, termsGuard, entityAssignedGuard, subscriptionGuard],
     resolve: { dictionaries: dictionariesResolver },
     children: [
@@ -104,6 +106,10 @@ export const routes: Routes = [
         path: 'reports',
         loadChildren: () => import('./pages/reports/reports.routes').then((m) => m.REPORTS_ROUTES),
       },
+      {
+        path: 'vto',
+        loadChildren: () => import('./pages/vto/vto.routes').then((m) => m.VTO_ROUTES),
+      },
       // old links: the legal entities live in the settings now
       { path: 'legal-entities', pathMatch: 'full', redirectTo: 'settings' },
       { path: 'legal-entities/:id', redirectTo: 'settings/legal-entities/:id' },
@@ -119,6 +125,14 @@ export const routes: Routes = [
       {
         path: 'profile',
         loadChildren: () => import('./pages/profile/profile.routes').then((m) => m.PROFILE_ROUTES),
+      },
+      {
+        path: 'accessibility',
+        title: 'Доступність · Військовий облік',
+        loadComponent: () =>
+          import('./pages/accessibility/accessibility.component').then(
+            (m) => m.AccessibilityComponent,
+          ),
       },
       {
         path: 'no-entity',

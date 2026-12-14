@@ -78,3 +78,81 @@ describe('строк мобілізації, коли zakon.rada.gov.ua недо
     expect(result.ok === false && result.message).toContain('UND_ERR_CONNECT_TIMEOUT');
   });
 });
+
+describe('нагадування про відомість ВТО (до 20.06 / 20.12)', () => {
+  /** Two fictional legal entities; the second has sent its statement of the half-year. */
+  function vtoJob(sentLetters: Record<string, unknown[]> = {}) {
+    const log = new Set<string>();
+    const mails: { subject: string; text: string; entityId: string | null }[] = [];
+    const notifications = {
+      notifyUsers: vi.fn(async (subject: string, text: string, entityId: string | null) => {
+        mails.push({ subject, text, entityId });
+        return 2;
+      }),
+      wasSent: vi.fn(async (kind: string, refId: string, refDate: string) => log.has(`${kind}|${refId}|${refDate}`)),
+      markSent: vi.fn(async (kind: string, refs: { refId: string; refDate: string }[]) => {
+        for (const r of refs) log.add(`${kind}|${r.refId}|${r.refDate}`);
+      }),
+    } as unknown as NotificationsService;
+    const entities = [
+      { id: 'le1', fullName: 'ТОВ «Вигадана компанія»', shortName: 'Вигадана' },
+      { id: 'le2', fullName: 'ТОВ «Друга вигадана»', shortName: '' },
+    ];
+    const legalEntities = { all: async () => entities };
+    const letters = {
+      find: vi.fn(async ({ where }: { where: { legalEntityId: string } }) => sentLetters[where.legalEntityId] ?? []),
+    };
+    const job = new DailyJobService(
+      {} as never,
+      {} as never,
+      notifications,
+      legalEntities as never,
+      {} as never,
+      {} as never,
+      undefined,
+      letters as never,
+    );
+    return { job, mails, letters };
+  }
+
+  const SENT_H1 = {
+    id: 'l1',
+    number: 'ВО-1',
+    date: '2026-06-05',
+    status: 'SENT',
+    params: { reportDate: '2026-06-01' },
+  };
+
+  it('поза вікном (до 1-го і після 20-го) — нічого', async () => {
+    const { job, mails } = vtoJob();
+    expect(await job.vtoReminders('2026-05-31')).toBe(0);
+    expect(await job.vtoReminders('2026-06-21')).toBe(0);
+    expect(mails).toEqual([]);
+  });
+
+  it('1 червня — кожній юрособі без надісланої відомості, раз; за 5 днів — ще раз; без персональних даних', async () => {
+    const { job, mails } = vtoJob({ le2: [SENT_H1] });
+    expect(await job.vtoReminders('2026-06-01')).toBe(1);
+    expect(await job.vtoReminders('2026-06-02')).toBe(0);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({
+      entityId: 'le1',
+      subject: 'Вигадана: Відомість ВТО до 20.06.2026 ще не надіслано',
+    });
+    // 20.06.2026 is a Saturday — the Friday is advised
+    expect(mails[0].text).toContain('радимо подати до 19.06.2026');
+    expect(mails[0].text).toContain('http://localhost:8400/oblik/reports/vto');
+    expect(await job.vtoReminders('2026-06-15')).toBe(1);
+    expect(await job.vtoReminders('2026-06-20')).toBe(0);
+    expect(mails).toHaveLength(2);
+  });
+
+  it('відомість першого півріччя не звільняє від грудневої', async () => {
+    const { job, mails } = vtoJob({ le1: [SENT_H1], le2: [SENT_H1] });
+    expect(await job.vtoReminders('2026-12-01')).toBe(2);
+    expect(mails.map((m) => m.subject)).toEqual([
+      'Вигадана: Відомість ВТО до 20.12.2026 ще не надіслано',
+      'ТОВ «Друга вигадана»: Відомість ВТО до 20.12.2026 ще не надіслано',
+    ]);
+  });
+});

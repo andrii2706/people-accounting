@@ -7,12 +7,17 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsInt,
   IsUUID,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { IsIsoDate, NotFuture } from '../common/validators/validators.js';
 import type { ListGroup } from '../shared/interfaces/dictionary.interface.js';
-import type { LetterType, LetterStatus } from '../shared/interfaces/letter.interface.js';
+import type { LetterType, LetterStatus, SentMethod } from '../shared/interfaces/letter.interface.js';
+import { LETTER_TYPES, NOTICE_STATES, SENT_METHODS } from './letters.constants.js';
 
 export class CreateChangeNoticeDto {
   @IsUUID() employeeId: string;
@@ -44,6 +49,15 @@ export class CreateChangeNoticesDto {
 export class NoticeQueryDto {
   @IsOptional() @IsUUID() employeeId?: string;
   @IsOptional() @IsUUID() letterId?: string;
+}
+
+/** «Надіслані»: by the employee's name, the state of the delivery and the date of the letter. */
+export class NoticeRegistryQueryDto {
+  @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @IsIn(NOTICE_STATES) state?: (typeof NOTICE_STATES)[number];
+  @IsOptional() @IsIsoDate() from?: string;
+  @IsOptional() @IsIsoDate() to?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) page?: number;
 }
 
 export class CreateReportLetterDto {
@@ -78,8 +92,44 @@ export class UpdateLetterDto {
   @IsOptional() @IsUUID() tckId?: string;
 }
 
+const METHOD_MESSAGE = 'Оберіть спосіб передачі: Укрпошта, нарочно, СЕД або e-mail з КЕП';
+
+/** «Позначити переданим у ТЦК»: how and when it was handed over. */
+export class MarkSentDto {
+  @IsIn(SENT_METHODS, { message: METHOD_MESSAGE }) method: SentMethod;
+
+  /** Tracking number / EDMS registration number / the e-mail address of the TCK. */
+  @IsOptional() @IsString() @MaxLength(100, { message: 'Не більше 100 символів' }) track?: string;
+
+  /** The day it was handed over when it is marked later; today when omitted. */
+  @IsOptional() @IsIsoDate() @NotFuture() sentDate?: string;
+}
+
+/** Delivery details added later: the tracking number, the TCK incoming number and date from the stamp. */
+export class UpdateDeliveryDto {
+  @IsOptional() @IsIn(SENT_METHODS, { message: METHOD_MESSAGE }) method?: SentMethod;
+  @IsOptional() @IsString() @MaxLength(100, { message: 'Не більше 100 символів' }) track?: string;
+  @IsOptional() @IsString() @MaxLength(50, { message: 'Не більше 50 символів' }) receivedNumber?: string;
+  @IsOptional() @IsIsoDate({ nullable: true }) @NotFuture() receivedDate?: string | null;
+}
+
+/**
+ * «Сформувати відомість» (Транспорт (ВТО)): the statement on the date is frozen into a new letter to the TCK chosen in
+ * the settings of the statement.
+ */
+export class CreateVtoLetterDto {
+  /** Sender; required when there are several legal entities. */
+  @IsOptional() @IsUUID('all', { message: 'Оберіть юридичну особу' }) legalEntityId?: string;
+
+  /** The date the statement is made as of: today or earlier (the cards are not known ahead). */
+  @IsIsoDate() @NotFuture() reportDate: string;
+
+  @IsOptional() @IsIsoDate() date?: string;
+  @IsOptional() @IsString() @MaxLength(50, { message: 'Не більше 50 символів' }) number?: string;
+}
+
 export class LetterQueryDto {
-  @IsOptional() @IsIn(['CHANGE_NOTICE', 'LISTS', 'OPERATIONAL_REPORT', 'OTHER']) type?: LetterType;
+  @IsOptional() @IsIn(LETTER_TYPES) type?: LetterType;
   @IsOptional() @IsIn(['DRAFT', 'SENT']) status?: LetterStatus;
   @IsOptional() @IsUUID() employeeId?: string;
   @IsOptional() @IsString() year?: string;

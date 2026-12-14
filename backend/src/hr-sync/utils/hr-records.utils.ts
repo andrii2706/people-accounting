@@ -10,6 +10,7 @@ import {
 import type { Employee } from '../../employees/entities/employee.entity.js';
 import { normalizePhone, normalizeVos } from '../../military/employee-rules.js';
 import { rankTitle } from '../../military/ranks.js';
+import { vosForRank } from '../../military/utils/vos.utils.js';
 import { HR_DOC_FIELDS, HR_FIELD_LABELS, HR_MILITARY_FIELDS, HR_PERSONNEL_FIELDS } from '../hr-sync.constants.js';
 import type {
   HrBatchCounts,
@@ -342,10 +343,19 @@ async function planUpdate(
   // military data — by the policy
   if (ctx.militaryPolicy !== 'IGNORE') {
     const overwrite = ctx.militaryPolicy === 'OVERWRITE';
+    // the VOS of a soldier / sergeant from 1C (often 6 digits) is kept as its first 3 — by the rank the card will have
+    const takesRank = typeof values.rankCode === 'number' && (overwrite || e.rankCode === null);
+    const vosRank = {
+      rankCode: takesRank ? (values.rankCode as number) : e.rankCode,
+      rankCustomComposition: takesRank ? null : e.rankCustomComposition,
+    };
+    if (!blank(values.vos)) values.vos = vosForRank(String(values.vos), vosRank);
     for (const field of HR_MILITARY_FIELDS) {
       if (field === 'militaryRegistered' && blank(record.military?.registered)) continue; // a default, not data of 1C
       const next = stored(field, values[field]);
       if (blank(next) || same(field, current[field], next)) continue;
+      // a stored longer VOS that prints the same (999097 → 999) is not rewritten
+      if (field === 'vos' && vosForRank(str(current[field]), vosRank) === next) continue;
       // «fill the empty ones»: a yes/no flag always has a value — it is changed only by «replace»
       const empty = typeof current[field] === 'boolean' ? false : blank(current[field]);
       if (!overwrite && !empty) continue;

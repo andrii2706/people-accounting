@@ -7,7 +7,7 @@
     (click)="$event.stopPropagation()"
   >
     <label class="flex items-center gap-3 border-b border-line px-4">
-      <app-icon name="search" class="text-muted" />
+      <ui-icon name="search" class="text-muted" />
       <span class="sr-only">Пошук працівника або дії</span>
       <input
         #input
@@ -31,20 +31,10 @@
     <ul id="palette-list" role="listbox" class="overflow-y-auto py-2">
       @for (entry of entries(); track entry.id; let i = $index) {
         @if (i === 0 && peopleCount()) {
-          <li
-            class="px-4 pt-1 pb-1 text-[11px] tracking-wider text-muted uppercase"
-            role="presentation"
-          >
-            Працівники
-          </li>
+          <li class="px-4 pt-1 pb-1 text-[11px]r text-muted" role="presentation">Працівники</li>
         }
         @if (i === peopleCount()) {
-          <li
-            class="px-4 pt-2 pb-1 text-[11px] tracking-wider text-muted uppercase"
-            role="presentation"
-          >
-            Дії
-          </li>
+          <li class="px-4 pt-2 pb-1 text-[11px]r text-muted" role="presentation">Дії</li>
         }
         <li
           [id]="'pe-' + entry.id"
@@ -59,7 +49,7 @@
             class="grid size-8 shrink-0 place-items-center rounded-lg bg-sunken text-muted"
             [class.!bg-brand-100]="i === active()"
             [class.!text-brand-700]="i === active()"
-            ><app-icon [name]="entry.icon" [size]="16"
+            ><ui-icon [name]="entry.icon" [size]="16"
           /></span>
           <span class="min-w-0 flex-1">
             <span class="block truncate font-medium">{{ entry.title }}</span>

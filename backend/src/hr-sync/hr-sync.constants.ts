@@ -1,20 +1,28 @@
-import type {
-  HrMilitaryPolicy,
-  HrSyncFrequency,
-  HrSyncMode,
-  HrSystem,
-  ODataProfile,
-} from '../shared/interfaces/hr-sync.interface.js';
+import type { HrMilitaryPolicy, HrSyncMode, HrSystem, ODataProfile } from '../shared/interfaces/hr-sync.interface.js';
 
 export const HR_SYSTEMS: readonly HrSystem[] = ['ZUP', 'BAS_ACCOUNTING', 'OTHER'];
 export const HR_MODES: readonly HrSyncMode[] = ['PUSH', 'ODATA', 'FILE'];
-export const HR_FREQUENCIES: readonly HrSyncFrequency[] = ['ONCE', 'ONGOING'];
 
 /**
- * A single load by push: 1C sends a big company in parts one after another — all of them are accepted for this
+ * A fetch by push: 1C sends a big company in parts one after another — all of them are accepted for this
  * long after the first one; later pushes are refused (and the key is revoked).
  */
-export const HR_ONCE_PUSH_WINDOW_MS = 60 * 60 * 1000;
+export const HR_PUSH_WINDOW_MS = 60 * 60 * 1000;
+
+/** An approved repeat fetch must be done within this many days — then the approval expires. */
+export const HR_FETCH_APPROVAL_DAYS = 7;
+/** The reason of a request and the comment of the decision — at most this long. */
+export const HR_FETCH_TEXT_MAX = 300;
+/** Requests shown on the page (newest first). */
+export const HR_FETCH_REQUEST_ROWS = 50;
+/** Who may approve / reject a request (the main administrator — never his own). */
+export const HR_FETCH_DECIDERS = ['ADMIN', 'DIRECTOR'] as const;
+
+export const HR_FETCH_LOCKED = 'HR_FETCH_LOCKED';
+export const HR_FETCH_NOT_LOCKED = 'HR_FETCH_NOT_LOCKED';
+export const HR_FETCH_REQUEST_EXISTS = 'HR_FETCH_REQUEST_EXISTS';
+export const HR_FETCH_OWN_REQUEST = 'HR_FETCH_OWN_REQUEST';
+export const HR_FETCH_REQUEST_DECIDED = 'HR_FETCH_REQUEST_DECIDED';
 export const HR_MILITARY_POLICIES: readonly HrMilitaryPolicy[] = ['FILL_EMPTY', 'OVERWRITE', 'IGNORE'];
 
 /** Where 1C sends the employees (the address of the API is added by the page: …/oblik/api or …/api). */
@@ -43,7 +51,7 @@ export const ODATA_PAGE_SIZE = 1000;
 /** The standard OData address of a published 1C base. */
 export const ODATA_SUFFIX = '/odata/standard.odata';
 
-/** Who is shown in the journal of the card and in the TCK queue for automatic runs. */
+/** Who is shown in the journal of the card and in the TCK queue for deliveries applied at once. */
 export const HR_ACTOR_NAME = 'Інтеграція з 1С';
 
 export const HR_SYSTEM_LABELS = {

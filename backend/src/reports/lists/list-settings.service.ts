@@ -16,7 +16,12 @@ import type {
 import { StorageService } from '../../storage/storage.service.js';
 import { DOCUMENT_PLACEHOLDERS, LIST_COLUMN_KEYS, ROW_PLACEHOLDERS } from './lists.constants.js';
 import type { ListSectionSettingsDto } from './lists.dto.js';
-import { listSectionProblems, withListDefaults } from './utils/list-settings.utils.js';
+import {
+  listSectionProblems,
+  normalizeGrouping,
+  normalizeSort,
+  withListDefaults,
+} from './utils/list-settings.utils.js';
 import { inspectListTemplate, ListTemplateError } from './utils/list-template.utils.js';
 
 const ENTITY_NOT_FOUND = 'Юридичну особу не знайдено';
@@ -53,8 +58,8 @@ export class ListSettingsService {
     const before = withListDefaults((await this.entity(id)).listSettings);
     const next: ListSectionSettings = {
       columns: dto.columns,
-      sort: dto.sort,
-      groupBy: dto.groupBy,
+      sort: normalizeSort(dto.sort),
+      groupBy: normalizeGrouping(dto.groupBy),
       title: dto.title,
       subtitle: dto.subtitle,
       showOutgoing: dto.showOutgoing,

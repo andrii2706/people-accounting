@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { isIsoDate, todayIso } from '../../common/utils/dates.utils.js';
 import { LIST_GROUPS, LIST_SECTIONS } from '../../military/dictionaries.js';
+import { MESSAGE } from '../../military/employee-rules.js';
 import type { ListGroup, ListSection } from '../../shared/interfaces/dictionary.interface.js';
 
 /** ?date= → ISO date (today by default). */
@@ -8,6 +9,13 @@ export function parseReportDate(value?: string) {
   if (!value) return todayIso();
   if (!isIsoDate(value)) throw new BadRequestException('date: очікується РРРР-ММ-ДД');
   return value;
+}
+
+/** ?date= of a statement made of the cards as they read on it: today by default, never after today (400). */
+export function parsePastReportDate(value?: string) {
+  const date = parseReportDate(value);
+  if (date > todayIso()) throw new BadRequestException(MESSAGE.futureDate);
+  return date;
 }
 
 /** ?groups=G1,G2 → list groups (all by default). */
