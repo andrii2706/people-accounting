@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { HR } from '../../test/fixtures.js';
 import { wire } from '../../test/wiring.js';
+import { kyivIsoDate } from '../common/utils/dates.utils.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { AuditLog } from '../employees/entities/audit-log.entity.js';
 import { EmployeeChange } from '../employees/entities/employee-change.entity.js';
@@ -364,12 +365,17 @@ describe('LettersService: редагування, видалення, надси
   });
 
   it('markSent: дата передачі заднім числом, але не раніше дати листа', async () => {
+    // 22:30 UTC is already the next day in Kyiv: the date is read in Kyiv time, not UTC.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T22:30:00Z') });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const letter = await draft();
     await expect(service.markSent(letter.id, HR, { method: 'HAND', sentDate: '2000-01-01' })).rejects.toMatchObject({
       response: { errors: [expect.objectContaining({ field: 'sentDate' })] },
     });
     const sent = await service.markSent(letter.id, HR, { method: 'HAND', sentDate: letter.date });
-    expect((sent.sentAt as Date).toISOString().slice(0, 10)).toBe(letter.date);
+    expect(kyivIsoDate(sent.sentAt as Date)).toBe(letter.date);
   });
 
   it('updateDelivery: вхідний № і дата ТЦК, журнал змін; до передачі — не можна', async () => {

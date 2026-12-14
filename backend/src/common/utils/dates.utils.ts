@@ -1,14 +1,19 @@
 import type { IsoDate } from '../../shared/interfaces/common.interface.js';
 
+const KYIV_DATE = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Kyiv',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** The calendar day of `moment` in Kyiv, which is not its UTC day around midnight. */
+export function kyivIsoDate(moment: Date): IsoDate {
+  return KYIV_DATE.format(moment);
+}
+
 export function todayIso(): IsoDate {
-  const now = new Date();
-  const kyiv = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Kyiv',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-  return kyiv;
+  return kyivIsoDate(new Date());
 }
 
 export function isIsoDate(value: unknown): value is IsoDate {
