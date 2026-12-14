@@ -99,4 +99,21 @@ export class ReportsController {
       `Відомість оперативного обліку ${d}.docx`,
     );
   }
+
+  /** «Кандидати на бронювання»: liable employees not reserved and without a deferral in force (.docx). */
+  @ApiQuery({ name: 'entity', required: false, description: 'id юридичної особи; без нього — усі' })
+  @Get('reservation-candidates/docx')
+  async reservationCandidatesDocx(
+    @CurrentUser() user: AuthUser,
+    @EntityScope() scope: Scope,
+    @Query('date') date?: string,
+    @Query('entity') entity?: string,
+  ) {
+    const d = parseReportDate(date);
+    await this.audit.log('report', NIL_UUID, 'EXPORT', { reservationCandidates: [null, d] }, user);
+    return docxFile(
+      await this.reports.reservationCandidatesDocx(d, scopedEntity(scope, parseEntityId(entity))),
+      `Кандидати на бронювання ${d}.docx`,
+    );
+  }
 }

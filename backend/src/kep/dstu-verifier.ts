@@ -5,9 +5,15 @@ import { Box, models, type JkQuery, type JkUnwrapResult } from 'jkurwa';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { KepOcspMode } from '../shared/interfaces/config.interface.js';
-import type { KepSigner } from '../shared/interfaces/kep.interface.js';
-import { DSTU_ERRORS, KEP_CA_REFRESH_HOURS, KEP_FETCH_TIMEOUT_MS, KEP_NOT_CONFIGURED } from './kep.constants.js';
-import { dstuFailure, signerFromDstu } from './utils/dstu.utils.js';
+import type { KepOcspCheck, KepSigner } from '../shared/interfaces/kep.interface.js';
+import {
+  DSTU_ERRORS,
+  type DstuErrorKind,
+  KEP_CA_REFRESH_HOURS,
+  KEP_FETCH_TIMEOUT_MS,
+  KEP_NOT_CONFIGURED,
+} from './kep.constants.js';
+import { dstuFailure, ocspOutcome, signerFromDstu } from './utils/dstu.utils.js';
 
 const gostHash = (data: Uint8Array) => gost89.gosthash(data);
 const kupynaHash = (data: Uint8Array) => dstu7564.computeHash(32, data);
@@ -26,6 +32,19 @@ export interface DstuVerifierOptions {
   ocsp: KepOcspMode;
 }
 
+/** A signature whose chain to a qualified provider is built; the status is as the provider reported it. */
+export interface DstuCheck {
+  signer: KepSigner;
+  ocsp: KepOcspCheck;
+}
+
+/** A refused signature: the message is for the user, `kind` lets a caller word it for its own document. */
+export class KepRefusal extends BadRequestException {
+  constructor(readonly kind: DstuErrorKind) {
+    super(DSTU_ERRORS[kind]);
+  }
+}
+
 /**
  * KEP_VERIFIER=dstu — the open-source jkurwa (github.com/dstucrypt/jkurwa):
  * the CAdES signature (DSTU 4145), the chain to a qualified provider from the list of ЦЗО (czo.gov.ua),
@@ -42,22 +61,32 @@ export class DstuVerifier {
     private readonly fetchFn: typeof fetch = fetch,
   ) {}
 
+  /** Sign-up and offer: a revoked certificate, or no status in the strict mode, refuses the signature. */
   async verify(document: Buffer, der: Buffer): Promise<KepSigner> {
+    const { signer, ocsp } = await this.check(document, der);
+    if (ocsp.status === 'REVOKED') throw new KepRefusal('revoked');
+    if (this.opts.ocsp === 'strict' && ocsp.status === 'UNAVAILABLE') throw new KepRefusal('ocspUnavailable');
+    return signer;
+  }
+
+  /**
+   * The signature and the chain to a qualified provider (a failure throws KepRefusal; the ЦЗО list down —
+   * ServiceUnavailableException) and the status of the certificate as the provider reported it — the caller decides.
+   */
+  async check(document: Buffer, der: Buffer): Promise<DstuCheck> {
     let serial: string;
     try {
       const message = new models.Message(der);
-      if (message.type !== 'signedData') throw new BadRequestException(DSTU_ERRORS.notSigned);
-      if ((message.info.signerInfos ?? []).length !== 1) throw new BadRequestException(DSTU_ERRORS.oneSigner);
+      if (message.type !== 'signedData') throw new KepRefusal('notSigned');
+      if ((message.info.signerInfos ?? []).length !== 1) throw new KepRefusal('oneSigner');
       serial = message
         .signer(() => null)
         .serial.toString(16)
         .toUpperCase();
     } catch (err) {
-      if (err instanceof BadRequestException) throw err;
-      throw new BadRequestException(
-        (err as { constructor?: { name?: string } })?.constructor?.name === 'ENOCERT'
-          ? DSTU_ERRORS.noCert
-          : DSTU_ERRORS.notSigned,
+      if (err instanceof KepRefusal) throw err;
+      throw new KepRefusal(
+        (err as { constructor?: { name?: string } })?.constructor?.name === 'ENOCERT' ? 'noCert' : 'notSigned',
       );
     }
 
@@ -69,13 +98,8 @@ export class DstuVerifier {
     // The decision is ours — jkurwa's own «lax» mode lets a revoked certificate through.
     const withStatus = await this.unwrap(box, der, document, 'lax');
     this.assertOk(withStatus, document);
-    const status = withStatus.pipe.at(-1)?.ocsp ?? [];
-    if (status.some((s) => s.requestOk && !s.statusOk)) throw new BadRequestException(DSTU_ERRORS.revoked);
-    if (this.opts.ocsp === 'strict' && (!status.length || status.some((s) => !s.requestOk))) {
-      throw new BadRequestException(DSTU_ERRORS.ocspUnavailable);
-    }
-    const entry = checked.pipe.at(-1)!;
-    return signerFromDstu(entry, serial);
+    const ocsp = ocspOutcome(withStatus.pipe.at(-1)?.ocsp ?? []);
+    return { signer: signerFromDstu(checked.pipe.at(-1)!, serial), ocsp };
   }
 
   private async unwrap(box: Box, der: Buffer, document: Buffer, ocsp?: 'lax'): Promise<JkUnwrapResult> {
@@ -84,15 +108,15 @@ export class DstuVerifier {
     } catch (err) {
       // an algorithm jkurwa does not know (ECDSA / RSA keys) or a damaged structure
       this.logger.warn(`Signature not verified: ${String(err)}`);
-      throw new BadRequestException(DSTU_ERRORS.unsupported);
+      throw new KepRefusal('unsupported');
     }
   }
 
   private assertOk(result: JkUnwrapResult, document: Buffer) {
     const failure = dstuFailure(result.error, result.pipe.at(-1));
-    if (failure) throw new BadRequestException(failure);
-    // a signature with the content inside: it must be exactly the statement
-    if (!Buffer.from(result.content).equals(document)) throw new BadRequestException(DSTU_ERRORS.otherDocument);
+    if (failure) throw new KepRefusal(failure);
+    // a signature with the content inside: it must be exactly the signed document
+    if (!Buffer.from(result.content).equals(document)) throw new KepRefusal('otherDocument');
   }
 
   /** The Box with the current list of providers; refreshed once a day, the old one serves if czo.gov.ua is down. */

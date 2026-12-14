@@ -59,6 +59,8 @@ export function person(over: Record<string, unknown> = {}) {
     dismissalOrderNumber: '',
     dismissalOrderDate: null,
     militaryRegistered: true,
+    // acquainted with the rules of military registration (п. 34) — no RULES_NOT_ACKNOWLEDGED unless a test wants it
+    rulesAcknowledgedAt: '2020-01-01',
     rankCode: 1,
     vos: '',
     tckId: null,

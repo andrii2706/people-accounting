@@ -1,4 +1,9 @@
-import type { VtoContactRole, VtoContainerCounts, VtoRepairRow } from '../shared/interfaces/vto.interface.js';
+import type {
+  VtoContactRole,
+  VtoContainerCounts,
+  VtoDisposalBasis,
+  VtoRepairRow,
+} from '../shared/interfaces/vto.interface.js';
 
 /** The statement is submitted twice a year: by 20 June (the first half-year) and by 20 December (the second). */
 export const VTO_DEADLINE_DAY = 20;
@@ -78,3 +83,34 @@ export const VTO_PLATE_TAKEN = 'Транспортний засіб з таки�
 export const VTO_DRIVER_NOT_FOUND = 'Працівника не знайдено серед працівників цієї юридичної особи';
 export const VTO_NO_TCK = 'Оберіть ТЦК, якому подається відомість, у реквізитах відомості ВТО';
 export const VTO_NO_SNAPSHOT = 'У листі немає даних відомості ВТО — сформуйте відомість заново';
+
+/**
+ * p. 15 of the Regulation: the TCK is notified within this many days of a vehicle leaving the enterprise (sold,
+ * written off, handed over) — the letter VTO_DISPOSAL_NOTICE.
+ */
+export const VTO_DISPOSAL_NOTICE_DAYS = 7;
+/**
+ * Disposals older than this are not reminded of (the inbox, the e-mail): a vehicle entered later with an old date of
+ * disposal — for the statements of earlier dates — would otherwise stay «overdue» for ever. The table still marks it.
+ */
+export const VTO_DISPOSAL_WATCH_DAYS = 90;
+/** notification_log kind of the e-mail reminder (one per vehicle and date of disposal). */
+export const VTO_DISPOSAL_REMINDER_KIND = 'VTO_DISPOSAL';
+
+/** How a vehicle left the enterprise, in the order of the choice. */
+export const VTO_DISPOSAL_BASES: VtoDisposalBasis[] = ['SOLD', 'WRITTEN_OFF', 'TRANSFERRED'];
+/** As the notice prints them. */
+export const VTO_DISPOSAL_BASIS_LABELS: Record<VtoDisposalBasis, string> = {
+  SOLD: 'продано',
+  WRITTEN_OFF: 'списано',
+  TRANSFERRED: 'передано',
+};
+/** The length of «to whom» (the name and the code of the new owner). */
+export const VTO_DISPOSED_TO_MAX = 500;
+/** Vehicles in one notice. */
+export const VTO_DISPOSAL_MAX_VEHICLES = 100;
+
+export const VTO_NOT_DISPOSED =
+  'Повідомлення про відчуження формується лише про транспорт, знятий з обліку, — спершу вкажіть дату зняття з обліку';
+export const VTO_NO_DISPOSAL_SNAPSHOT = 'У листі немає даних про відчужений транспорт — сформуйте повідомлення заново';
+export const VTO_NO_TCK_DISPOSAL = 'Оберіть ТЦК у реквізитах відомості ВТО — повідомлення надсилається йому';

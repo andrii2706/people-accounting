@@ -179,6 +179,11 @@ describe('military-registry — the accountant: payments only, never people', ()
     const closed = [
       '/api/employees',
       '/api/employees/changes/pending',
+      // the rules of military registration, the copies of the military registration documents (п. 34, 37, 38)
+      '/api/employees/rules.docx',
+      `/api/employees/rules-sheet.docx?entity=${ENTITY}`,
+      `/api/employees/case-inventory.docx?entity=${ENTITY}`,
+      `/api/employees/${SUB}/files`,
       '/api/reports/dashboard',
       `/api/reports/lists?entity=${ENTITY}`,
       '/api/reports/extracts',

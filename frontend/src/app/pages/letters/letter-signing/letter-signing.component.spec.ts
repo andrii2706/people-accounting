@@ -1,4 +1,10 @@
-import type { SigningConfig, SigningState } from '../../../shared/interfaces/signature.interface';
+import { TestBed } from '@angular/core/testing';
+import type {
+  LetterSignature,
+  LetterSignatureCheck,
+  SigningConfig,
+  SigningState,
+} from '../../../shared/interfaces/signature.interface';
 import { IitSignWidgetService } from '../../../shared/services/iit-sign-widget.service';
 import { SignaturesService } from '../../../shared/services/signatures.service';
 import { renderPage } from '../../../testing/page.testing';
@@ -31,6 +37,8 @@ type State = {
   readKey: () => Promise<void>;
   signWithWidget: () => Promise<void>;
   upload: (e: Event) => Promise<void>;
+  recheck: (id: string) => Promise<void>;
+  rechecking: () => string | null;
 };
 
 function render(
@@ -41,6 +49,7 @@ function render(
     unfreeze: vi.fn(async () => undefined),
     signingFile: vi.fn(async () => new ArrayBuffer(4)),
     add: vi.fn(async () => undefined),
+    recheck: vi.fn(async () => check('VALID')),
     downloadUrl: () => '',
     packageUrl: () => '',
     signingFileUrl: () => '',
@@ -146,5 +155,110 @@ describe('LetterSigningComponent — КЕП-підпис листа', () => {
     const { fixture, widget } = render();
     fixture.destroy();
     expect(widget.close).toHaveBeenCalled();
+  });
+});
+
+const check = (
+  status: LetterSignatureCheck['status'],
+  over: Partial<LetterSignatureCheck> = {},
+): LetterSignatureCheck => ({
+  status,
+  level: 'QUALIFIED',
+  reason: null,
+  note: null,
+  signerName: 'Вигаданий Тест',
+  provider: 'Тестовий надавач',
+  certificateSerial: 'AB12',
+  chainOk: true,
+  ocspStatus: 'GOOD',
+  ocspAt: '2026-12-14T09:00:00Z',
+  checkedAt: '2026-12-14T10:00:00Z',
+  ...over,
+});
+
+const signature = (sigCheck: LetterSignatureCheck | null): LetterSignature => ({
+  id: 's1',
+  letterId: 'l1',
+  documentSha256: 'a'.repeat(64),
+  fileSha256: 'b'.repeat(64),
+  fileSize: 100,
+  method: 'UPLOAD',
+  verification: 'VALID',
+  uploadedByName: 'Вигаданий Адмін',
+  createdAt: '2026-12-14T10:00:00Z',
+  check: sigCheck,
+  signers: [
+    {
+      name: 'Вигаданий Тест',
+      title: '',
+      organization: '',
+      edrpou: '',
+      drfoMasked: '',
+      issuer: 'Тестовий надавач',
+      certificateSerial: 'AB12',
+      certificateValidFrom: '2026-01-01T00:00:00Z',
+      certificateValidTo: '2027-01-01T00:00:00Z',
+      signingTime: '2026-12-14T09:00:00Z',
+      hasTimestamp: true,
+      digestAlgorithm: 'SHA-256',
+      signatureAlgorithm: 'ECDSA',
+      verification: 'VALID',
+      notes: [],
+    },
+  ],
+});
+
+describe('LetterSigningComponent — повна перевірка КЕП підпису', () => {
+  /** The rendered panel with one signature (several renders in one test — a fresh TestBed each). */
+  const text = (sigCheck: LetterSignatureCheck | null) => {
+    TestBed.resetTestingModule();
+    const { fixture } = render({ state: { signatures: [signature(sigCheck)] } });
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  };
+
+  it('«Підпис дійсний» — лише коли ланцюжок і OCSP пройдено', () => {
+    const valid = text(check('VALID'));
+    expect(valid).toContain('Підпис дійсний');
+    expect(valid).toContain('Ланцюжок до кваліфікованого надавача: перевірено');
+    expect(valid).toContain('Статус сертифіката (OCSP): чинний');
+    // ECDSA перевірено криптографічно, але без ланцюжка — не «дійсний»
+    expect(text(null)).not.toContain('Підпис дійсний');
+    expect(text(check('NOT_CHECKED', { chainOk: null, ocspStatus: null }))).toContain(
+      'Документ збігається',
+    );
+  });
+
+  it('OCSP не відповів — «Не вдалося перевірити статус» з поясненням, а не «недійсний»', () => {
+    const unknown = text(
+      check('UNKNOWN', {
+        ocspStatus: 'UNAVAILABLE',
+        ocspAt: null,
+        note: 'Надавач не відповів на запит про статус сертифіката (OCSP) — перевірте ще раз пізніше',
+      }),
+    );
+    expect(unknown).toContain('Не вдалося перевірити статус');
+    expect(unknown).toContain('Надавач не відповів');
+    expect(unknown).not.toContain('Підпис недійсний');
+    expect(text(check('INVALID', { ocspStatus: 'REVOKED' }))).toContain('Підпис недійсний');
+  });
+
+  it('«Перевірити ще раз»: результат у повідомленні, сторінка оновлюється; помилка — повідомлення', async () => {
+    const { s, signatures, toast, changed } = render({
+      state: { signatures: [signature(check('UNKNOWN'))] },
+    });
+    await s.recheck('s1');
+    expect(signatures.recheck).toHaveBeenCalledWith('l1', 's1');
+    expect(toast.success).toHaveBeenCalledWith('Перевірено: Підпис дійсний');
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(s.rechecking()).toBeNull();
+    signatures.recheck.mockResolvedValueOnce(check('UNKNOWN', { note: 'OCSP мовчить' }));
+    await s.recheck('s1');
+    expect(toast.warning).toHaveBeenCalledWith('Не вдалося перевірити статус. OCSP мовчить');
+    signatures.recheck.mockResolvedValueOnce(check('INVALID'));
+    await s.recheck('s1');
+    expect(toast.error).toHaveBeenCalledWith('Підпис недійсний');
+    signatures.recheck.mockRejectedValueOnce(new Error('x'));
+    await s.recheck('s1');
+    expect(toast.error).toHaveBeenCalledTimes(2);
   });
 });

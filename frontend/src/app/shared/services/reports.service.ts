@@ -55,6 +55,11 @@ export class ReportsService {
   operationalDocxUrl(date: string, entity = '') {
     return `api/reports/operational/docx?date=${date}${entity ? `&entity=${entity}` : ''}`;
   }
+
+  /** «Кандидати на бронювання»: liable employees not reserved and without a deferral in force (.docx). */
+  reservationCandidatesDocxUrl(date: string, entity = '') {
+    return `api/reports/reservation-candidates/docx?date=${date}${entity ? `&entity=${entity}` : ''}`;
+  }
 }
 
 const withEntity = (params: Record<string, string>, entity: string) =>

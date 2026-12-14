@@ -241,6 +241,9 @@ export class CreateEmployeeDto {
   /** «Водій (оператор, машиніст)» — the statement of the military transport duty counts them. */
   @IsOptional() @IsBoolean({ message: 'Вкажіть, чи працівник водій (оператор, машиніст)' }) isDriver?: boolean;
 
+  /** «Ознайомлений з правилами військового обліку» (п. 34) — the day of the signature; not in the future. */
+  @PastDate() rulesAcknowledgedAt?: string | null;
+
   @IsOptional() @IsBoolean() militaryRegistered?: boolean;
   @EmployeeStr('registryNumber') @Pattern(PATTERN.registryNumber, MESSAGE.registryNumber) registryNumber?: string;
 

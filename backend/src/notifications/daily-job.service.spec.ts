@@ -156,3 +156,86 @@ describe('нагадування про відомість ВТО (до 20.06 / 
     ]);
   });
 });
+
+describe('нагадування про повідомлення ТЦК щодо відчуження транспорту (п. 15, 7 днів)', () => {
+  /** Two fictional legal entities with vehicles taken off the books. */
+  function disposalJob(vehicles: unknown[], sent: unknown[] = []) {
+    const log = new Set<string>();
+    const mails: { subject: string; text: string; entityId: string | null }[] = [];
+    const notifications = {
+      notifyUsers: vi.fn(async (subject: string, text: string, entityId: string | null) => {
+        mails.push({ subject, text, entityId });
+        return 2;
+      }),
+      wasSent: vi.fn(async (kind: string, refId: string, refDate: string) => log.has(`${kind}|${refId}|${refDate}`)),
+      markSent: vi.fn(async (kind: string, refs: { refId: string; refDate: string }[]) => {
+        for (const r of refs) log.add(`${kind}|${r.refId}|${r.refDate}`);
+      }),
+    } as unknown as NotificationsService;
+    const entities = [
+      { id: 'le1', fullName: 'ТОВ «Вигадана компанія»', shortName: 'Вигадана' },
+      { id: 'le2', fullName: 'ТОВ «Друга вигадана»', shortName: '' },
+    ];
+    const job = new DailyJobService(
+      {} as never,
+      {} as never,
+      notifications,
+      { all: async () => entities } as never,
+      {} as never,
+      {} as never,
+      undefined,
+      { find: vi.fn(async () => sent) } as never,
+      undefined,
+      { find: vi.fn(async () => vehicles) } as never,
+    );
+    return { job, mails };
+  }
+
+  const truck = (id: string, legalEntityId: string, disposedAt: string) => ({
+    id,
+    legalEntityId,
+    type: 'Вантажний автомобіль',
+    brand: 'Уявна-100',
+    plateNumber: `ВС000${id}АА`,
+    disposedAt,
+  });
+
+  it('лист на юрособу, кожен транспорт — раз; без номерів і ПІБ; надіслане повідомлення закриває', async () => {
+    const vehicles = [
+      truck('1', 'le1', '2026-12-10'),
+      truck('2', 'le1', '2026-12-01'),
+      truck('3', 'le2', '2026-12-12'),
+    ];
+    const sent = [
+      {
+        id: 'l1',
+        number: 'ВО-1',
+        date: '2026-12-13',
+        status: 'SENT',
+        params: { vtoDisposalRefs: [{ vehicleId: '3', disposedAt: '2026-12-12' }] },
+      },
+    ];
+    const { job, mails } = disposalJob(vehicles, sent);
+    expect(await job.vtoDisposalReminders('2026-12-14')).toBe(2);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({
+      entityId: 'le1',
+      subject: 'Вигадана: Повідомте ТЦК про відчуження транспорту: 2 од.',
+    });
+    expect(mails[0].text).toContain('п. 15 Положення про військово-транспортний обов’язок');
+    expect(mails[0].text).toContain('7-денний');
+    expect(mails[0].text).toContain('строк уже минув для 1 од.');
+    expect(mails[0].text).toContain('/vto/vehicles?entity=le1');
+    expect(mails[0].text).not.toContain('ВС000');
+    // the next day — nothing new
+    expect(await job.vtoDisposalReminders('2026-12-15')).toBe(0);
+    expect(mails).toHaveLength(1);
+  });
+
+  it('у строк — найближча дата', async () => {
+    const { job, mails } = disposalJob([truck('1', 'le2', '2026-12-10')]);
+    expect(await job.vtoDisposalReminders('2026-12-11')).toBe(1);
+    expect(mails[0].subject).toBe('ТОВ «Друга вигадана»: Повідомте ТЦК про відчуження транспорту: 1 од.');
+    expect(mails[0].text).toContain('найближчий строк — до 17.12.2026');
+  });
+});

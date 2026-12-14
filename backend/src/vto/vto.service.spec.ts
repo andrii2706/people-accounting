@@ -276,3 +276,68 @@ describe('VtoService: строк подання', () => {
     expect((await service.deadline('le2', '2026-12-10')).sent).toBe(false);
   });
 });
+
+describe('VtoService: відчуження транспорту (п. 15, 7 днів)', () => {
+  it('зняття з обліку з підставою і кому; повернення на облік — їх прибрано', async () => {
+    const v = await service.createVehicle('le1', TRUCK);
+    const sold = await service.updateVehicle('le1', v.id, {
+      disposedAt: '2026-09-28',
+      disposalBasis: 'SOLD',
+      disposedTo: ' ТОВ «Покупець», код 87654321 ',
+    });
+    expect(sold).toMatchObject({ disposalBasis: 'SOLD', disposedTo: 'ТОВ «Покупець», код 87654321' });
+    const back = await service.updateVehicle('le1', v.id, { disposedAt: null });
+    expect(back).toMatchObject({ disposedAt: null, disposalBasis: null, disposedTo: '' });
+  });
+
+  it('у таблиці — повідомлення і строк, поки його не надіслано', async () => {
+    const v = await service.createVehicle('le1', { ...TRUCK, disposedAt: '2026-09-28', disposalBasis: 'WRITTEN_OFF' });
+    let [row] = await service.vehicles('le1');
+    expect(row).toMatchObject({ disposalNotice: null, disposalNoticeDue: '2026-10-05' });
+    const notice = letters().seed({
+      legalEntityId: 'le1',
+      type: 'VTO_DISPOSAL_NOTICE',
+      year: 2026,
+      number: 'ВО-7',
+      date: '2026-09-30',
+      status: 'SENT',
+      params: { vtoDisposalRefs: [{ vehicleId: v.id, disposedAt: '2026-09-28' }] },
+    } as never)[0];
+    [row] = await service.vehicles('le1');
+    expect(row).toMatchObject({
+      disposalNotice: { id: notice.id, number: 'ВО-7', status: 'SENT' },
+      disposalNoticeDue: null,
+    });
+  });
+
+  it('знімок повідомлення: лише зняті з обліку своєї юрособи, адресат — ТЦК відомості', async () => {
+    await service.saveSettings('le1', { tckId: 't1' });
+    const sold = await service.createVehicle('le1', {
+      ...TRUCK,
+      disposedAt: '2026-09-28',
+      disposalBasis: 'TRANSFERRED',
+      disposedTo: 'Філія «Уявна»',
+    });
+    const { snapshot, tckId } = await service.disposal('le1', [sold.id]);
+    expect(tckId).toBe('t1');
+    expect(snapshot.tckName).toBeTruthy();
+    expect(snapshot.vehicles).toEqual([
+      {
+        vehicleId: sold.id,
+        type: TRUCK.type,
+        brand: TRUCK.brand,
+        plateNumber: TRUCK.plateNumber,
+        manufactureYear: null,
+        disposedAt: '2026-09-28',
+        basis: 'TRANSFERRED',
+        disposedTo: 'Філія «Уявна»',
+      },
+    ]);
+    const onBooks = await service.createVehicle('le1', { ...TRUCK, plateNumber: 'ВС0002АА' });
+    await expect(service.disposal('le1', [onBooks.id])).rejects.toMatchObject({
+      response: { errors: [expect.objectContaining({ field: 'vehicleIds' })] },
+    });
+    // a vehicle of another legal entity is answered as missing
+    await expect(service.disposal('le2', [sold.id])).rejects.toMatchObject({ status: 404 });
+  });
+});

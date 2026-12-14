@@ -24,6 +24,7 @@ beforeEach(() => {
     createChangeNotice: ok(),
     createExternalNotice: ok(),
     createReportLetter: ok(),
+    createVtoDisposalLetter: ok(),
     labels: ok(FILE),
     labelPrintData: ok({ groups: [] }),
     get: ok(),
@@ -59,6 +60,20 @@ describe('LettersController', () => {
     await expect(c.createChangeNotice({ employeeId: 'x' } as never, HR, 'le1')).rejects.toThrow(
       'Працівника не знайдено',
     );
+  });
+
+  it('повідомлення про відчуження ТЗ — завжди для юрособи користувача', async () => {
+    await c.createVtoDisposal({ vehicleIds: ['v1'] } as never, HR, 'le1');
+    expect(letters['createVtoDisposalLetter']).toHaveBeenLastCalledWith(
+      { legalEntityId: 'le1', vehicleIds: ['v1'] },
+      HR,
+    );
+    // another legal entity is answered as missing — nothing is formed
+    expect(() => c.createVtoDisposal({ legalEntityId: 'other', vehicleIds: ['v1'] } as never, HR, 'le1')).toThrow();
+    expect(letters['createVtoDisposalLetter']).toHaveBeenCalledTimes(1);
+    // the main administrator chooses the legal entity
+    await c.createVtoDisposal({ legalEntityId: 'le2', vehicleIds: ['v1'] } as never, HR, null);
+    expect(letters['createVtoDisposalLetter'].mock.lastCall?.[0].legalEntityId).toBe('le2');
   });
 
   it('файли листа — у журналі як EXPORT; звірка лише cover / inventory / all', async () => {

@@ -92,6 +92,17 @@ export interface VtoVehicleView {
   acquiredAt: IsoDate | null;
   /** Sold / written off / handed over — from this date it is not in the statement. */
   disposedAt: IsoDate | null;
+  /** How it left the enterprise (for the notice to the TCK); null — not said. */
+  disposalBasis: VtoDisposalBasis | null;
+  /** To whom it was handed over: the name and the code of the new owner (empty — not said / written off). */
+  disposedTo: string;
+  /**
+   * The «Повідомлення про відчуження» letter covering this disposal: the sent one, otherwise the latest draft; null —
+   * none formed (or the vehicle is on the books). Filled in by VtoService.vehicles.
+   */
+  disposalNotice: VtoDisposalNoticeRef | null;
+  /** The last day of the 7-day term of the notice while no sent notice covers the disposal; null otherwise. */
+  disposalNoticeDue: IsoDate | null;
   /** The employee working on it (a driver, operator, machinist). */
   driverEmployeeId: string | null;
   driverName: string;
@@ -250,4 +261,56 @@ export interface VtoDriverView {
   liable: boolean;
   /** The vehicles on the books assigned to him. */
   vehicleIds: string[];
+}
+
+/**
+ * p. 15 of the Regulation: the enterprise notifies the TCK within 7 days of a vehicle leaving it (sold, written off,
+ * handed over) — the letter VTO_DISPOSAL_NOTICE.
+ */
+export type VtoDisposalBasis = 'SOLD' | 'WRITTEN_OFF' | 'TRANSFERRED';
+
+/** A vehicle taken off the books as the notice prints it (frozen into the letter). */
+export interface VtoDisposedVehicle {
+  vehicleId: string;
+  type: string;
+  brand: string;
+  plateNumber: string;
+  manufactureYear: number | null;
+  disposedAt: IsoDate;
+  basis: VtoDisposalBasis | null;
+  /** The new owner (name, code); may name a person — the snapshot is encrypted at rest. */
+  disposedTo: string;
+}
+
+/** Everything the notice prints, frozen into the letter when it is formed (letter.params.vtoDisposal, encrypted). */
+export interface VtoDisposalSnapshot {
+  tckName: string;
+  org: VtoStatementSnapshot['org'];
+  vehicles: VtoDisposedVehicle[];
+}
+
+/** Which disposal a notice reports (letter.params.vtoDisposalRefs, plain — ids and dates only). */
+export interface VtoDisposalRef {
+  vehicleId: string;
+  disposedAt: IsoDate;
+}
+
+/** A «Повідомлення про відчуження» letter as the vehicles table links to it. */
+export interface VtoDisposalNoticeRef {
+  id: string;
+  number: string;
+  date: IsoDate;
+  status: LetterStatus;
+}
+
+/** A disposal not yet reported to the TCK by a sent notice (the inbox and the daily reminder). */
+export interface VtoPendingDisposal {
+  vehicleId: string;
+  legalEntityId: string;
+  /** «Renault Master AA1234BB» — the vehicle, no personal data. */
+  label: string;
+  disposedAt: IsoDate;
+  /** The last day of the 7-day term. */
+  dueDate: IsoDate;
+  overdue: boolean;
 }

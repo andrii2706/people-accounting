@@ -1,7 +1,6 @@
 import type { JkPipeEntry } from 'jkurwa';
 import { describe, expect, it } from 'vitest';
-import { DSTU_ERRORS } from '../kep.constants.js';
-import { dstuFailure, signerFromDstu } from './dstu.utils.js';
+import { dstuFailure, ocspOutcome, signerFromDstu } from './dstu.utils.js';
 
 /** A verified signer as jkurwa reports it (fictional person and provider). */
 const entry = (subject: Record<string, string>, ipn: { EDRPOU?: string; DRFO?: string } | null = null) =>
@@ -55,8 +54,34 @@ describe('причина відмови', () => {
   });
 
   it('немає сертифіката, зламаний підпис, не кваліфікований надавач', () => {
-    expect(dstuFailure('ENOCERT', { signed: true, error: 'ENOCERT' })).toBe(DSTU_ERRORS.noCert);
-    expect(dstuFailure('ESIGN', { broken_sign: true, error: 'ESIGN' })).toBe(DSTU_ERRORS.badSignature);
-    expect(dstuFailure('ESIGN', { broken_cert: true, error: 'ESIGN' })).toBe(DSTU_ERRORS.notQualified);
+    expect(dstuFailure('ENOCERT', { signed: true, error: 'ENOCERT' })).toBe('noCert');
+    expect(dstuFailure('EOCSP', { broken_cert: true, error: 'EOCSP' })).toBe('ocspUnavailable');
+    expect(dstuFailure('ESIGN', { broken_sign: true, error: 'ESIGN' })).toBe('badSignature');
+    expect(dstuFailure('ESIGN', { broken_cert: true, error: 'ESIGN' })).toBe('notQualified');
+  });
+});
+
+describe('статус сертифіката (OCSP)', () => {
+  const at = new Date('2026-12-14T10:00:00Z');
+
+  it('«good» від надавача — GOOD із часом відповіді', () => {
+    expect(ocspOutcome([{ requestOk: true, statusOk: true, time: at }])).toEqual({ status: 'GOOD', at });
+  });
+
+  it('підписана відповідь не «good» — REVOKED, навіть поряд із «good»', () => {
+    expect(
+      ocspOutcome([
+        { requestOk: true, statusOk: true, time: at },
+        { requestOk: true, statusOk: false, time: at.getTime() },
+      ]).status,
+    ).toBe('REVOKED');
+  });
+
+  it('немає відповіді або вона не перевіряється — UNAVAILABLE, без часу', () => {
+    expect(ocspOutcome([])).toEqual({ status: 'UNAVAILABLE', at: null });
+    expect(ocspOutcome([{ statusOk: false, unknown: true }])).toEqual({ status: 'UNAVAILABLE', at: null });
+    expect(ocspOutcome([{ requestOk: true, statusOk: true, time: at }, { statusOk: false }]).status).toBe(
+      'UNAVAILABLE',
+    );
   });
 });

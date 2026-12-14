@@ -16,6 +16,8 @@ declare module 'jkurwa' {
     /** The certificate is «good». */
     statusOk: boolean;
     unknown?: boolean;
+    /** When the provider vouched for the status (thisUpdate of the answer). */
+    time?: Date | number;
   }
 
   export interface JkPipeEntry {

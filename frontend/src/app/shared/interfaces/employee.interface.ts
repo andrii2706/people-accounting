@@ -172,6 +172,8 @@ export interface Employee {
   militaryDocuments: MilitaryDocument[];
   servedInArmy: boolean;
   isDriver: boolean;
+  /** «Ознайомлений з правилами військового обліку» (п. 34): the day of the signature. */
+  rulesAcknowledgedAt?: string | null;
   tckId: string | null;
   tck: Tck | null;
   legalEntityId: string | null;

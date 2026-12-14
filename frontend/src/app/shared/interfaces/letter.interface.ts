@@ -3,7 +3,12 @@ import type { PendingChange } from './employee.interface';
 import type { VtoStatementSummary } from './vto.interface';
 
 export type LetterType =
-  'CHANGE_NOTICE' | 'LISTS' | 'OPERATIONAL_REPORT' | 'VTO_STATEMENT' | 'OTHER';
+  | 'CHANGE_NOTICE'
+  | 'LISTS'
+  | 'OPERATIONAL_REPORT'
+  | 'VTO_STATEMENT'
+  | 'VTO_DISPOSAL_NOTICE'
+  | 'OTHER';
 
 /** DRAFT — in preparation; SENT — handed over to the TCK outside the system (Ukrposhta, by hand, document management system). */
 export type LetterStatus = 'DRAFT' | 'SENT';
@@ -77,6 +82,11 @@ export interface Letter extends LetterDelivery {
     byTck?: boolean;
     /** «Відомість ВТО»: what the statement holds, without personal data. */
     vtoSummary?: VtoStatementSummary;
+    /** «Повідомлення про відчуження»: the vehicles and the dates of disposal it reports (ids only). */
+    vtoDisposalRefs?: { vehicleId: string; disposedAt: string }[];
+    /** «Повідомлення про призначення» (Додаток 1): the appointments it reports (ids and counts only). */
+    appointmentIds?: string[];
+    appointmentSummary?: { count: number; appointed: number; dismissed: number };
   };
   status: LetterStatus;
   /** Entered by hand: a notice sent before the system, without a document. */

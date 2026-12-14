@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { formatUa, todayIso } from '../common/utils/dates.utils.js';
 import { buildOperationalReport } from '../documents/builders.js';
+import { buildReservationCandidates } from '../documents/reservation-candidates.builder.js';
+import { reservationCandidates } from './utils/reservation-candidates.utils.js';
 import { ListDocumentsService } from './lists/list-documents.service.js';
 import type { RenderedListDocument } from '../shared/interfaces/list-settings.interface.js';
 import { deriveEmployee, toMilitaryRecord } from '../employees/utils/employee-view.utils.js';
@@ -448,6 +450,26 @@ export class ReportsService {
       this.legalEntities.responsible(entityId),
     ]);
     return buildOperationalReport({ date, rows: data.rows, org, responsible, letter });
+  }
+
+  /**
+   * «Кандидати на бронювання» (A9) on the date as a .docx: the liable employees working then, not reserved and without
+   * a deferral in force — of the legal entity of the document (all of them for the main administrator without one).
+   */
+  async reservationCandidatesDocx(date: IsoDate, legalEntityId?: string | null): Promise<Buffer> {
+    const entityId = await this.legalEntities.forDocument(legalEntityId);
+    const [cards, settings, org, responsible] = await Promise.all([
+      this.loadAll(entityId).then((all) => this.asOf(all, date)),
+      this.org.get(),
+      this.legalEntities.requisites(entityId),
+      this.legalEntities.responsible(entityId),
+    ]);
+    return buildReservationCandidates({
+      date,
+      orgName: org.shortName || org.fullName,
+      candidates: reservationCandidates(cards, date, settings.mobilizationUntil),
+      responsible,
+    });
   }
 
   /** The overview: of one legal entity (scope) or of all of them (the main administrator). */

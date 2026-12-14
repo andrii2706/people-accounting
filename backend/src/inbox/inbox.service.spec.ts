@@ -160,3 +160,57 @@ describe('InboxService: запити на повторне отримання з
     expect(own.items.some((i) => i.kind === 'APPROVAL')).toBe(false);
   });
 });
+
+describe('InboxService: повідомлення ТЦК про відчуження транспорту (п. 15, 7 днів)', () => {
+  const ENTITY = { id: 'le1', shortName: 'ТОВ «Вигадана компанія»', fullName: 'Вигадана компанія' };
+  const SOLD = {
+    id: 'v1',
+    legalEntityId: 'le1',
+    type: 'Вантажний автомобіль',
+    brand: 'Уявна-100',
+    plateNumber: 'ВС0001АА',
+    disposedAt: '2026-10-30',
+  };
+  const build = (vehicles: unknown[], letters: unknown[]) => {
+    const repo = (rows: unknown[]) => ({ find: () => Promise.resolve(rows) });
+    return new InboxService(
+      repo([]) as never,
+      repo([]) as never,
+      repo([]) as never,
+      repo([ENTITY]) as never,
+      { get: () => Promise.resolve({ alertDays: 30, notifyDeadlineDays: 7 }) } as never,
+      repo([]) as never,
+      repo(vehicles) as never,
+      repo(letters) as never,
+    );
+  };
+
+  it('у строк — попередження, після сьомого дня — прострочено; без ПІБ, з посиланням на транспорт', async () => {
+    const [due] = (await build([SOLD], []).list(ADMIN, '2026-11-03')).items;
+    expect(due).toMatchObject({
+      kind: 'DUTY',
+      level: 'warning',
+      link: 'VTO',
+      legalEntityId: 'le1',
+      employeeId: '',
+      employeeName: 'ТОВ «Вигадана компанія»',
+      key: 'VTO_DISPOSAL:v1:2026-10-30:due',
+    });
+    expect(due.message).toContain('Уявна-100 ВС0001АА');
+    expect(due.message).toContain('до 06.11.2026');
+    const [late] = (await build([SOLD], []).list(ADMIN, '2026-11-07')).items;
+    expect(late).toMatchObject({ level: 'danger', key: 'VTO_DISPOSAL:v1:2026-10-30:overdue' });
+    expect(late.message).toContain('Прострочено');
+  });
+
+  it('надіслане повідомлення про цей транспорт — нагадування немає', async () => {
+    const sent = {
+      id: 'l1',
+      number: 'ВО-1',
+      date: '2026-11-02',
+      status: 'SENT',
+      params: { vtoDisposalRefs: [{ vehicleId: 'v1', disposedAt: '2026-10-30' }] },
+    };
+    expect((await build([SOLD], [sent]).list(ADMIN, '2026-11-03')).items).toEqual([]);
+  });
+});

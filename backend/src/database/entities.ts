@@ -12,6 +12,7 @@ import { FamilyMember } from '../employees/entities/family-member.entity.js';
 import { MilitaryDocument } from '../employees/entities/military-document.entity.js';
 import { ChangeNotice } from '../letters/entities/change-notice.entity.js';
 import { LetterSignature } from '../letters/entities/letter-signature.entity.js';
+import { LetterSignatureCheck } from '../letters/entities/letter-signature-check.entity.js';
 import { LetterProof } from '../letters/entities/letter-proof.entity.js';
 import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
 import { NotificationLog } from '../notifications/notification-log.entity.js';
@@ -39,6 +40,7 @@ import { ExportUsage } from '../security/entities/export-usage.entity.js';
 import { EmployeeFieldHistory } from '../employees/entities/employee-field-history.entity.js';
 import { QuotaRecalculation } from '../legal-entities/quota-recalculation.entity.js';
 import { EmployeeVersion } from '../employees/entities/employee-version.entity.js';
+import { EmployeeFile } from '../employees/entities/employee-file.entity.js';
 import { VtoVehicle } from '../vto/entities/vto-vehicle.entity.js';
 import { VtoSettings } from '../vto/entities/vto-settings.entity.js';
 
@@ -57,6 +59,7 @@ export const ENTITIES = [
   AuditLog,
   OutgoingLetter,
   LetterSignature,
+  LetterSignatureCheck,
   LetterProof,
   ChangeNotice,
   NotificationLog,
@@ -82,6 +85,7 @@ export const ENTITIES = [
   EmployeeFieldHistory,
   QuotaRecalculation,
   EmployeeVersion,
+  EmployeeFile,
   VtoVehicle,
   VtoSettings,
 ];

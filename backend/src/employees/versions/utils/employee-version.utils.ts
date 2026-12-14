@@ -76,6 +76,7 @@ export function snapshotOf(e: Employee): EmployeeSnapshot {
     dismissalOrderNumber: str(e.dismissalOrderNumber),
     dismissalOrderDate: date(e.dismissalOrderDate),
     isDriver: !!e.isDriver,
+    rulesAcknowledgedAt: date(e.rulesAcknowledgedAt),
     militaryRegistered: e.militaryRegistered !== false,
     registryNumber: str(e.registryNumber),
     rankCode: e.rankCode ?? null,

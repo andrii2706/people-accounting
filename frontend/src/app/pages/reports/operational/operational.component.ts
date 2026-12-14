@@ -86,6 +86,10 @@ export class OperationalComponent {
     this.reportsService.operationalDocxUrl(this.date(), this.entity()),
   );
   protected readonly files = inject(FileDownloadService);
+  /** «Кандидати на бронювання» (A9) on the date of the report, of the legal entity chosen. */
+  protected readonly candidatesUrl = computed(() =>
+    this.reportsService.reservationCandidatesDocxUrl(this.date(), this.entity()),
+  );
   /**
    * Several legal entities and none chosen: the report is made in the name of a legal entity, so each one gets its
    * own document and letter here (null — being counted).

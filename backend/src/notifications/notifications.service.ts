@@ -179,8 +179,12 @@ export class NotificationsService {
     return this.log.existsBy({ kind, refId, refDate });
   }
 
+  /**
+   * Records the reminder as sent. Nothing is written when no letter went out (mail not configured, the send failed,
+   * no recipients) — otherwise the reminder would never be repeated once mail works.
+   */
   async markSent(kind: string, refs: NotificationRef[], recipients: number) {
-    if (!refs.length) return;
+    if (!refs.length || recipients <= 0) return;
     await this.log
       .createQueryBuilder()
       .insert()

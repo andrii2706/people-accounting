@@ -10,8 +10,8 @@
  *  2) checks that the signature was made for our document — compares messageDigest with the hash
  *     of the frozen file (SHA-2 — Node crypto, GOST 34.311 — the gost89 library);
  *  3) for ECDSA/RSA — also verifies the signature cryptographically (pkijs + WebCrypto).
- * The chain to the qualified provider (CZO) and revocation status are not checked here —
- * legally significant verification is done at czo.gov.ua/verify, and by the recipient (TCK).
+ * The chain to the qualified provider (CZO) and revocation status are not checked here — that is the full
+ * KEP check (KepVerifierService: jkurwa, the ЦЗО list, OCSP), run after this one for letters, sign-up and offer.
  */
 import * as asn1js from 'asn1js';
 import gost89 from 'gost89';
@@ -28,6 +28,10 @@ import type {
 pkijs.setEngine('node', new pkijs.CryptoEngine({ name: 'node', crypto: webcrypto as unknown as Crypto }));
 
 export class SignatureFileError extends Error {}
+
+/** The note on a DSTU signature this parser cannot verify — moot once the full KEP check (jkurwa) passed. */
+export const DSTU_CHECK_ELSEWHERE_NOTE =
+  'Криптографічну перевірку ДСТУ 4145 і статус сертифіката перевіряйте на czo.gov.ua/verify';
 
 const OID = {
   signedData: '1.2.840.113549.1.7.2',
@@ -273,7 +277,7 @@ export async function parseAndVerifySignature(file: Buffer, document: Buffer): P
 
     const verification: SignatureVerification = cryptoValid ? 'VALID' : digestMatches ? 'DIGEST_MATCH' : 'UNVERIFIED';
     if (verification === 'DIGEST_MATCH') {
-      notes.push('Криптографічну перевірку ДСТУ 4145 і статус сертифіката перевіряйте на czo.gov.ua/verify');
+      notes.push(DSTU_CHECK_ELSEWHERE_NOTE);
     }
 
     signers.push({

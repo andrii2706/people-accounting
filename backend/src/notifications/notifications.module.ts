@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Employee } from '../employees/entities/employee.entity.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
+import { VtoVehicle } from '../vto/entities/vto-vehicle.entity.js';
 import { QuotaRecalculation } from '../legal-entities/quota-recalculation.entity.js';
 import { Organization } from '../organization/organization.entity.js';
 import { User } from '../users/user.entity.js';
@@ -13,6 +14,7 @@ import { NotificationLog } from './notification-log.entity.js';
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { QuotaWatchService } from './quota-watch.service.js';
+import { RetentionModule } from '../retention/retention.module.js';
 
 @Global()
 @Module({
@@ -25,8 +27,10 @@ import { QuotaWatchService } from './quota-watch.service.js';
       LegalEntity,
       QuotaRecalculation,
       OutgoingLetter,
+      VtoVehicle,
     ]),
     UsersModule,
+    RetentionModule,
   ],
   controllers: [NotificationsController],
   providers: [MailService, NotificationsService, DailyJobService, QuotaWatchService],

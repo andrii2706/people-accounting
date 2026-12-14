@@ -102,3 +102,13 @@ export interface ListPart {
   section: ListSection;
   rows: ListRowView[];
 }
+
+/** One candidate for reservation: employed, liable for military service, not reserved, no deferral. */
+export interface ReservationCandidate {
+  fullName: string;
+  birthDate: IsoDate | null;
+  position: string;
+  rank: string;
+  vos: string;
+  tckName: string;
+}

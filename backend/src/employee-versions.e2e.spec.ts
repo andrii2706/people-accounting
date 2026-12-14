@@ -172,7 +172,7 @@ describe('military-registry — версії картки: дані станом
   it('міграцію зареєстровано: таблиця версій є', async (ctx) => {
     if (!pgAvailable) return ctx.skip();
     const done: { name: string }[] = await ds.query(
-      `SELECT "name" FROM "migrations" ORDER BY "timestamp" DESC LIMIT 5`,
+      `SELECT "name" FROM "migrations" WHERE "name" = 'EmployeeVersions1793530000000'`,
     );
     expect(done.map((m) => m.name)).toContain('EmployeeVersions1793530000000');
     const [{ n }] = await ds.query(`SELECT COUNT(*)::int AS n FROM "employee_versions"`);

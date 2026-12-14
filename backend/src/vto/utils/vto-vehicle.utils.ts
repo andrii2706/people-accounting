@@ -19,6 +19,11 @@ export function vtoVehicleView(v: VtoVehicle): VtoVehicleView {
     residualValue: v.residualValue ?? null,
     acquiredAt: v.acquiredAt ?? null,
     disposedAt: v.disposedAt ?? null,
+    disposalBasis: v.disposedAt ? (v.disposalBasis ?? null) : null,
+    disposedTo: v.disposedAt ? (v.disposedTo ?? '') : '',
+    // the letters are not read here: VtoService.vehicles fills these in
+    disposalNotice: null,
+    disposalNoticeDue: null,
     driverEmployeeId: v.driverEmployeeId ?? null,
     driverName: v.driver ? fullName(v.driver) : '',
     notes: v.notes,
@@ -53,6 +58,13 @@ export function vtoVehiclePatch(dto: UpdateVtoVehicleDto): Partial<VtoVehicle> {
   if (dto.residualValue !== undefined) out.residualValue = dto.residualValue;
   if (dto.acquiredAt !== undefined) out.acquiredAt = dto.acquiredAt || null;
   if (dto.disposedAt !== undefined) out.disposedAt = dto.disposedAt || null;
+  if (dto.disposalBasis !== undefined) out.disposalBasis = dto.disposalBasis || null;
+  if (dto.disposedTo !== undefined) out.disposedTo = dto.disposedTo.trim();
+  // back on the books: how and to whom it left no longer apply
+  if (dto.disposedAt !== undefined && !out.disposedAt) {
+    out.disposalBasis = null;
+    out.disposedTo = '';
+  }
   if (dto.driverEmployeeId !== undefined) out.driverEmployeeId = dto.driverEmployeeId || null;
   if (dto.notes !== undefined) out.notes = dto.notes.trim();
   return out;
@@ -68,6 +80,8 @@ export function vtoVehicleNew(legalEntityId: string, dto: CreateVtoVehicleDto): 
     residualValue: null,
     acquiredAt: null,
     disposedAt: null,
+    disposalBasis: null,
+    disposedTo: '',
     driverEmployeeId: null,
     notes: '',
     ...vtoVehiclePatch(dto),

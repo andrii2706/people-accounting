@@ -43,10 +43,18 @@ import {
 import {
   UiButtonComponent,
   UiButtonLinkDirective,
+  UiDateInputComponent,
+  UiFormFieldComponent,
   UiIconComponent,
   UiMenuComponent,
+  UiModalComponent,
   UiToastService,
 } from '@mr/ui';
+import { EmployeesService } from '../../../shared/services/employees.service';
+import {
+  RULES_DOCX_URL,
+  RULES_NOT_ACKNOWLEDGED,
+} from '../../../shared/constants/employee-file.constants';
 import { LettersService } from '../../../shared/services/letters.service';
 import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
@@ -70,6 +78,9 @@ import { lettersCreatedMessage } from '../../../shared/utils/notice-letter.utils
     LegalEntityFilterComponent,
     UiButtonComponent,
     UiButtonLinkDirective,
+    UiModalComponent,
+    UiDateInputComponent,
+    UiFormFieldComponent,
   ],
   templateUrl: './employee-list.component.html',
 })
@@ -78,6 +89,7 @@ export class EmployeeListComponent {
   protected readonly dict = inject(DictionariesService);
   private readonly reportsService = inject(ReportsService);
   private readonly lettersService = inject(LettersService);
+  private readonly employeesService = inject(EmployeesService);
   protected readonly files = inject(FileDownloadService);
   private readonly toast = inject(UiToastService);
   private readonly router = inject(Router);
@@ -108,8 +120,27 @@ export class EmployeeListComponent {
   /** Search box text — local; it reaches the URL with a debounce. */
   protected readonly searchText = linkedSignal(() => this.search());
 
+  /**
+   * Marked «ознайомлені з правилами» on this page: their warning goes at once — the list is not downloaded again for
+   * that (the resolver runs only when the search or the filters change).
+   */
+  private readonly acknowledged = linkedSignal<EmployeeList, ReadonlySet<string>>({
+    source: this.list,
+    computation: () => new Set(),
+  });
+
   /** Everyone matching the search / group / category, before the tab filter. */
-  private readonly loaded = computed(() => this.list().items);
+  private readonly loaded = computed(() => {
+    const done = this.acknowledged();
+    const items = this.list().items;
+    return done.size
+      ? items.map((e) =>
+          done.has(e.id)
+            ? { ...e, warnings: e.warnings.filter((w) => w.code !== RULES_NOT_ACKNOWLEDGED) }
+            : e,
+        )
+      : items;
+  });
   protected readonly items = computed(() => {
     const today = todayIso();
     return this.loaded().filter((e) => matchesView(e, this.currentView(), today));
@@ -190,6 +221,108 @@ export class EmployeeListComponent {
     const [entity] = entities;
     return this.reportsService.listsDocxUrl({ ids: [...ids], entity: entity ?? '' });
   });
+
+  /** The legal entity of the selected rows — one, or null when they belong to several. */
+  private readonly selectedEntity = computed<string | null>(() => {
+    const ids = this.selected();
+    const entities = new Set(
+      this.loaded()
+        .filter((e) => ids.has(e.id))
+        .map((e) => e.legalEntityId ?? ''),
+    );
+    return entities.size === 1 ? [...entities][0] : null;
+  });
+
+  /** «Аркуш ознайомлення» with the rules for the selected employees (of one legal entity). */
+  protected readonly selectedRulesSheetUrl = computed(() =>
+    this.selectedEntity() === null
+      ? null
+      : this.employeesService.rulesSheetUrl({ ids: [...this.selected()] }),
+  );
+
+  /** Documents of one legal entity: the filter, or the only one there is (null — choose it first). */
+  private readonly documentsEntity = computed(() =>
+    this.dict.severalLegalEntities() && !this.entity() ? null : this.entity(),
+  );
+
+  /**
+   * «Документи військового обліку»: the rules (Annex 2, п. 34) to hand out, the acknowledgement sheet of those who have
+   * not signed yet, the inventory of the case of the copies of the military registration documents (п. 37, 38).
+   */
+  protected readonly documentActions = computed<MenuAction[]>(() => {
+    const entity = this.documentsEntity();
+    const choose = 'Оберіть юридичну особу у фільтрі';
+    return [
+      {
+        label: 'Правила військового обліку .docx',
+        icon: 'fileText',
+        hint: 'Додаток 2 до Порядку — видається під підпис (п. 34)',
+        run: () => this.files.download(RULES_DOCX_URL, 'pravyla.docx'),
+      },
+      {
+        label: 'Аркуш ознайомлення .docx',
+        icon: 'fileText',
+        hint: entity === null ? choose : 'Усі на обліку, хто ще не ознайомлений з правилами',
+        disabled: entity === null,
+        run: () =>
+          this.files.download(
+            this.employeesService.rulesSheetUrl({ entity: entity ?? '' }),
+            'arkush-oznaiomlennia.docx',
+          ),
+      },
+      {
+        label: 'Опис справи (копії ВОД) .docx',
+        icon: 'fileText',
+        hint: entity === null ? choose : 'За групами списків і окремо — зняті з обліку (п. 37, 38)',
+        disabled: entity === null,
+        run: () =>
+          this.files.download(
+            this.employeesService.caseInventoryUrl(entity ?? ''),
+            'opys-spravy.docx',
+          ),
+      },
+    ];
+  });
+
+  /** «Ознайомлені з правилами»: the window with the date of the signature. */
+  protected readonly rulesOpen = signal(false);
+  protected readonly rulesDate = signal(todayIso());
+  protected readonly rulesSaving = signal(false);
+  protected readonly rulesDateError = computed(() => {
+    const d = this.rulesDate();
+    if (!d) return 'Вкажіть дату ознайомлення';
+    return d > todayIso() ? 'Дата ще не настала' : '';
+  });
+
+  protected openRules() {
+    this.rulesDate.set(todayIso());
+    this.rulesOpen.set(true);
+  }
+
+  /** The selected employees signed the rules on the chosen day: each card gets the date (journal, versions). */
+  protected async acknowledgeRules() {
+    const ids = [...this.selected()];
+    if (!ids.length || this.rulesSaving() || this.rulesDateError()) return;
+    this.rulesSaving.set(true);
+    try {
+      const { updated, unchanged } = await this.employeesService.acknowledgeRules(
+        ids,
+        this.rulesDate(),
+      );
+      this.rulesOpen.set(false);
+      this.acknowledged.update((done) => new Set([...done, ...ids]));
+      this.selected.set(new Set());
+      this.toast.success(
+        unchanged
+          ? `Позначено ознайомленими: ${updated}; вже мали цю дату: ${unchanged}`
+          : `Позначено ознайомленими: ${updated}`,
+      );
+    } catch (err) {
+      this.toast.error(apiErrorMessage(err));
+    } finally {
+      this.rulesSaving.set(false);
+    }
+  }
 
   /** «Сформувати лист ТЦК» is being made for the selected employees. */
   protected readonly creatingLetter = signal(false);

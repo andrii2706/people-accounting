@@ -11,6 +11,10 @@ import { DECREE_FALLBACK_URL_DEFAULT } from '../notifications/notifications.cons
 import { pinnedTicketKeys } from '../auth/utils/sso.utils.js';
 
 const DEFAULT_DEV_ADMIN_PASSWORD = 'ChangeMe123!';
+/** An Android application id: two or more segments, each starting with a letter. */
+const ANDROID_PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
+/** A certificate fingerprint as keytool / Play Console print it. */
+const CERT_SHA256 = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 
 function bool(v: string | undefined, fallback: boolean) {
   if (v === undefined || v === '') return fallback;
@@ -127,6 +131,18 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
     problems.push('SIGN_WIDGET_SCRIPT_URL and SIGN_WIDGET_FRAME_URL are set together (or both empty)');
   }
 
+  const androidPackageName = (env.ANDROID_PACKAGE_NAME ?? '').trim();
+  const androidCertSha256 = list(env.ANDROID_CERT_SHA256).map((f) => f.toUpperCase());
+  if (androidPackageName && !ANDROID_PACKAGE.test(androidPackageName)) {
+    problems.push('ANDROID_PACKAGE_NAME — the application id of the Android app (ua.company.oblik)');
+  }
+  if (androidCertSha256.some((f) => !CERT_SHA256.test(f))) {
+    problems.push('ANDROID_CERT_SHA256 — SHA-256 fingerprints AA:BB:…:FF (32 bytes), comma-separated');
+  }
+  if (!!androidPackageName !== androidCertSha256.length > 0) {
+    problems.push('ANDROID_PACKAGE_NAME and ANDROID_CERT_SHA256 are set together (or both empty)');
+  }
+
   if (isProduction) {
     if (!cookieSecure) problems.push('COOKIE_SECURE=true — required in production (HTTPS only)');
     if (env.ADMIN_PASSWORD === DEFAULT_DEV_ADMIN_PASSWORD)
@@ -233,6 +249,12 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
     // so many employee cards opened within an hour — a letter to the administrators; 0 — off
     massViewPerHour: int(env.MASS_VIEW_ALERT_PER_HOUR, 200),
     securityAlertEmails: list(env.SECURITY_ALERT_EMAILS),
+    // the Android app in Google Play (TWA): /.well-known/assetlinks.json, 404 while these are empty
+    androidPackageName,
+    androidCertSha256,
+    // the cards of those dismissed more than so many full years ago are anonymised by the daily job; 0 — off
+    // (the term is set by the lawyer, docs/SECURITY.md «Строки зберігання персональних даних»)
+    retentionDismissedYears: Math.max(0, Math.floor(int(env.RETENTION_DISMISSED_YEARS, 0))),
   };
   if (env === process.env) cached = result;
   return result;

@@ -18,9 +18,10 @@ import { UaDateTimePipe } from '../../../shared/pipes/ua-date-time.pipe';
 import { IitSignWidgetService } from '../../../shared/services/iit-sign-widget.service';
 import { SignaturesService } from '../../../shared/services/signatures.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
-import { SIGNATURE_VERIFICATION_BADGES } from '../../../shared/constants/badges.constants';
+import { KEP_OCSP_LABELS } from '../../../shared/constants/badges.constants';
 import { MAX_SIGNATURE_BYTES } from '../../../shared/constants/signature.constants';
 import { toBase64 } from '../../../shared/utils/file.utils';
+import { signatureBadge } from '../../../shared/utils/signature-badge.utils';
 import {
   UiButtonComponent,
   UiButtonLinkDirective,
@@ -53,7 +54,10 @@ export class LetterSigningComponent implements OnDestroy {
   /** State changed — the parent page re-runs its resolvers. */
   readonly changed = output<void>();
 
-  protected readonly verification = SIGNATURE_VERIFICATION_BADGES;
+  protected readonly badge = signatureBadge;
+  protected readonly ocspLabels = KEP_OCSP_LABELS;
+  /** The signature being checked again («Перевірити ще раз»). */
+  protected readonly rechecking = signal<string | null>(null);
   protected readonly widgetContainerId = 'iit-sign-widget';
   protected readonly busy = signal(false);
   protected readonly selectedMode = signal<SigningMode | null>(null);
@@ -144,6 +148,25 @@ export class LetterSigningComponent implements OnDestroy {
     }
     const base64 = toBase64(await file.arrayBuffer());
     await this.run(() => this.signatures.add(this.letterId(), base64, 'UPLOAD'), 'Підпис додано');
+  }
+
+  /** The full KEP check of a kept signature now — e.g. after «не вдалося перевірити статус». */
+  protected async recheck(signatureId: string) {
+    if (this.rechecking()) return;
+    this.rechecking.set(signatureId);
+    try {
+      const check = await this.signatures.recheck(this.letterId(), signatureId);
+      const label = this.badge(check, 'UNVERIFIED').label;
+      const text = check.note ? `${label}. ${check.note}` : label;
+      if (check.status === 'VALID') this.toast.success(`Перевірено: ${label}`);
+      else if (check.status === 'INVALID') this.toast.error(text);
+      else this.toast.warning(text);
+      this.changed.emit();
+    } catch (err) {
+      this.toast.error(apiErrorMessage(err));
+    } finally {
+      this.rechecking.set(null);
+    }
   }
 
   private async run(action: () => Promise<unknown>, success: string) {

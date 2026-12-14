@@ -88,6 +88,7 @@ export function emptyEmployeeForm(today: string): EmployeeFormModel {
     accountingCategory: '',
     servedInArmy: false,
     isDriver: false,
+    rulesAcknowledgedAt: '',
     militaryDocuments: [emptyDocument()],
     tckId: '',
     legalEntityId: '',
@@ -123,7 +124,8 @@ export function emptyEmployeeForm(today: string): EmployeeFormModel {
 
 /**
  * New card prefilled from an existing employee («Копіювати») — a full copy of all fields and lists;
- * the user changes what differs before saving. Only the dismissal is not copied: a new card is a working employee.
+ * the user changes what differs before saving. Only the dismissal and the signature under the rules are not copied:
+ * a new card is a working employee who signs the rules himself.
  */
 export function copyEmployeeToForm(e: Employee, today: string): EmployeeFormModel {
   const copy = employeeToForm(e, today);
@@ -134,6 +136,8 @@ export function copyEmployeeToForm(e: Employee, today: string): EmployeeFormMode
     dismissalOrderDocName: empty.dismissalOrderDocName,
     dismissalOrderNumber: empty.dismissalOrderNumber,
     dismissalOrderDate: empty.dismissalOrderDate,
+    // a new person signs the rules himself (п. 34)
+    rulesAcknowledgedAt: empty.rulesAcknowledgedAt,
   };
 }
 

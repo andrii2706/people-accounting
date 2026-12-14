@@ -19,9 +19,15 @@ import {
 } from 'class-validator';
 import { DateField, OptionalStr, PhoneField, Rule } from '../common/validators/validators.js';
 import { MESSAGE } from '../military/employee-rules.js';
-import type { VtoContactRole } from '../shared/interfaces/vto.interface.js';
+import type { VtoContactRole, VtoDisposalBasis } from '../shared/interfaces/vto.interface.js';
 import { normalizePlate } from './utils/vto-plate.utils.js';
-import { VTO_CONTACT_ROLES, VTO_LIMITS, VTO_MIN_YEAR } from './vto.constants.js';
+import {
+  VTO_CONTACT_ROLES,
+  VTO_DISPOSAL_BASES,
+  VTO_DISPOSED_TO_MAX,
+  VTO_LIMITS,
+  VTO_MIN_YEAR,
+} from './vto.constants.js';
 
 const COUNT_MESSAGE = `Ціле число від 0 до ${VTO_LIMITS.count}`;
 const trimmed = (v: unknown) => (typeof v === 'string' ? v.trim() : v);
@@ -81,6 +87,17 @@ export class CreateVtoVehicleDto {
     'Дата зняття з обліку раніша за дату, з якої транспорт є',
   )
   disposedAt?: string | null;
+
+  /** Sold, written off, handed over (for the notice to the TCK); null — not said. */
+  @IsOptional()
+  @ValidateIf((o: CreateVtoVehicleDto) => o.disposalBasis !== null)
+  @IsIn(VTO_DISPOSAL_BASES, { message: 'Оберіть: продано, списано або передано' })
+  disposalBasis?: VtoDisposalBasis | null;
+
+  /** The new owner: the name and the code (ЄДРПОУ / РНОКПП). */
+  @Transform(({ value }) => trimmed(value))
+  @OptionalStr(VTO_DISPOSED_TO_MAX)
+  disposedTo?: string;
 
   @IsOptional()
   @ValidateIf((o: CreateVtoVehicleDto) => o.driverEmployeeId !== null)

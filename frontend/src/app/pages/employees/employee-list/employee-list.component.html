@@ -19,6 +19,10 @@
           Списки .docx
         </ui-button>
       }
+      <span class="flex items-center gap-1 text-sm text-muted">
+        Документи
+        <ui-menu [actions]="documentActions()" label="Документи військового обліку" />
+      </span>
       @if (auth.canEdit()) {
         <a uiButton="secondary" routerLink="/employees/import"><ui-icon name="upload" /> Імпорт</a>
         <a uiButton="primary" routerLink="/employees/new"><ui-icon name="plus" /> Додати</a>
@@ -152,6 +156,27 @@
           [busy]="creatingLetter()"
           (click)="createLetter()"
           >Сформувати лист ТЦК</ui-button
+        >
+        <ui-button
+          variant="secondary"
+          size="sm"
+          icon="check"
+          buttonClass="bg-surface text-ink hover:bg-surface/90"
+          title="Вибрані підписали аркуш ознайомлення з правилами військового обліку (п. 34)"
+          (click)="openRules()"
+          >Ознайомлені з правилами</ui-button
+        >
+      }
+      @if (selectedRulesSheetUrl(); as url) {
+        <ui-button
+          variant="secondary"
+          size="sm"
+          icon="download"
+          buttonClass="bg-surface text-ink hover:bg-surface/90"
+          title="Аркуш «№ | ПІБ | Дата ознайомлення | Підпис» для вибраних"
+          [busy]="files.busy() === url"
+          (click)="files.download(url, 'arkush-oznaiomlennia.docx')"
+          >Аркуш ознайомлення .docx</ui-button
         >
       }
       @if (selectedExtractUrl(); as url) {
@@ -432,3 +457,37 @@
 @if (previewItem(); as item) {
   <app-employee-preview [item]="item" (closed)="previewId.set(null)" />
 }
+
+<ui-modal
+  [open]="rulesOpen()"
+  heading="Ознайомлені з правилами військового обліку"
+  (closed)="rulesOpen.set(false)"
+>
+  <p modal-lead class="mt-1 text-sm text-muted">
+    Вибрано {{ selected().size }}. Дата підпису в аркуші ознайомлення (п. 34 Порядку) запишеться в
+    картку кожного — повідомлень до ТЦК не буде.
+  </p>
+  <ui-form-field
+    class="mt-3 block"
+    label="Дата ознайомлення"
+    [required]="true"
+    [warning]="rulesDateError()"
+  >
+    <ui-date-input
+      ariaLabel="Дата ознайомлення"
+      [value]="rulesDate()"
+      (valueChange)="rulesDate.set($event)"
+    />
+  </ui-form-field>
+  <div modal-footer>
+    <ui-button (click)="rulesOpen.set(false)">Скасувати</ui-button>
+    <ui-button
+      variant="primary"
+      [busy]="rulesSaving()"
+      [disabled]="rulesSaving() || !!rulesDateError()"
+      (click)="acknowledgeRules()"
+    >
+      Позначити ознайомленими
+    </ui-button>
+  </div>
+</ui-modal>

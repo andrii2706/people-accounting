@@ -45,6 +45,9 @@ function render(
   };
   employees = {
     updateChange: vi.fn(async () => ({})),
+    // «Копії військово-облікових документів» of the card
+    files: vi.fn(async () => []),
+    fileUrl: vi.fn((id: string, fileId: string) => `api/employees/${id}/files/${fileId}`),
     auditResource: vi.fn(() => ({
       value: () => auditEntries,
       isLoading: () => false,
@@ -207,6 +210,24 @@ describe('EmployeeDetailComponent — картка працівника', () => 
 
   it('рядок «Водій (оператор, машиніст)»: ні', () => {
     expect(render({ isDriver: false }).el.textContent).toMatch(/Водій \(оператор, машиніст\)\s*ні/);
+  });
+
+  it('рядок «Ознайомлений з правилами військового обліку»: дата або «ні» з підказкою про п. 34', () => {
+    const signed = internals<State>(
+      render({ rulesAcknowledgedAt: '2026-12-01' }).fixture.componentInstance,
+    );
+    expect(rowOf(signed, 'Ознайомлений з правилами')?.value).toBe('01.12.2026');
+    TestBed.resetTestingModule();
+    const { el } = render({ rulesAcknowledgedAt: null });
+    expect(el.textContent).toMatch(/Ознайомлений з правилами військового обліку\s*ні/);
+    expect(el.textContent).toContain('п. 34');
+  });
+
+  it('розділ «Копії військово-облікових документів» є в картці й завантажує перелік', () => {
+    const { el } = render();
+    expect(el.querySelector('app-employee-files')).not.toBeNull();
+    expect(el.textContent).toContain('Копії військово-облікових документів');
+    expect(employees['files']).toHaveBeenCalledWith('e1');
   });
 
   it('немає кнопки «Видалити картку»; табельний номер у шапці', () => {

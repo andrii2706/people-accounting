@@ -337,3 +337,35 @@ export function assignedVehicleRows(v: VtoVehicleView | null): InfoRow[] {
     },
   ];
 }
+
+/** A vehicle taken off the books that no sent notice to the TCK reports yet (p. 15 — within 7 days). */
+export function isDisposalUnreported(v: VtoVehicleView): boolean {
+  return !!v.disposedAt && v.disposalNotice?.status !== 'SENT';
+}
+
+/** The vehicles the «Сформувати повідомлення ТЦК» of the page forms one letter for: not reported, no draft either. */
+export function disposalsToReport(vehicles: VtoVehicleView[]): VtoVehicleView[] {
+  return vehicles.filter((v) => isDisposalUnreported(v) && !v.disposalNotice);
+}
+
+/** The mark of a vehicle taken off the books in the table; null — on the books. */
+export function disposalNoticeBadge(
+  v: VtoVehicleView,
+  today: string,
+): { text: string; tone: 'ok' | 'warning' | 'danger' } | null {
+  if (!v.disposedAt) return null;
+  const notice = v.disposalNotice;
+  if (notice?.status === 'SENT')
+    return { text: `ТЦК повідомлено (лист № ${notice.number})`, tone: 'ok' };
+  const due = v.disposalNoticeDue;
+  const overdue = !!due && due < today;
+  const term = due
+    ? overdue
+      ? ` · строк минув ${isoToDisplay(due)}`
+      : ` · до ${isoToDisplay(due)}`
+    : '';
+  return {
+    text: `${notice ? `Чернетка повідомлення № ${notice.number}` : 'Не повідомлено ТЦК'}${term}`,
+    tone: overdue ? 'danger' : 'warning',
+  };
+}

@@ -759,6 +759,20 @@
               </p>
             }
 
+            <h3 class="mt-7 mb-3 text-sm font-semibold">Правила військового обліку</h3>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <ui-form-field
+                label="Ознайомлений з правилами"
+                hint="Дата підпису в аркуші ознайомлення (п. 34 Порядку). Повідомлень до ТЦК не створює."
+                [field]="f.rulesAcknowledgedAt"
+              >
+                <ui-date-input
+                  [formField]="f.rulesAcknowledgedAt"
+                  ariaLabel="Дата ознайомлення з правилами військового обліку"
+                />
+              </ui-form-field>
+            </div>
+
             <h3 class="mt-7 mb-1 text-sm font-semibold">Звільнення</h3>
             <p class="mb-3 text-xs text-muted">
               Заповніть дату — після збереження в черзі для ТЦК з’явиться повідомлення про

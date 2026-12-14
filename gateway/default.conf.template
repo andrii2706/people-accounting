@@ -57,6 +57,12 @@ server {
     proxy_pass http://oblik_api/api/auth/;
   }
 
+  # Digital Asset Links of the Android app (Google Play, TWA): the API answers it from ANDROID_PACKAGE_NAME /
+  # ANDROID_CERT_SHA256 (404 when not set). The gateway of the domain sends /.well-known/assetlinks.json here.
+  location = /.well-known/assetlinks.json {
+    proxy_pass http://oblik_api;
+  }
+
   # pages and static files: SSR built with --base-href /oblik/ expects the full path
   location /oblik/ {
     proxy_pass http://oblik_web;

@@ -26,6 +26,11 @@ const basePath = `/${(process.env['APP_BASE_PATH'] ?? '/').replace(/^\/+|\/+$/g,
   '/',
 );
 const apiPath = `${basePath}api`;
+/**
+ * Digital Asset Links of the Android app (Google Play, TWA). Always at the root of the domain, whatever the base
+ * path; the API answers it from ANDROID_PACKAGE_NAME / ANDROID_CERT_SHA256 (404 when they are not set).
+ */
+const ASSET_LINKS_PATH = '/.well-known/assetlinks.json';
 
 /** Google metadata server (Cloud Run / App Hosting): project number, region, ID tokens. */
 async function metadata(path: string): Promise<string> {
@@ -116,6 +121,8 @@ const angularApp = new AngularNodeAppEngine({ allowedHosts });
 
 if (allowedNetworks) {
   app.use((req, res, next) => {
+    // public by design (package name and certificate fingerprint): Google checks it from its own addresses
+    if (req.path === ASSET_LINKS_PATH) return next();
     const ip = (req.ip ?? '').replace(/^::ffff:/, '');
     const type = isIP(ip) === 6 ? 'ipv6' : 'ipv4';
     if (ip && (allowedNetworks.check(ip, type) || ip === '127.0.0.1')) return next();
@@ -139,6 +146,9 @@ const CSP_BASE = [
   "style-src 'self' 'unsafe-inline'",
   `frame-src 'self' ${frameSrc.join(' ')}`,
   "frame-ancestors 'none'",
+  // the service worker (sw.js) and the web app manifest — only from our own origin
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "form-action 'self'",
@@ -199,7 +209,7 @@ async function googleIdToken(audience: string): Promise<string> {
   return value;
 }
 
-app.use(apiPath, async (req: Request, res: Response, next: NextFunction) => {
+async function withServiceToken(req: Request, res: Response, next: NextFunction) {
   // the client cannot smuggle in its own service token
   delete req.headers['x-serverless-authorization'];
   // we set X-Forwarded-* ourselves: the client must not spoof its IP or host
@@ -214,7 +224,20 @@ app.use(apiPath, async (req: Request, res: Response, next: NextFunction) => {
     console.error('Не вдалося отримати ID-токен для API', err);
     res.status(502).json({ statusCode: 502, message: 'Сервіс тимчасово недоступний' });
   }
-});
+}
+app.use(apiPath, withServiceToken);
+
+/** assetlinks.json lives in the API (outside its /api prefix); the full path is kept (app.get does not strip it). */
+app.get(
+  ASSET_LINKS_PATH,
+  withServiceToken,
+  createProxyMiddleware({
+    target: apiTarget,
+    changeOrigin: true,
+    xfwd: false,
+    proxyTimeout: 10_000,
+  }),
+);
 
 /**
  * The browser works with one origin, so the httpOnly session cookie needs no CORS
@@ -239,9 +262,15 @@ app.use(
     setHeaders(res, path) {
       // files with a hash in the name (main-ABCD1234.js) are immutable — cache for a year; others briefly
       const hashed = /-[A-Za-z0-9_-]{8}\.(js|css|mjs|woff2)$/.test(path);
+      // the service worker and the manifest are checked on every visit — a new build is picked up at once
+      const revalidate = /(^|[\\/])(sw\.js|manifest\.webmanifest)$/.test(path);
       res.setHeader(
         'Cache-Control',
-        hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+        hashed
+          ? 'public, max-age=31536000, immutable'
+          : revalidate
+            ? 'no-cache'
+            : 'public, max-age=3600',
       );
     },
   }),

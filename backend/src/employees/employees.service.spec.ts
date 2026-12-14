@@ -331,6 +331,49 @@ describe('EmployeesService.dismiss / remove', () => {
     expect(quota.recalc).toHaveBeenCalledWith(['le1'], 'Видалено картку працівника');
   });
 
+  it('видалення картки — копії ВОД прибираються зі сховища після видалення (записи — каскадом)', async () => {
+    const e = seedEmployee();
+    const order: string[] = [];
+    const files = {
+      keysOf: vi.fn(async () => {
+        order.push('keys');
+        return ['employees/e/vod-1.enc'];
+      }),
+      deleteObjects: vi.fn(async () => {
+        order.push(employees().rows.length ? 'objects-before-delete' : 'objects');
+        return 1;
+      }),
+    };
+    const withFiles = new EmployeesService(
+      employees() as never,
+      changes() as never,
+      audit() as never,
+      db.dataSource as never,
+      { get: async () => ORG } as unknown as OrganizationService,
+      new AuditService(audit() as never),
+      { get: async (id: string) => ({ id }) } as unknown as LegalEntitiesService,
+      undefined,
+      quota as unknown as QuotaWatchService,
+      undefined,
+      files as never,
+    );
+    await withFiles.remove(e.id, HR);
+    expect(files.keysOf).toHaveBeenCalledWith(e.id);
+    expect(files.deleteObjects).toHaveBeenCalledWith(['employees/e/vod-1.enc']);
+    expect(order).toEqual(['keys', 'objects']);
+  });
+
+  it('позначка «Ознайомлений з правилами військового обліку»: у журналі й історії, повідомлення ТЦК не породжує', async () => {
+    const e = seedEmployee({ rulesAcknowledgedAt: null });
+    await service.update(e.id, { rulesAcknowledgedAt: '2026-12-01' } as unknown as UpdateEmployeeDto, HR);
+    expect(employees().rows[0].rulesAcknowledgedAt).toBe('2026-12-01');
+    expect(changes().rows).toHaveLength(0);
+    const log = audit().rows.find((r) => r.action === 'UPDATE');
+    expect(log?.diff).toEqual({ rulesAcknowledgedAt: [null, '2026-12-01'] });
+    const [entry] = historyEntries([log as AuditLog], new Map(), 'M');
+    expect(entry.changes[0]).toMatchObject({ label: 'Ознайомлений з правилами військового обліку', to: '01.12.2026' });
+  });
+
   it('неіснуючий працівник — «не знайдено»', async () => {
     await expect(service.get('nope')).rejects.toThrow('Працівника не знайдено');
   });

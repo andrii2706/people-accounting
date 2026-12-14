@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { entityScope } from '../common/utils/entity-scope.utils.js';
 import type { AuthUser, Scope } from '../shared/interfaces/auth.interface.js';
@@ -22,6 +22,9 @@ import { entityQuota, quotaStanding } from '../legal-entities/utils/quota.utils.
 import { addDays } from '../common/utils/dates.utils.js';
 import { HrSyncFetchRequest } from '../hr-sync/entities/hr-sync-fetch-request.entity.js';
 import { canDecide } from '../hr-sync/utils/hr-fetch.utils.js';
+import { OutgoingLetter } from '../letters/entities/outgoing-letter.entity.js';
+import { VtoVehicle } from '../vto/entities/vto-vehicle.entity.js';
+import { disposalReminderMessage, pendingDisposals } from '../vto/utils/vto-disposal.utils.js';
 
 /**
  * In-app notifications about employees: deadlines, unreported changes for the TCK, problems in the card —
@@ -39,6 +42,8 @@ export class InboxService {
     @InjectRepository(LegalEntity) private readonly entities: Repository<LegalEntity>,
     private readonly org: OrganizationService,
     @InjectRepository(HrSyncFetchRequest) private readonly fetchRequests: Repository<HrSyncFetchRequest>,
+    @Optional() @InjectRepository(VtoVehicle) private readonly vtoVehicles?: Repository<VtoVehicle>,
+    @Optional() @InjectRepository(OutgoingLetter) private readonly vtoLetters?: Repository<OutgoingLetter>,
   ) {}
 
   /** Notifications about the employees of the user's legal entity (the main administrator — of all). */
@@ -96,6 +101,7 @@ export class InboxService {
     ]);
     const items: InboxItem[] = this.quotaItems(entities, employees, date);
     items.push(...(await this.approvalItems(entities, scope, user)));
+    items.push(...(await this.vtoDisposalItems(entities, scope, date)));
 
     for (const e of employees) {
       const d = deriveEmployee(e, date, org.alertDays);
@@ -158,6 +164,41 @@ export class InboxService {
         message: 'Є запит на повторне отримання даних з 1С — погодьте його або відхиліть.',
         link: 'HR_SYNC' as const,
         legalEntityId: r.legalEntityId,
+        read: false,
+      }));
+  }
+
+  /**
+   * The vehicles taken off the books not yet reported to the TCK by a sent notice (p. 15 of the Regulation on the
+   * military transport duty, within 7 days): a warning, overdue — danger. The vehicle only (brand, plate), no people.
+   */
+  private async vtoDisposalItems(entities: LegalEntity[], scope: Scope, date: IsoDate): Promise<InboxItem[]> {
+    if (!this.vtoVehicles || !this.vtoLetters) return [];
+    const [vehicles, letters] = await Promise.all([
+      this.vtoVehicles.find({
+        where: { disposedAt: Not(IsNull()), ...(scope ? { legalEntityId: scope } : {}) },
+        select: { id: true, legalEntityId: true, type: true, brand: true, plateNumber: true, disposedAt: true },
+        loadEagerRelations: false,
+      }),
+      this.vtoLetters.find({
+        where: { type: 'VTO_DISPOSAL_NOTICE', status: 'SENT', ...(scope ? { legalEntityId: scope } : {}) },
+        select: { id: true, number: true, date: true, status: true, params: true },
+        loadEagerRelations: false,
+      }),
+    ]);
+    const names = new Map(entities.map((e) => [e.id, e.shortName || e.fullName]));
+    return pendingDisposals(vehicles, letters, date)
+      .filter((p) => names.has(p.legalEntityId))
+      .map((p) => ({
+        // the term passing is a new notification
+        key: `VTO_DISPOSAL:${p.vehicleId}:${p.disposedAt}:${p.overdue ? 'overdue' : 'due'}`,
+        kind: 'DUTY' as const,
+        level: p.overdue ? ('danger' as const) : ('warning' as const),
+        employeeId: '',
+        employeeName: names.get(p.legalEntityId) ?? '',
+        message: disposalReminderMessage(p),
+        link: 'VTO' as const,
+        legalEntityId: p.legalEntityId,
         read: false,
       }));
   }

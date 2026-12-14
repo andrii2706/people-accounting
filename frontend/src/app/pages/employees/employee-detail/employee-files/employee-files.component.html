@@ -1,0 +1,74 @@
+<section class="card p-5" aria-labelledby="employee-files-title">
+  <h2 id="employee-files-title" class="mb-1 flex items-center gap-1.5 font-semibold">
+    <ui-icon name="paperclip" [size]="16" /> Копії військово-облікових документів
+    @if (list().length) {
+      <span class="font-normal text-muted">({{ list().length }})</span>
+    }
+  </h2>
+  <p class="mb-3 text-xs text-muted">
+    Зберігаються у справі разом зі списками (п. 37 Порядку), а після зняття з обліку — в окремій
+    справі (п. 38). Опис справи — у списку працівників.
+  </p>
+  @if (files.isLoading() && !list().length) {
+    <p class="text-sm text-muted">Завантаження…</p>
+  } @else if (files.error()) {
+    <p class="text-sm text-danger">Не вдалося завантажити перелік копій</p>
+  } @else if (list().length) {
+    <ul class="divide-y divide-line rounded-lg border border-line text-sm">
+      @for (f of list(); track f.id) {
+        <li class="flex items-center gap-2 py-1.5 pr-1 pl-3">
+          <ui-icon name="fileText" [size]="16" class="shrink-0 text-muted" />
+          <div class="min-w-0 flex-1">
+            <ui-button
+              variant="link"
+              size="sm"
+              buttonClass="max-w-full truncate !p-0 text-left"
+              [title]="'Завантажити ' + f.filename"
+              [busy]="downloads.busy() === url(f)"
+              (click)="download(f)"
+              >{{ f.filename }}</ui-button
+            >
+            <p class="truncate text-xs text-muted">
+              {{ size(f.size) }} · {{ f.createdAt | uaDate }}
+            </p>
+          </div>
+          @if (auth.canEdit()) {
+            <ui-icon-button
+              icon="trash"
+              tone="danger"
+              size="sm"
+              [label]="'Видалити ' + f.filename"
+              (click)="remove(f)"
+            />
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="rounded-lg border border-dashed border-line px-3 py-2 text-xs text-muted">
+      Копій ще немає.
+    </p>
+  }
+  @if (auth.canEdit() && list().length < maxFiles) {
+    <label
+      class="btn btn-secondary mt-3 cursor-pointer"
+      [class.opacity-60]="uploading()"
+      [attr.aria-busy]="uploading()"
+    >
+      <ui-icon name="upload" />
+      {{ uploading() ? 'Завантажуємо…' : 'Додати скан або фото' }}
+      <input
+        type="file"
+        class="sr-only"
+        multiple
+        [accept]="accept"
+        [disabled]="uploading()"
+        (change)="upload($event)"
+      />
+    </label>
+    <p class="mt-1 text-xs text-muted">
+      PDF, JPG або PNG до {{ maxMb }} МБ, не більше {{ maxFiles }} на працівника. Файли зберігаються
+      зашифрованими.
+    </p>
+  }
+</section>

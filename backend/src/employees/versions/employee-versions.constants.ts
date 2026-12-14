@@ -78,6 +78,7 @@ export const VERSION_SECTIONS: { title: string; fields: SnapshotField[] }[] = [
       'dismissalOrderNumber',
       'dismissalOrderDate',
       'isDriver',
+      'rulesAcknowledgedAt',
     ],
   },
   {
@@ -149,7 +150,7 @@ export const NOT_RESTORABLE: Partial<Record<SnapshotField, string>> = {
  * never looks «changed» against a new one only because it lacks the field. The card on a past date takes such a field
  * from the live card instead (snapshot-defaults.utils, employeeFromSnapshot).
  */
-export const SNAPSHOT_DEFAULTS: Partial<EmployeeSnapshot> = { isDriver: false };
+export const SNAPSHOT_DEFAULTS: Partial<EmployeeSnapshot> = { isDriver: false, rulesAcknowledgedAt: null };
 
 export const VERSION_NOT_FOUND = 'Збережену версію картки не знайдено';
 export const NOTHING_TO_RESTORE = 'Дані цієї версії не відрізняються від поточних — повертати нічого';

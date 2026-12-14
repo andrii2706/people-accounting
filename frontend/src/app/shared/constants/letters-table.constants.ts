@@ -16,6 +16,7 @@ export const LETTER_TYPE_SHORT: Record<LetterType, string> = {
   LISTS: 'Списки',
   OPERATIONAL_REPORT: 'Відомість',
   VTO_STATEMENT: 'Відомість ВТО',
+  VTO_DISPOSAL_NOTICE: 'Відчуження ТЗ',
   OTHER: 'Інше',
 };
 

@@ -26,6 +26,7 @@ import { HrSyncOnce1793410000000 } from './1793410000000-HrSyncOnce.js';
 import { HrSyncSingleFetch1793520000000 } from './1793520000000-HrSyncSingleFetch.js';
 import { EmployeeVersions1793530000000 } from './1793530000000-EmployeeVersions.js';
 import { VtoTransport1793540000000 } from './1793540000000-VtoTransport.js';
+import { VtoDisposalNotice1793590000000 } from './1793590000000-VtoDisposalNotice.js';
 import { Security1793420000000 } from './1793420000000-Security.js';
 import { NoticeGrounds1793430000000 } from './1793430000000-NoticeGrounds.js';
 import { Letterhead1793440000000 } from './1793440000000-Letterhead.js';
@@ -40,6 +41,9 @@ import { NameApostrophe1793480000000 } from './1793480000000-NameApostrophe.js';
 import { ApostropheEverywhere1793500000000 } from './1793500000000-ApostropheEverywhere.js';
 import { LegacyRanks1793510000000 } from './1793510000000-LegacyRanks.js';
 import { LetterDelivery1793490000000 } from './1793490000000-LetterDelivery.js';
+import { RulesAndFiles1793570000000 } from './1793570000000-RulesAndFiles.js';
+import { Retention1793600000000 } from './1793600000000-Retention.js';
+import { LetterSignatureCheck1793610000000 } from './1793610000000-LetterSignatureCheck.js';
 
 /** Migration registry. Add a new migration here after generating it. */
 export const MIGRATIONS: Function[] = [
@@ -85,4 +89,8 @@ export const MIGRATIONS: Function[] = [
   HrSyncSingleFetch1793520000000,
   EmployeeVersions1793530000000,
   VtoTransport1793540000000,
+  RulesAndFiles1793570000000,
+  VtoDisposalNotice1793590000000,
+  Retention1793600000000,
+  LetterSignatureCheck1793610000000,
 ];
