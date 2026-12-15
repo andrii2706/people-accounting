@@ -24,7 +24,6 @@ env:
   SERVICE: military-registry-api
   MIGRATE_JOB: military-registry-migrate
   DAILY_JOB: military-registry-daily
-  HR_SYNC_JOB: military-registry-hr-sync
   IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/military-registry/api:${{ github.sha }}
   # Shared by the service and the migration job
   SECRETS: >-
@@ -108,11 +107,18 @@ jobs:
           ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME }}
           ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
           RETENTION_DISMISSED_YEARS: ${{ vars.RETENTION_DISMISSED_YEARS }}
+          # Connections to Cloud SQL per process. db-f1-micro allows 25, of which 3 are reserved for the
+          # superuser, so 22 are ours: API 4 instances × 4 = 16, jobs (migrate, daily) 2 × 2 = 4 → 20, and 2 spare
+          # for a deploy (old and new revision overlap) or a manual run. The pool opens connections only when needed
+          # and closes idle ones after 30 s, so the sum is reached only at full scale-out. «too many clients»
+          # in the logs → lower these or move to db-g1-small (50 connections).
+          DB_POOL_MAX: ${{ vars.DB_POOL_MAX || '4' }}
+          DB_JOB_POOL_MAX: ${{ vars.DB_JOB_POOL_MAX || '2' }}
         run: |
-          # shared by the migration job and the service
-          jq -n --arg bucket "$GCP_BUCKET" '{
+          # shared by the migration job and the service (the service overrides DB_POOL_MAX below)
+          jq -n --arg bucket "$GCP_BUCKET" --arg pool "$DB_JOB_POOL_MAX" '{
             NODE_ENV: "production", COOKIE_SECURE: "true", STORAGE_DRIVER: "gcs", STORAGE_BUCKET: $bucket,
-            SWAGGER: "false", DB_MIGRATIONS_RUN: "false"
+            SWAGGER: "false", DB_MIGRATIONS_RUN: "false", DB_POOL_MAX: $pool
           }' > "$RUNNER_TEMP/env-common.json"
           # the service additionally needs the frontend origin, the first admin and the signing widget
           jq --arg origin "$APP_ORIGIN" --arg admin "$ADMIN_EMAIL" \
@@ -141,6 +147,11 @@ jobs:
                 > "$RUNNER_TEMP/env-service.json.opt" && mv "$RUNNER_TEMP/env-service.json.opt" "$RUNNER_TEMP/env-service.json"
             fi
           done
+          # the daily job gets everything the service has, with the small pool of a job
+          jq --arg pool "$DB_JOB_POOL_MAX" '. + { DB_POOL_MAX: $pool }' "$RUNNER_TEMP/env-service.json" \
+            > "$RUNNER_TEMP/env-job.json"
+          jq --arg pool "$DB_POOL_MAX" '. + { DB_POOL_MAX: $pool }' "$RUNNER_TEMP/env-service.json" \
+            > "$RUNNER_TEMP/env-service.json.pool" && mv "$RUNNER_TEMP/env-service.json.pool" "$RUNNER_TEMP/env-service.json"
           jq 'keys' "$RUNNER_TEMP/env-service.json"
           # SMTP is optional: the secrets are attached only if they were created (see docs/DEPLOYMENT.md)
           MAIL_SECRETS=""
@@ -225,7 +236,7 @@ jobs:
             --service-account "${{ vars.GCP_API_SA }}" \
             --set-cloudsql-instances "${{ vars.GCP_SQL_INSTANCE }}" \
             --set-secrets "${SECRETS}${SMTP_SECRET}" \
-            --env-vars-file "$RUNNER_TEMP/env-service.json" \
+            --env-vars-file "$RUNNER_TEMP/env-job.json" \
             --command node --args dist/jobs/daily.js \
             --max-retries 1 --task-timeout 10m --quiet
           gcloud run jobs add-iam-policy-binding "$DAILY_JOB" --region "$REGION" \
@@ -249,30 +260,3 @@ jobs:
             exit 0
           fi
           echo "Щоденна задача: щодня о 07:00 (Київ)"
-
-      # Hourly job: the daily reads of 1C over OData (each legal entity at the hour chosen in its settings)
-      - name: Читання з 1С щогодини (Cloud Run Job + Cloud Scheduler)
-        run: |
-          gcloud run jobs deploy "$HR_SYNC_JOB" \
-            --image "$IMAGE" --region "$REGION" \
-            --service-account "${{ vars.GCP_API_SA }}" \
-            --set-cloudsql-instances "${{ vars.GCP_SQL_INSTANCE }}" \
-            --set-secrets "${SECRETS}${SMTP_SECRET}" \
-            --env-vars-file "$RUNNER_TEMP/env-service.json" \
-            --command node --args dist/jobs/hr-sync.js \
-            --max-retries 0 --task-timeout 30m --quiet
-          gcloud run jobs add-iam-policy-binding "$HR_SYNC_JOB" --region "$REGION" \
-            --member "serviceAccount:${{ vars.GCP_API_SA }}" --role roles/run.invoker --quiet >/dev/null
-          PROJECT="${{ vars.GCP_PROJECT_ID }}"
-          if ! gcloud scheduler jobs list --location "$REGION" --limit 1 >/dev/null 2>&1; then
-            echo "::warning title=Розклад читання з 1С не створено::Увімкніть Cloud Scheduler (див. попередній крок). Поки що читання з 1С виконує щоденна задача."
-            exit 0
-          fi
-          URI="https://run.googleapis.com/v2/projects/${PROJECT}/locations/${REGION}/jobs/${HR_SYNC_JOB}:run"
-          if gcloud scheduler jobs describe "$HR_SYNC_JOB" --location "$REGION" >/dev/null 2>&1; then verb=update; else verb=create; fi
-          gcloud scheduler jobs "$verb" http "$HR_SYNC_JOB" --location "$REGION" \
-            --schedule "5 * * * *" --time-zone "Europe/Kyiv" \
-            --uri "$URI" --http-method POST \
-            --oauth-service-account-email "${{ vars.GCP_API_SA }}" --quiet \
-            || echo "::warning title=Розклад читання з 1С не створено::Поки що читання з 1С виконує щоденна задача."
-          echo "Читання з 1С: щогодини о :05 (Київ)"

@@ -10,7 +10,7 @@
 # The API stays private (IAM) as before — the firewall stands in front of the pages and the /api proxy.
 #
 # Run (as project Owner) AFTER App Hosting is up and the domain is chosen:
-#   PROJECT_ID=accounting-project-1aecf APP_DOMAIN=hr.company.ua WEB_SERVICE=people-accounting ./infra/cloud-armor.sh
+#   PROJECT_ID=<PROJECT_ID> APP_DOMAIN=hr.company.ua WEB_SERVICE=people-accounting ./infra/cloud-armor.sh
 # Then point the A record of APP_DOMAIN to the IP the script prints (instead of the App Hosting records).
 #
 # WAF_PREVIEW=true (default) — the OWASP rules only LOG for the first days (an apostrophe in a name may
