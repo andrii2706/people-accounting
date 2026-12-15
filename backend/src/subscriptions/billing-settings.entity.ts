@@ -34,6 +34,10 @@ export class BillingSettings {
   @Column({ type: 'int', default: 14 })
   trialDays: number;
 
+  /** «Пошта для підписаних договорів»: up to 5 addresses, comma-separated; empty — the active vendor accounts. */
+  @Column({ type: 'varchar', length: 1000, default: '' })
+  contractsEmails: string;
+
   @Column({ type: 'varchar', length: 200, default: '' })
   updatedBy: string;
 

@@ -1,0 +1,290 @@
+import JSZip from 'jszip';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { wire } from '../../test/wiring.js';
+import { ADMIN } from '../../test/fixtures.js';
+import { ROLES } from '../common/constants/auth.constants.js';
+import { AuditLog } from '../employees/entities/audit-log.entity.js';
+import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
+import type { MailService } from '../notifications/mail.service.js';
+import type { AuthUser } from '../shared/interfaces/auth.interface.js';
+import type { MailAttachment } from '../shared/interfaces/mail.interface.js';
+import type { StorageService } from '../storage/storage.service.js';
+import { User } from '../users/user.entity.js';
+import { BillingSettings } from './billing-settings.entity.js';
+import { ContractMailOutbox } from './contract-mail-outbox.entity.js';
+import { ContractMailService } from './contract-mail.service.js';
+import { OfferSignature } from './offer-signature.entity.js';
+import { CONTRACT_MAIL_BATCH, CONTRACT_MAIL_MAX_ATTEMPTS } from './subscriptions.constants.js';
+import { VendorBillingController } from './vendor-billing.controller.js';
+
+const VENDOR = { id: 'u-vendor', email: 'vendor@example.com', fullName: 'Постачальник Тестовий', role: 'VENDOR' };
+/** The document and the signature as the storage holds them — not ASCII-only, to see they pass byte for byte. */
+const DOCUMENT = Buffer.from('Договір публічної оферти\nАкцепт: ТОВ «Вигадана компанія»\n', 'utf8');
+const P7S = Buffer.from([0x30, 0x82, 0x01, 0x00, 0xff, 0x00, 0x7f]);
+
+let w: ReturnType<typeof wire>;
+let mail: { configured: boolean; send: ReturnType<typeof vi.fn> };
+let files: Map<string, Buffer>;
+let service: ContractMailService;
+const outbox = () => w.db.getRepository<ContractMailOutbox>(ContractMailOutbox);
+const signatures = () => w.db.getRepository<OfferSignature>(OfferSignature);
+
+/** A signed offer of legal entity le1 with its files in the storage. */
+function signed(id = 'a0000000-0000-4000-8000-000000000001', at = new Date('2026-12-15T12:05:00Z')) {
+  const key = `offers/le1/${id}.txt.p7s`;
+  files.set(`offers/le1/${id}.txt`, DOCUMENT);
+  files.set(key, P7S);
+  return signatures().seed({
+    id,
+    legalEntityId: 'le1',
+    termsVersion: '2026-11',
+    document: DOCUMENT.toString('utf8'),
+    documentSha256: 'x',
+    status: 'SIGNED',
+    signerName: 'Вигаданий Директор Тестович',
+    signerDrfoMasked: '12******90',
+    signerIssuer: 'Тестовий КНЕДП',
+    kepLevel: 'QUALIFIED',
+    signatureKey: key,
+    signedAt: at,
+  })[0];
+}
+
+/** Queues the letter as the signing does (in a transaction). */
+async function queued(signature: OfferSignature) {
+  return w.db.transaction((m) => service.queue(m as never, signature));
+}
+
+beforeEach(() => {
+  w = wire();
+  files = new Map();
+  mail = { configured: true, send: vi.fn(async () => true) };
+  w.db
+    .getRepository<User>(User)
+    .seed(
+      { ...VENDOR, isActive: true } as never,
+      { id: 'u-old', email: 'former@example.com', fullName: 'Колишній', role: 'VENDOR', isActive: false } as never,
+      { id: 'u-dir', email: 'boss@example.com', fullName: 'Директор', role: 'DIRECTOR', isActive: true } as never,
+    );
+  service = new ContractMailService(
+    outbox() as never,
+    signatures() as never,
+    w.db.getRepository(LegalEntity) as never,
+    w.db.getRepository(User) as never,
+    w.db.getRepository(BillingSettings) as never,
+    mail as unknown as MailService,
+    {
+      get: async (key: string) => {
+        const f = files.get(key);
+        if (!f) throw Object.assign(new Error('Файл не знайдено у сховищі'), { name: 'NotFoundException' });
+        return f;
+      },
+    } as unknown as StorageService,
+    w.audit,
+  );
+  const env = (service as unknown as { env: object }).env;
+  (service as unknown as { env: object }).env = {
+    ...env,
+    appUrl: 'https://app.example.com',
+    securityAlertEmails: ['security@example.com'],
+  };
+});
+
+describe('ContractMailService', () => {
+  it('черга: один автоматичний лист на підпис, повторно — нічого', async () => {
+    const s = signed();
+    expect(await queued(s)).toBeTruthy();
+    expect(await queued(s)).toBeNull();
+    expect(outbox().rows).toHaveLength(1);
+    expect(outbox().rows[0]).toMatchObject({ status: 'PENDING', attempts: 0, requestedById: null });
+  });
+
+  it('лист: тема, обидва вкладення байт у байт зі сховища, без РНОКПП', async () => {
+    const id = (await queued(signed()))!;
+    expect(await service.deliver(id)).toBe('SENT');
+    const [to, subject, text, attachments] = mail.send.mock.calls[0] as [string[], string, string, MailAttachment[]];
+    expect(to).toEqual(['vendor@example.com']);
+    expect(subject).toBe('Підписано оферту: ТОВ «Вигадана компанія», ЄДРПОУ 12345678');
+    expect(text).toContain('Вигаданий Директор Тестович');
+    expect(text).toContain('Тестовий КНЕДП');
+    expect(text).toContain('Підпис дійсний');
+    expect(text).toContain('15.12.2026, 14:05 (за Києвом)');
+    expect(text).toContain('https://app.example.com/vendor/subscriptions?entity=le1');
+    expect(text).not.toContain('12******90');
+    expect(text).not.toMatch(/РНОКПП|ДРФО|\d{10}/);
+    expect(attachments.map((a) => a.filename)).toEqual([
+      'oferta-12345678-2026-11.txt',
+      'oferta-12345678-2026-11.txt.p7s',
+    ]);
+    expect(attachments[0].content.equals(DOCUMENT)).toBe(true);
+    expect(attachments[1].content.equals(P7S)).toBe(true);
+    expect(outbox().rows[0]).toMatchObject({ status: 'SENT', attempts: 1, lastError: '' });
+    expect(outbox().rows[0].sentAt).toBeInstanceOf(Date);
+  });
+
+  it('пошту не налаштовано: лист чекає, спроби не рахуються; після налаштування — надіслано', async () => {
+    await queued(signed());
+    mail.configured = false;
+    await service.run();
+    await service.run();
+    expect(mail.send).not.toHaveBeenCalled();
+    expect(outbox().rows[0]).toMatchObject({ status: 'PENDING', attempts: 0 });
+    mail.configured = true;
+    expect(await service.run()).toMatchObject({ sent: 1, waiting: 0 });
+    expect(outbox().rows[0].status).toBe('SENT');
+  });
+
+  it('send() повернув false (пошту вимкнули між перевірками) — не SENT і спробу не зараховано', async () => {
+    const id = (await queued(signed()))!;
+    mail.send.mockResolvedValueOnce(false);
+    expect(await service.deliver(id)).toBe('PENDING');
+    expect(outbox().rows[0]).toMatchObject({ status: 'PENDING', attempts: 0, sentAt: null });
+  });
+
+  it('помилка SMTP: спроби ростуть, lastError без персональних даних; після 10 — FAILED і одне сповіщення', async () => {
+    const id = (await queued(signed()))!;
+    const smtp = Object.assign(new Error('550 boss@example.com Вигаданий Директор rejected'), {
+      code: 'EENVELOPE',
+      responseCode: 550,
+      command: 'RCPT TO',
+    });
+    mail.send.mockImplementation(async (to: string[]) => {
+      if (to.includes('security@example.com')) return true;
+      throw smtp;
+    });
+    expect(await service.deliver(id)).toBe('PENDING');
+    expect(outbox().rows[0].attempts).toBe(1);
+    expect(outbox().rows[0].lastError).toBe('Error · EENVELOPE · SMTP 550 · RCPT TO');
+    expect(outbox().rows[0].lastError).not.toMatch(/boss|Вигаданий/);
+    for (let i = 2; i <= CONTRACT_MAIL_MAX_ATTEMPTS; i++) await service.run();
+    expect(outbox().rows[0]).toMatchObject({ status: 'FAILED', attempts: CONTRACT_MAIL_MAX_ATTEMPTS });
+    await service.run();
+    await service.run();
+    expect(outbox().rows[0].attempts).toBe(CONTRACT_MAIL_MAX_ATTEMPTS);
+    const alerts = mail.send.mock.calls.filter(([to]) => (to as string[]).includes('security@example.com'));
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0][1]).toContain('не вдалося надіслати підписаний договір');
+    expect(outbox().rows[0].alertedAt).toBeInstanceOf(Date);
+  });
+
+  it('сповіщення не пішло (пошта збоїть) — наступний запуск пробує його ще раз, але лише до успіху', async () => {
+    const id = (await queued(signed()))!;
+    outbox().rows[0].attempts = CONTRACT_MAIL_MAX_ATTEMPTS - 1;
+    mail.send.mockRejectedValue(Object.assign(new Error('down'), { code: 'ECONNECTION' }));
+    expect(await service.deliver(id)).toBe('FAILED');
+    expect(outbox().rows[0].alertedAt).toBeNull();
+    mail.send.mockResolvedValue(true);
+    expect((await service.run()).alerts).toBe(1);
+    expect((await service.run()).alerts).toBe(0);
+  });
+
+  it('немає файлу у сховищі — це спроба з помилкою, а не тихий пропуск', async () => {
+    const s = signed();
+    files.delete(s.signatureKey!);
+    const id = (await queued(s))!;
+    expect(await service.deliver(id)).toBe('PENDING');
+    expect(outbox().rows[0]).toMatchObject({ attempts: 1, lastError: 'NotFoundException' });
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+
+  it(`пакет: не більше ${CONTRACT_MAIL_BATCH} листів за запуск, найстаріші першими`, async () => {
+    for (let i = 0; i < CONTRACT_MAIL_BATCH + 5; i++) {
+      const id = `a0000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+      const s = signed(id, new Date(Date.UTC(2026, 0, 1 + i)));
+      outbox().seed({ offerSignatureId: s.id, legalEntityId: 'le1', createdAt: s.signedAt! } as never);
+    }
+    expect(await service.run()).toMatchObject({ sent: CONTRACT_MAIL_BATCH, waiting: 5 });
+    const sentIds = outbox()
+      .rows.filter((r) => r.status === 'SENT')
+      .map((r) => r.offerSignatureId);
+    expect(sentIds).toContain('a0000000-0000-4000-8000-000000000000');
+    expect(sentIds).not.toContain('a0000000-0000-4000-8000-000000000024');
+    expect(await service.run()).toMatchObject({ sent: 5, waiting: 0 });
+  });
+
+  describe('адресати', () => {
+    it('«Пошта для підписаних договорів» задано — лише ці адреси', async () => {
+      w.db.getRepository(BillingSettings).seed({ id: 1, contractsEmails: 'Contracts@Example.com, owner@example.com' });
+      await service.deliver((await queued(signed()))!);
+      expect(mail.send.mock.calls[0][0]).toEqual(['contracts@example.com', 'owner@example.com']);
+    });
+
+    it('порожньо — активні облікові записи постачальника (не колишні, не клієнти)', async () => {
+      expect(await service.recipients()).toEqual(['vendor@example.com']);
+    });
+
+    it('ні адрес, ні постачальників — нічого не надсилається, лист чекає, сторінка попереджає', async () => {
+      w.db.getRepository<User>(User).rows.find((u) => u.id === VENDOR.id)!.isActive = false;
+      await queued(signed());
+      await service.run();
+      expect(mail.send).not.toHaveBeenCalled();
+      expect(outbox().rows[0]).toMatchObject({ status: 'PENDING', attempts: 0 });
+      expect(await service.view()).toMatchObject({ noRecipients: true, pending: 1 });
+    });
+  });
+
+  it('сторінка постачальника: стан підпису і листа по кожній юрособі', async () => {
+    await service.deliver((await queued(signed()))!);
+    const view = await service.view();
+    expect(view).toMatchObject({ noRecipients: false, mailConfigured: true, failed: 0, pending: 0 });
+    expect(view.rows.find((r) => r.legalEntityId === 'le1')).toMatchObject({
+      edrpou: '12345678',
+      termsVersion: '2026-11',
+      signerName: 'Вигаданий Директор Тестович',
+      mail: { status: 'SENT', attempts: 1 },
+    });
+    expect(view.rows.find((r) => r.legalEntityId === 'le2')).toMatchObject({ signatureId: null, mail: null });
+  });
+
+  it('«Надіслати ще раз»: новий лист, попередній SENT лишається в історії, запис у журналі', async () => {
+    const s = signed();
+    await service.deliver((await queued(s))!);
+    const row = await service.resend(s.id, VENDOR as AuthUser);
+    expect(outbox().rows).toHaveLength(2);
+    expect(outbox().rows.map((r) => r.status)).toEqual(['SENT', 'SENT']);
+    expect(outbox().rows[1].requestedById).toBe(VENDOR.id);
+    expect(row.mail).toMatchObject({ status: 'SENT' });
+    const audit = w.db.getRepository<AuditLog>(AuditLog).rows;
+    expect(audit.at(-1)).toMatchObject({
+      entity: 'offer-signature',
+      entityId: s.id,
+      action: 'SEND',
+      userId: VENDOR.id,
+    });
+  });
+
+  it('«Надіслати ще раз», коли лист ще чекає, — пробує його, а не додає другий', async () => {
+    const s = signed();
+    await queued(s);
+    mail.configured = false;
+    await service.resend(s.id, VENDOR as AuthUser);
+    expect(outbox().rows).toHaveLength(1);
+  });
+
+  it('непідписану оферту не надіслати й не завантажити', async () => {
+    const s = signed();
+    s.status = 'PENDING';
+    await expect(service.resend(s.id, VENDOR as AuthUser)).rejects.toThrow('ще не підписано');
+    await expect(service.download(s.id, VENDOR as AuthUser)).rejects.toThrow('ще не підписано');
+    await expect(service.download('a0000000-0000-4000-8000-00000000ffff', ADMIN)).rejects.toThrow('не знайдено');
+  });
+
+  it('«Завантажити договір»: zip з документом і підписом байт у байт, запис у журналі', async () => {
+    const s = signed();
+    const { buffer, filename } = await service.download(s.id, VENDOR as AuthUser);
+    expect(filename).toBe('oferta-12345678-2026-11.zip');
+    const zip = await JSZip.loadAsync(buffer);
+    expect((await zip.file('oferta-12345678-2026-11.txt')!.async('nodebuffer')).equals(DOCUMENT)).toBe(true);
+    expect((await zip.file('oferta-12345678-2026-11.txt.p7s')!.async('nodebuffer')).equals(P7S)).toBe(true);
+    expect(w.db.getRepository<AuditLog>(AuditLog).rows.at(-1)).toMatchObject({ action: 'EXPORT', entityId: s.id });
+  });
+
+  it('доступ: завантажити й надіслати ще раз може лише постачальник і головний адміністратор', () => {
+    expect(Reflect.getMetadata(ROLES, VendorBillingController)).toEqual(['VENDOR', 'ADMIN']);
+    const proto = VendorBillingController.prototype as unknown as Record<string, object>;
+    for (const m of ['contracts', 'downloadContract', 'resendContract']) {
+      // no method-level @Roles that would widen the class-level one
+      expect(Reflect.getMetadata(ROLES, proto[m])).toBeUndefined();
+    }
+  });
+});

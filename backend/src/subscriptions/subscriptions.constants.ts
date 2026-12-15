@@ -1,8 +1,24 @@
 import type { UserRole } from '../shared/interfaces/auth.interface.js';
+import type { KepLevel } from '../shared/interfaces/kep.interface.js';
 import type { PlanCode, SellerDetails } from '../shared/interfaces/subscription.interface.js';
 
 /** The only row of `billing_settings`. */
 export const BILLING_SETTINGS_ID = 1;
+
+/** A letter with a signed contract: after so many refused tries it is FAILED (and the alert goes once). */
+export const CONTRACT_MAIL_MAX_ATTEMPTS = 10;
+
+/** Letters with signed contracts one daily run sends at most — the backfill must not flood the mailbox. */
+export const CONTRACT_MAIL_BATCH = 20;
+
+/** «Пошта для підписаних договорів» — at most so many addresses. */
+export const CONTRACT_MAIL_MAX_ADDRESSES = 5;
+
+export const KEP_LEVEL_LABELS: Record<KepLevel, string> = {
+  QUALIFIED: 'кваліфікований (ланцюжок сертифікатів до КНЕДП перевірено)',
+  // KEP_VERIFIER=basic — local development only, refused in production
+  BASIC: 'базова перевірка без ланцюжка сертифікатів (тестовий режим)',
+};
 
 export const PLAN_CODES: PlanCode[] = ['MONTHLY', 'YEARLY', 'ENTERPRISE'];
 

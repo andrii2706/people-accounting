@@ -11,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  StreamableFile,
   UnauthorizedException,
   UploadedFile,
   UseInterceptors,
@@ -25,9 +26,14 @@ import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import type {
   BillingSettingsView,
   InvoiceView,
+  VendorContractRow,
+  VendorContractsView,
   VendorEntityRow,
   VendorSubscriptionRow,
 } from '../shared/interfaces/subscription.interface.js';
+import { ZIP_MIME } from '../common/constants/mime.constants.js';
+import { attachmentFile } from '../common/utils/file-response.utils.js';
+import { ContractMailService } from './contract-mail.service.js';
 import { OfferGateService } from './offer-gate.service.js';
 import {
   BillingRequiredDto,
@@ -54,6 +60,7 @@ export class VendorBillingController {
     private readonly subscriptions: SubscriptionsService,
     private readonly bank: BankService,
     private readonly offers: OfferGateService,
+    private readonly contractMail: ContractMailService,
   ) {}
 
   /** The legal entities and whether each pays in the module — the vendor's switch. */
@@ -72,6 +79,33 @@ export class VendorBillingController {
     const row = await this.subscriptions.setBillingRequired(id, dto.required, user);
     this.offers.forget(id);
     return row;
+  }
+
+  // ── signed offers: the letter with the contract to the vendor ────────────────────────────────────────────────
+
+  @Get('contracts')
+  contracts(): Promise<VendorContractsView> {
+    return this.contractMail.view();
+  }
+
+  /** The signed document and its signature (.zip), byte for byte as stored. */
+  @Get('contracts/:signatureId/download')
+  async downloadContract(
+    @Param('signatureId', ParseUUIDPipe) signatureId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<StreamableFile> {
+    const { buffer, filename } = await this.contractMail.download(signatureId, user);
+    return attachmentFile(buffer, filename, ZIP_MIME);
+  }
+
+  /** «Надіслати ще раз»: a new letter (an earlier SENT stays in the history), audited. */
+  @Post('contracts/:signatureId/resend')
+  @HttpCode(200)
+  resendContract(
+    @Param('signatureId', ParseUUIDPipe) signatureId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<VendorContractRow> {
+    return this.contractMail.resend(signatureId, user);
   }
 
   @Post('invoices/:id/send')

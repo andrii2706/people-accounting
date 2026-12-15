@@ -32,6 +32,19 @@ describe('MailService', () => {
     expect(String(msg.text)).toContain('https://app.example.com');
   });
 
+  it('send: один файл, як і раніше, або кілька — байт у байт', async () => {
+    const { mail, sendMail } = service();
+    const invoice = { filename: 'rahunok.docx', content: Buffer.from([1, 2]), contentType: 'application/x' };
+    await mail.send(['a@example.com'], 's', 't', invoice);
+    expect((sendMail.mock.calls[0] as unknown as [Record<string, unknown>])[0].attachments).toEqual([invoice]);
+    const doc = { filename: 'oferta.txt', content: Buffer.from('текст'), contentType: 'text/plain' };
+    const p7s = { filename: 'oferta.txt.p7s', content: Buffer.from([0x30, 0xff]), contentType: 'application/x' };
+    await mail.send(['a@example.com'], 's', 't', [doc, p7s]);
+    expect((sendMail.mock.calls[1] as unknown as [Record<string, unknown>])[0].attachments).toEqual([doc, p7s]);
+    await mail.send(['a@example.com'], 's', 't');
+    expect((sendMail.mock.calls[2] as unknown as [Record<string, unknown>])[0].attachments).toEqual([]);
+  });
+
   it('без адресатів чи без налаштувань — не надсилає', async () => {
     const { mail, sendMail } = service({ smtpUrl: '' });
     expect(mail.configured).toBe(false);

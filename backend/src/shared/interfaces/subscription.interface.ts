@@ -61,6 +61,8 @@ export interface BillingSettingsView {
   invoicePrefix: string;
   dueDays: number;
   trialDays: number;
+  /** «Пошта для підписаних договорів», comma-separated; empty — the letters go to the active vendor accounts. */
+  contractsEmails: string;
   /** All the requisites an invoice needs are filled. */
   ready: boolean;
 }
@@ -196,6 +198,41 @@ export interface TermsSection {
 }
 
 export type OfferSignatureStatus = 'PENDING' | 'SIGNED';
+
+/** The letter with a signed contract: PENDING — waits (mail off, a retry); SENT — accepted by SMTP; FAILED — gave up. */
+export type ContractMailStatus = 'PENDING' | 'SENT' | 'FAILED';
+
+/** /vendor → «Підписки й рахунки»: the signed offer of one legal entity and its letter to the vendor. */
+export interface VendorContractRow {
+  legalEntityId: string;
+  entityName: string;
+  edrpou: string;
+  /** The latest signed offer; null — not signed yet. */
+  signatureId: string | null;
+  termsVersion: string;
+  signedAt: Date | null;
+  signerName: string;
+  /** The latest letter of that signature; null — none queued. */
+  mail: VendorContractMail | null;
+}
+
+export interface VendorContractMail {
+  status: ContractMailStatus;
+  attempts: number;
+  sentAt: Date | null;
+  lastError: string;
+}
+
+export interface VendorContractsView {
+  rows: VendorContractRow[];
+  /** No «Пошта для підписаних договорів» and no active vendor account — the letters wait. */
+  noRecipients: boolean;
+  /** SMTP_URL / MAIL_FROM set: otherwise every letter waits. */
+  mailConfigured: boolean;
+  /** Letters that gave up after all the tries / still waiting. */
+  failed: number;
+  pending: number;
+}
 
 /** The acceptance document offered for signing. */
 export interface OfferDocument {

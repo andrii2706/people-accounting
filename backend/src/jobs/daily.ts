@@ -1,7 +1,8 @@
 /**
  * Daily job (Cloud Run Job «military-registry-daily», started by Cloud Scheduler):
  * mobilization term from the decrees + e-mail reminders; 1C: old deliveries are deleted (1C itself is never
- * read by a schedule); the security journal older than a year goes. Locally: npm run job:daily
+ * read by a schedule); the security journal older than a year goes; the letters with signed offers to the vendor are
+ * retried. Locally: npm run job:daily
  */
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -10,6 +11,7 @@ import { AppLogger, logProcessFailures, loggingOptions } from '../platform/loggi
 import { HrSyncService } from '../hr-sync/hr-sync.service.js';
 import { DailyJobService } from '../notifications/daily-job.service.js';
 import { SecurityService } from '../security/security.service.js';
+import { ContractMailService } from '../subscriptions/contract-mail.service.js';
 
 const logger = new AppLogger(loggingOptions('military-registry-daily'));
 Logger.overrideLogger(logger);
@@ -21,6 +23,8 @@ try {
   // 1C is never read by a schedule — only the old deliveries are deleted here
   Logger.log(JSON.stringify({ hrSyncPurged: await app.get(HrSyncService).purge() }), 'DailyJob');
   Logger.log(JSON.stringify({ securityPurged: await app.get(SecurityService).purge() }), 'DailyJob');
+  // the letters with signed offers to the vendor: retries (at most 20 a run) and the alerts of the failed ones
+  Logger.log(JSON.stringify({ contractMail: await app.get(ContractMailService).run() }), 'DailyJob');
 } finally {
   await app.close();
 }

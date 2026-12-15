@@ -62,6 +62,8 @@ export interface BillingSettingsView {
   invoicePrefix: string;
   dueDays: number;
   trialDays: number;
+  /** «Пошта для підписаних договорів», comma-separated; empty — the active vendor accounts get the letters. */
+  contractsEmails: string;
   /** All the requisites an invoice needs are filled. */
   ready: boolean;
 }
@@ -204,6 +206,7 @@ export interface VendorBillingData {
   subscriptions: VendorSubscriptionRow[];
   invoices: InvoiceView[];
   entities: VendorEntityRow[];
+  contracts: VendorContractsView;
 }
 
 /** The vendor's settings form: empty price — the plan is not offered. */
@@ -216,6 +219,7 @@ export interface PricingForm {
   invoicePrefix: string;
   dueDays: number;
   trialDays: number;
+  contractsEmails: string;
 }
 
 /** The offer acceptance document to sign with the head's KEP. */
@@ -305,4 +309,38 @@ export interface VendorInvoiceForm {
   months: number;
   total: number;
   description: string;
+}
+
+/** The letter with a signed contract: PENDING — waits (mail off, a retry); SENT — accepted by SMTP; FAILED — gave up. */
+export type ContractMailStatus = 'PENDING' | 'SENT' | 'FAILED';
+
+export interface VendorContractMail {
+  status: ContractMailStatus;
+  attempts: number;
+  sentAt: string | null;
+  lastError: string;
+}
+
+/** «Підписані договори (оферта)»: the latest signed offer of one legal entity and its letter to the vendor. */
+export interface VendorContractRow {
+  legalEntityId: string;
+  entityName: string;
+  edrpou: string;
+  /** null — not signed yet. */
+  signatureId: string | null;
+  termsVersion: string;
+  signedAt: string | null;
+  signerName: string;
+  /** The latest letter of that signature; null — none queued. */
+  mail: VendorContractMail | null;
+}
+
+export interface VendorContractsView {
+  rows: VendorContractRow[];
+  /** No «Пошта для підписаних договорів» and no active vendor account — the letters wait. */
+  noRecipients: boolean;
+  /** SMTP_URL / MAIL_FROM set: otherwise every letter waits. */
+  mailConfigured: boolean;
+  failed: number;
+  pending: number;
 }

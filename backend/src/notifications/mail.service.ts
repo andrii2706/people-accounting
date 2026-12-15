@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { loadEnv } from '../config/env.js';
-import type { MailLetter } from '../shared/interfaces/mail.interface.js';
+import type { MailAttachment, MailLetter } from '../shared/interfaces/mail.interface.js';
 
 /**
  * SMTP sending (Gmail / Google Workspace with an app password, ukr.net, a corporate server …).
@@ -69,14 +69,12 @@ export class MailService {
     return true;
   }
 
-  /** Sends one letter; recipients go to Bcc so they do not see each other's addresses. */
-  /** `file` — the invoice (.docx) of a letter about the payment. */
-  async send(
-    to: string[],
-    subject: string,
-    text: string,
-    file?: { filename: string; content: Buffer; contentType: string },
-  ): Promise<boolean> {
+  /**
+   * Sends one letter; recipients go to Bcc so they do not see each other's addresses.
+   * `files` — one attachment (the invoice of a letter about the payment) or several (a signed contract and its
+   * signature); sent byte for byte.
+   */
+  async send(to: string[], subject: string, text: string, files?: MailAttachment | MailAttachment[]): Promise<boolean> {
     const recipients = [...new Set(to.map((x) => x.trim().toLowerCase()).filter(Boolean))];
     if (!recipients.length) return false;
     if (!this.configured) {
@@ -93,7 +91,11 @@ export class MailService {
       bcc: recipients,
       subject,
       text: `${text}\n\n—\nВійськовий облік · ${this.env.appUrl}\nЛист надіслано автоматично. Відписатися: Профіль → «Отримувати сповіщення на пошту».`,
-      attachments: file ? [{ filename: file.filename, content: file.content, contentType: file.contentType }] : [],
+      attachments: (Array.isArray(files) ? files : files ? [files] : []).map((f) => ({
+        filename: f.filename,
+        content: f.content,
+        contentType: f.contentType,
+      })),
     });
     return true;
   }

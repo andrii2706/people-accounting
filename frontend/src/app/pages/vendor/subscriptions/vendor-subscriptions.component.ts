@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import {
+  CONTRACT_MAIL_LABELS,
+  CONTRACT_MAIL_MAX_ATTEMPTS,
+  CONTRACT_MAIL_TONES,
   INVOICE_STATUS_LABELS,
   PLAN_LABELS,
   SUBSCRIPTION_STATE_LABELS,
@@ -13,9 +17,11 @@ import {
 import type {
   InvoiceView,
   VendorBillingData,
+  VendorContractRow,
   VendorSubscriptionRow,
 } from '../../../shared/interfaces/subscription.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
+import { kyivDate } from '../../../shared/utils/date.utils';
 import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
@@ -23,9 +29,11 @@ import { money } from '../../../shared/utils/money.utils';
 import { parsePrice } from '../../../shared/utils/pricing.utils';
 import { injectRouteRefresh } from '../../../shared/utils/router.utils';
 import {
+  UiAlertComponent,
   UiButtonComponent,
   UiConfirmService,
   UiDateInputComponent,
+  UiIconComponent,
   UiMenuComponent,
   UiToastService,
 } from '@mr/ui';
@@ -37,18 +45,28 @@ import {
 @Component({
   selector: 'app-vendor-subscriptions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UaDatePipe, UiDateInputComponent, UiMenuComponent, UiButtonComponent],
+  imports: [
+    RouterLink,
+    UaDatePipe,
+    UiAlertComponent,
+    UiDateInputComponent,
+    UiIconComponent,
+    UiMenuComponent,
+    UiButtonComponent,
+  ],
   templateUrl: './vendor-subscriptions.component.html',
 })
 export class VendorSubscriptionsComponent {
   private readonly dialogs = inject(UiConfirmService);
   private readonly service = inject(VendorBillingService);
   private readonly toast = inject(UiToastService);
-  private readonly files = inject(FileDownloadService);
+  protected readonly files = inject(FileDownloadService);
   private readonly refresh = injectRouteRefresh();
 
   /** vendorSubscriptionsResolver */
   readonly data = input.required<VendorBillingData>();
+  /** ?entity=… — the link in the letter with a signed contract: that legal entity is highlighted. */
+  readonly entity = input<string>();
 
   protected readonly planLabels = PLAN_LABELS;
   protected readonly stateLabels = SUBSCRIPTION_STATE_LABELS;
@@ -68,6 +86,12 @@ export class VendorSubscriptionsComponent {
     this.data().entities.filter((e) => !e.billingRequired),
   );
   protected readonly entityToBill = signal('');
+
+  protected readonly contracts = computed(() => this.data().contracts);
+  protected readonly mailLabels = CONTRACT_MAIL_LABELS;
+  protected readonly mailTones = CONTRACT_MAIL_TONES;
+  protected readonly maxAttempts = CONTRACT_MAIL_MAX_ATTEMPTS;
+  protected readonly kyivDate = kyivDate;
 
   protected select(row: VendorSubscriptionRow) {
     this.selectedId.set(this.selectedId() === row.id ? null : row.id);
@@ -125,11 +149,11 @@ export class VendorSubscriptionsComponent {
     return actions;
   }
 
-  private async run(action: () => Promise<unknown>, done: string) {
+  private async run<T>(action: () => Promise<T>, done: string | ((result: T) => string)) {
     this.busy.set(true);
     try {
-      await action();
-      this.toast.success(done);
+      const result = await action();
+      this.toast.success(typeof done === 'string' ? done : done(result));
       await this.refresh();
     } catch (err) {
       this.toast.error(apiErrorMessage(err, 'Не вдалося виконати дію'));
@@ -263,6 +287,31 @@ export class VendorSubscriptionsComponent {
     });
     if (!ok) return;
     void this.run(() => this.service.cancel(inv.id), `Рахунок № ${inv.number} скасовано`);
+  }
+
+  // ── signed contracts ─────────────────────────────────────────────────────────────────────────────────────────
+
+  protected contractUrl(row: VendorContractRow) {
+    return row.signatureId ? this.service.contractUrl(row.signatureId) : '';
+  }
+
+  /** The .zip with the signed document and its .p7s, as stored. */
+  protected downloadContract(row: VendorContractRow) {
+    if (!row.signatureId) return;
+    void this.files.download(this.contractUrl(row), `oferta-${row.edrpou}.zip`);
+  }
+
+  /** A new letter with the contract; the earlier one stays in the history. */
+  protected resendContract(row: VendorContractRow) {
+    const id = row.signatureId;
+    if (!id) return;
+    void this.run(
+      () => this.service.resendContract(id),
+      (r) =>
+        r.mail?.status === 'SENT'
+          ? `${row.entityName}: договір надіслано на пошту`
+          : `${row.entityName}: лист у черзі — піде, щойно запрацює пошта`,
+    );
   }
 
   protected invoiceUrl(id: string) {

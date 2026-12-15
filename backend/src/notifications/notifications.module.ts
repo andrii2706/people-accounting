@@ -34,6 +34,7 @@ import { RetentionModule } from '../retention/retention.module.js';
   ],
   controllers: [NotificationsController],
   providers: [MailService, NotificationsService, DailyJobService, QuotaWatchService],
-  exports: [NotificationsService, DailyJobService, QuotaWatchService],
+  // MailService: the outbox of signed contracts needs the SMTP answer itself (accepted / the error) to retry
+  exports: [MailService, NotificationsService, DailyJobService, QuotaWatchService],
 })
 export class NotificationsModule {}
