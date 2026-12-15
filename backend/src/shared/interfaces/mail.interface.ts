@@ -5,6 +5,13 @@ export interface MailLetter {
   html?: string;
 }
 
+/** A file attached to a letter. */
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+}
+
 /** What the caller knows about a temporary password to send (the rest is filled by the service). */
 /** NEW — an account by an administrator; RESET — a new temporary password; SIGNUP — signed up himself. */
 export type AccessLetterKind = 'NEW' | 'RESET' | 'SIGNUP';

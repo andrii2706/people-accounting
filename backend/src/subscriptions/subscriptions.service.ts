@@ -60,6 +60,7 @@ import {
   subscriptionState,
   vatSplit,
 } from './utils/subscription.utils.js';
+import { parseEmailList } from './utils/contract-mail.utils.js';
 
 const ENTITY_NOT_FOUND = 'Юридичну особу не знайдено';
 
@@ -114,6 +115,7 @@ export class SubscriptionsService {
       invoicePrefix: row.invoicePrefix,
       dueDays: row.dueDays,
       trialDays: row.trialDays,
+      contractsEmails: row.contractsEmails ?? '',
       ready: missingSellerFields(seller).length === 0,
     };
   }
@@ -132,6 +134,7 @@ export class SubscriptionsService {
     row.invoicePrefix = dto.invoicePrefix.trim();
     row.dueDays = dto.dueDays;
     row.trialDays = dto.trialDays;
+    if (dto.contractsEmails !== undefined) row.contractsEmails = parseEmailList(dto.contractsEmails).join(', ');
     row.updatedBy = by.email;
     await this.settingsRepo.save(row);
     await this.audit.log('billing-settings', null, 'UPDATE', {}, by);

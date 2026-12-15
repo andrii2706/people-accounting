@@ -13,6 +13,7 @@ import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import type { KepSigner } from '../shared/interfaces/kep.interface.js';
 import type { OfferDocument, OfferStatus } from '../shared/interfaces/subscription.interface.js';
 import { StorageService } from '../storage/storage.service.js';
+import { ContractMailService } from './contract-mail.service.js';
 import { OfferGateService } from './offer-gate.service.js';
 import { OfferSignature } from './offer-signature.entity.js';
 import { SUBSCRIPTION_MANAGERS } from './subscriptions.constants.js';
@@ -40,6 +41,7 @@ export class OfferService {
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     private readonly uploads: UploadGuardService,
+    private readonly contractMail: ContractMailService,
   ) {}
 
   private canSign(user: AuthUser) {
@@ -112,25 +114,38 @@ export class OfferService {
     await this.storage.put(`${base}.txt`, Buffer.from(row.document, 'utf8'), TEXT_MIME);
     await this.storage.put(`${base}.txt.p7s`, check.der, P7S_MIME);
     const now = new Date();
-    await this.signatures.update(row.id, {
-      status: 'SIGNED',
-      signerName: check.signer.fullName.slice(0, 300),
-      signerDrfoMasked: check.signer.drfoMasked,
-      signerIssuer: check.signer.issuer.slice(0, 500),
-      kepLevel: check.level,
-      signatureKey: `${base}.txt.p7s`,
-      signedByUserId: user.id,
-      signedAt: now,
+    // SIGNED and the letter to the vendor in one transaction: a signed contract is never left without its letter
+    const letterId = await this.signatures.manager.transaction(async (m) => {
+      const marked = await m.update(
+        OfferSignature,
+        { id: row.id, status: 'PENDING' },
+        {
+          status: 'SIGNED',
+          signerName: check.signer.fullName.slice(0, 300),
+          signerDrfoMasked: check.signer.drfoMasked,
+          signerIssuer: check.signer.issuer.slice(0, 500),
+          kepLevel: check.level,
+          signatureKey: `${base}.txt.p7s`,
+          signedByUserId: user.id,
+          signedAt: now,
+        },
+      );
+      // signed by a parallel request a moment ago — its transaction queued the letter
+      if (!marked.affected) return null;
+      await m.update(LegalEntity, entity.id, { offerVersion: TERMS_VERSION, offerSignedAt: now });
+      await this.audit.log(
+        'legal-entity',
+        entity.id,
+        'OFFER_SIGNED',
+        { version: [null, TERMS_VERSION], signer: [null, check.signer.fullName], kep: [null, check.level] },
+        user,
+        m,
+      );
+      return this.contractMail.queue(m, row);
     });
-    await this.entities.update(entity.id, { offerVersion: TERMS_VERSION, offerSignedAt: now });
     this.gate.forget(entity.id);
-    await this.audit.log(
-      'legal-entity',
-      entity.id,
-      'OFFER_SIGNED',
-      { version: [null, TERMS_VERSION], signer: [null, check.signer.fullName], kep: [null, check.level] },
-      user,
-    );
+    // never inline: a mail error must not fail the signing (the daily job retries)
+    void this.contractMail.deliverSoon(letterId);
     return this.status(user);
   }
 

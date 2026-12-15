@@ -7,6 +7,8 @@ import { BillingSettings } from './billing-settings.entity.js';
 import { Invoice } from './invoice.entity.js';
 import { OfferGateService } from './offer-gate.service.js';
 import { OfferSignature } from './offer-signature.entity.js';
+import { ContractMailOutbox } from './contract-mail-outbox.entity.js';
+import { ContractMailService } from './contract-mail.service.js';
 import { OfferService } from './offer.service.js';
 import { Subscription } from './subscription.entity.js';
 import { SubscriptionGateService } from './subscription-gate.service.js';
@@ -28,13 +30,21 @@ import { BankTransaction } from './bank-transaction.entity.js';
       LegalEntity,
       User,
       OfferSignature,
+      ContractMailOutbox,
       BankTransaction,
       BankSyncRun,
     ]),
     LegalEntitiesModule,
   ],
-  providers: [SubscriptionsService, SubscriptionGateService, OfferGateService, OfferService, BankService],
+  providers: [
+    SubscriptionsService,
+    SubscriptionGateService,
+    OfferGateService,
+    OfferService,
+    BankService,
+    ContractMailService,
+  ],
   controllers: [TermsController, SubscriptionsController, VendorBillingController, BankTickController],
-  exports: [SubscriptionGateService, SubscriptionsService, OfferGateService],
+  exports: [SubscriptionGateService, SubscriptionsService, OfferGateService, ContractMailService],
 })
 export class SubscriptionsModule {}

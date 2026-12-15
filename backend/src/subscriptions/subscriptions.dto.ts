@@ -20,7 +20,8 @@ import {
 import { IsIsoDate, OptionalStr, PhoneField, Rule } from '../common/validators/validators.js';
 import type { PlanCode, SellerDetails } from '../shared/interfaces/subscription.interface.js';
 import { MAX_SIGNATURE_BASE64 } from '../signatures/signatures.constants.js';
-import { MAX_PRICE, PLAN_CODES } from './subscriptions.constants.js';
+import { CONTRACT_MAIL_MAX_ADDRESSES, MAX_PRICE, PLAN_CODES } from './subscriptions.constants.js';
+import { validContractsEmails } from './utils/contract-mail.utils.js';
 
 export class ChoosePlanDto {
   @IsIn(PLAN_CODES, { message: 'Оберіть тариф: місячний, річний або Enterprise' }) plan: PlanCode;
@@ -87,6 +88,11 @@ export class BillingSettingsDto {
   @Min(0, { message: 'Не менше 0' })
   @Max(90, { message: 'Не більше 90 днів' })
   trialDays: number;
+
+  /** «Пошта для підписаних договорів»; left out — stays as it is (an older page does not send it). */
+  @OptionalStr(1000)
+  @Rule(validContractsEmails, `До ${CONTRACT_MAIL_MAX_ADDRESSES} адрес через кому, приклад: contracts@company.ua`)
+  contractsEmails?: string;
 }
 
 /** The vendor turns the payment in the module on / off for a legal entity. */

@@ -44,6 +44,7 @@ import { LetterDelivery1793490000000 } from './1793490000000-LetterDelivery.js';
 import { RulesAndFiles1793570000000 } from './1793570000000-RulesAndFiles.js';
 import { Retention1793600000000 } from './1793600000000-Retention.js';
 import { LetterSignatureCheck1793610000000 } from './1793610000000-LetterSignatureCheck.js';
+import { ContractMailOutbox1793620000000 } from './1793620000000-ContractMailOutbox.js';
 
 /** Migration registry. Add a new migration here after generating it. */
 export const MIGRATIONS: Function[] = [
@@ -93,4 +94,5 @@ export const MIGRATIONS: Function[] = [
   VtoDisposalNotice1793590000000,
   Retention1793600000000,
   LetterSignatureCheck1793610000000,
+  ContractMailOutbox1793620000000,
 ];
