@@ -15,7 +15,12 @@ import type {
 } from '../../../shared/interfaces/subscription.interface';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { formSubmitErrors } from '../../../shared/utils/api-error.utils';
-import { parsePrice, pricingToForm } from '../../../shared/utils/pricing.utils';
+import {
+  CONTRACTS_EMAILS_MESSAGE,
+  parsePrice,
+  pricingToForm,
+  validContractsEmails,
+} from '../../../shared/utils/pricing.utils';
 import {
   UiButtonComponent,
   UiFormFieldComponent,
@@ -74,6 +79,11 @@ export class PricingComponent {
     max(p.dueDays, 60, { message: 'Не більше 60 днів' });
     min(p.trialDays, 0, { message: 'Не менше 0' });
     max(p.trialDays, 90, { message: 'Не більше 90 днів' });
+    validate(p.contractsEmails, ({ value }) =>
+      validContractsEmails(value())
+        ? undefined
+        : { kind: 'emails', message: CONTRACTS_EMAILS_MESSAGE },
+    );
   });
 
   protected async save(event: Event) {

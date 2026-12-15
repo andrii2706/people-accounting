@@ -1,4 +1,32 @@
 @let d = data();
+@let c = contracts();
+@if (c.noRecipients) {
+  <ui-alert class="mb-4 block" tone="warning" heading="Не вказано пошту для підписаних договорів">
+    І немає активного облікового запису постачальника з поштою — листи з підписаними договорами
+    чекають. Вкажіть адресу в
+    <a class="underline" routerLink="/vendor/pricing">Тарифи та реквізити</a>.
+  </ui-alert>
+}
+@if (!c.mailConfigured && c.pending) {
+  <div class="card mb-4 flex items-start gap-3 p-4 text-sm" role="status">
+    <ui-icon name="mail" class="mt-0.5 shrink-0 text-muted" [size]="18" />
+    <p>
+      <b>Пошту ще не налаштовано</b> (SMTP_URL / MAIL_FROM). Листів із договорами в черзі:
+      {{ c.pending }}. Вони підуть з найближчим щоденним запуском о 07:00 після налаштування —
+      нічого не загубиться.
+    </p>
+  </div>
+}
+@if (c.failed) {
+  <ui-alert
+    class="mb-4 block"
+    tone="danger"
+    heading="Не вдалося надіслати договорів: {{ c.failed }}"
+  >
+    Після {{ maxAttempts }} спроб. Сповіщення надіслано на адреси безпеки. Перевірте пошту й
+    натисніть «Надіслати ще раз».
+  </ui-alert>
+}
 <section class="card mb-6 p-5">
   <h2 class="font-semibold">Увімкнути оплату в модулі</h2>
   <p class="mt-1 text-sm text-muted">
@@ -31,6 +59,92 @@
   } @else {
     <p class="mt-3 text-sm text-muted">Усі юрособи вже платять у модулі.</p>
   }
+</section>
+
+<section class="card mb-6 overflow-x-auto" aria-labelledby="contracts-title">
+  <div class="border-b border-line px-5 py-4">
+    <h2 id="contracts-title" class="text-xl font-semibold">Підписані договори (оферта)</h2>
+    <p class="mt-1 text-sm text-muted">
+      Кожну оферту, підписану КЕП керівника, надсилаємо вам на пошту: документ (.txt) і підпис до
+      нього (.p7s). Лист не загубиться — якщо пошта не працює, система пробує щодня, до
+      {{ maxAttempts }} разів. Адреси — у
+      <a class="underline" routerLink="/vendor/pricing">Тарифи та реквізити</a>.
+    </p>
+  </div>
+  <table class="table-base">
+    <thead>
+      <tr>
+        <th>Юрособа</th>
+        <th>Оферта</th>
+        <th>Лист постачальнику</th>
+        <th class="text-right">Дії</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (r of c.rows; track r.legalEntityId) {
+        <tr [class.bg-brand-50]="entity() === r.legalEntityId" [attr.data-entity]="r.legalEntityId">
+          <td>
+            <p class="font-medium">{{ r.entityName }}</p>
+            <p class="font-mono text-xs text-muted">{{ r.edrpou }}</p>
+          </td>
+          <td class="text-sm">
+            @if (r.signatureId) {
+              <p class="font-medium text-ok">Підписано {{ kyivDate(r.signedAt) }}</p>
+              <p class="text-xs text-muted">{{ r.signerName }} · ред. {{ r.termsVersion }}</p>
+            } @else {
+              <p class="text-muted">Не підписано</p>
+            }
+          </td>
+          <td class="text-sm">
+            @if (r.mail; as m) {
+              <span class="badge {{ mailTones[m.status] }}">
+                {{ mailLabels[m.status] }}{{ m.status === 'SENT' ? ' ' + kyivDate(m.sentAt) : '' }}
+              </span>
+              @if (m.status !== 'SENT' && m.attempts) {
+                <p class="mt-1 text-xs text-muted">
+                  Спроба {{ m.attempts }} з {{ maxAttempts
+                  }}{{ m.lastError ? ' · ' + m.lastError : '' }}
+                </p>
+              }
+            } @else {
+              <span class="text-muted">—</span>
+            }
+          </td>
+          <td class="text-right">
+            @if (r.signatureId) {
+              <div class="flex flex-wrap justify-end gap-2">
+                <ui-button
+                  size="sm"
+                  [busy]="files.busy() === contractUrl(r)"
+                  [disabled]="files.busy() === contractUrl(r)"
+                  (click)="downloadContract(r)"
+                >
+                  Завантажити договір
+                </ui-button>
+                <ui-button
+                  size="sm"
+                  [variant]="r.mail?.status === 'FAILED' ? 'primary' : 'secondary'"
+                  [disabled]="busy()"
+                  (click)="resendContract(r)"
+                >
+                  Надіслати ще раз
+                </ui-button>
+              </div>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4" class="py-10 text-center text-sm text-muted">Юросіб ще немає.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <p class="border-t border-line bg-sunken/60 px-5 py-3 text-xs text-muted">
+    «Завантажити договір» — архів .zip з документом і підписом, байт у байт як збережено; перевірити
+    підпис можна на czo.gov.ua. «Надіслати ще раз» — новий лист; попередній лишається в історії, дія
+    пишеться в журнал.
+  </p>
 </section>
 
 <section class="card mb-6 overflow-x-auto">

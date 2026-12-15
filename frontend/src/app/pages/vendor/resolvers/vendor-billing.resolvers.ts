@@ -18,6 +18,7 @@ export const vendorSubscriptionsResolver: ResolveFn<VendorBillingData> = () => {
       subscriptions: service.subscriptions(),
       invoices: service.invoices(),
       entities: service.entities(),
+      contracts: service.contracts(),
     }),
     '/vendor',
   ) as never;

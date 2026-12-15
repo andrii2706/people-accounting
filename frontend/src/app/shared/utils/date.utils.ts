@@ -89,3 +89,18 @@ export const reportDateOrToday = (date: string | null) =>
 
 /** Timestamp (ISO, UTC) → «26.10.2026, 13:15» in Kyiv time. */
 export const formatKyivDateTime = (iso: string) => KYIV_DATETIME.format(new Date(iso));
+
+const KYIV_DATE = new Intl.DateTimeFormat('uk-UA', {
+  timeZone: 'Europe/Kyiv',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+/**
+ * A moment (ISO date-time) → «15.12.2026», its day in Kyiv: around midnight that is not the UTC day the `uaDate`
+ * pipe would show. Empty — `empty`.
+ */
+export function kyivDate(moment: string | null | undefined, empty = '—'): string {
+  return moment ? KYIV_DATE.format(new Date(moment)) : empty;
+}

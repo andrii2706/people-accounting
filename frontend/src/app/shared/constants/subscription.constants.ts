@@ -5,6 +5,7 @@ import type {
   UserRole,
 } from '../interfaces/auth.interface';
 import type {
+  ContractMailStatus,
   InvoiceStatus,
   PaymentStatus,
   PlanCode,
@@ -121,3 +122,19 @@ export const BANK_AUTO_TEXT =
   'Оплата зараховується сама: у робочі дні о 9:00 і 17:00 система перевіряє виписку банку. Оплата після 17:00 з’явиться наступного ранку.';
 export const BANK_MANUAL_TEXT =
   'Доступ продовжується після надходження коштів — постачальник позначає оплату, зазвичай протягом робочого дня.';
+
+/** The letter with a signed contract to the vendor («Підписки й рахунки» → «Підписані договори»). */
+export const CONTRACT_MAIL_LABELS: Record<ContractMailStatus, string> = {
+  SENT: 'Надіслано на пошту',
+  PENDING: 'Очікує надсилання',
+  FAILED: 'Не вдалося надіслати',
+};
+
+export const CONTRACT_MAIL_TONES: Record<ContractMailStatus, string> = {
+  SENT: 'bg-ok/10 text-ok',
+  PENDING: 'bg-warning/10 text-warning',
+  FAILED: 'bg-danger/10 text-danger',
+};
+
+/** The backend gives up after so many refused tries (CONTRACT_MAIL_MAX_ATTEMPTS). */
+export const CONTRACT_MAIL_MAX_ATTEMPTS = 10;
