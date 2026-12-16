@@ -5,6 +5,7 @@
  *
  *   npm run dev:sign -- "Повідомлення 12.docx"                 →  "Повідомлення 12.docx.p7s" (profile demo)
  *   npm run dev:sign -- zayava.txt --profile other             →  the head of 40000077 of the fake ЄДР
+ *   npm run dev:sign -- zayava.txt --profile personal          →  the head of 40000011, a personal key (no code)
  *   npm run dev:sign -- zayava.txt --profile x --edrpou 40000022 --name "ПРІЗВИЩЕ ІМ'Я ПО БАТЬКОВІ"
  *
  * Flags: --profile <name> (demo), --name, --edrpou, --drfo, --title, --org — the certificate subject;

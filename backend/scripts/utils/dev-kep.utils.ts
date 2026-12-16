@@ -52,15 +52,17 @@ async function createCertificate(identity: DevIdentity, keys: CryptoKeyPair) {
   cert.version = 2;
   cert.serialNumber = new asn1js.Integer({ value: randomInt(1, 2 ** 31 - 1) });
   cert.issuer.typesAndValues.push(utf8(DEV_KEP_OID.commonName, DEV_KEP_ISSUER));
-  cert.subject.typesAndValues.push(
-    utf8(DEV_KEP_OID.commonName, identity.fullName),
-    utf8(DEV_KEP_OID.surname, surname),
-    utf8(DEV_KEP_OID.givenName, givenName),
-    utf8(DEV_KEP_OID.title, identity.title),
-    utf8(DEV_KEP_OID.organization, identity.organization),
-    utf8(DEV_KEP_OID.organizationIdentifier, `NTRUA-${identity.edrpou}`),
-    printable(DEV_KEP_OID.serialNumber, `TINUA-${identity.drfo}`),
-  );
+  // an empty field is left out: a personal key states no organization and no company code
+  const subject = [
+    identity.fullName && utf8(DEV_KEP_OID.commonName, identity.fullName),
+    surname && utf8(DEV_KEP_OID.surname, surname),
+    givenName && utf8(DEV_KEP_OID.givenName, givenName),
+    identity.title && utf8(DEV_KEP_OID.title, identity.title),
+    identity.organization && utf8(DEV_KEP_OID.organization, identity.organization),
+    identity.edrpou && utf8(DEV_KEP_OID.organizationIdentifier, `NTRUA-${identity.edrpou}`),
+    identity.drfo && printable(DEV_KEP_OID.serialNumber, `TINUA-${identity.drfo}`),
+  ];
+  cert.subject.typesAndValues.push(...subject.filter((v): v is pkijs.AttributeTypeAndValue => !!v));
   cert.notBefore.value = new Date(Date.now() - DAY_MS);
   cert.notAfter.value = new Date(Date.now() + DEV_KEP_VALID_DAYS * DAY_MS);
   await cert.subjectPublicKeyInfo.importKey(keys.publicKey);

@@ -21,6 +21,17 @@ export const DEV_PROFILE_PRESETS: Record<string, DevIdentity> = {
     title: 'Директор',
     organization: 'ТОВ «ТЕСТОВА КОМПАНІЯ»',
   },
+  /**
+   * The same head with a personal key (Дія.Підпис and the like): no company code in the certificate, so the server
+   * goes on to compare the person with the head per the ЄДР instead of refusing for another company's key.
+   */
+  personal: {
+    fullName: 'ТЕСТЕНКО ТЕСТ ТЕСТОВИЧ',
+    edrpou: '',
+    drfo: '4000000011',
+    title: '',
+    organization: '',
+  },
   other: {
     fullName: 'ІНШЕНКО ІНША ІВАНІВНА',
     edrpou: '40000077',
