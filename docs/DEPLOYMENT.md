@@ -53,7 +53,7 @@ APP_DOMAIN=oblik.company.ua \
 
 | Ресурс | Налаштування безпеки |
 |---|---|
-| Cloud SQL `military-registry-db` | `ENCRYPTED_ONLY` TLS, без authorized networks, бекапи 30 днів, PITR 7 днів, deletion protection |
+| Cloud SQL `military-registry-db-micro` (`db-f1-micro`) | `ENCRYPTED_ONLY` TLS, без authorized networks, бекапи 30 днів, PITR 7 днів, deletion protection |
 | Секрети `DATABASE_URL`, `JWT_SECRET`, `DATA_ENCRYPTION_KEY`, `BLIND_INDEX_KEY`, `ADMIN_PASSWORD` | генеруються випадково, регіональна реплікація, доступ лише в API-акаунта |
 | Бакет `<project>-mr-signed-docs` | без публічного доступу, uniform access, retention 5 років |
 | SA `mr-api` (runtime API) | `cloudsql.client`, читання конкретних секретів, у бакеті — лише створення й читання (без видалення) |
@@ -71,7 +71,8 @@ APP_DOMAIN=oblik.company.ua \
    `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_API_SA`, `GCP_SQL_INSTANCE`,
    `GCP_BUCKET`, `GCP_WEB_SA`, `APP_ORIGIN`, `ADMIN_EMAIL`.
    Необов'язково: `SIGN_WIDGET_SCRIPT_URL`, `SIGN_WIDGET_FRAME_URL` (див. [KEP.md](KEP.md));
-   `ANDROID_PACKAGE_NAME`, `ANDROID_CERT_SHA256` — застосунок у Google Play (див. § 9).
+   `ANDROID_PACKAGE_NAME`, `ANDROID_CERT_SHA256` — застосунок у Google Play (див. § 9);
+   `DB_POOL_MAX` (4), `DB_JOB_POOL_MAX` (2) — з'єднань з базою на процес (див. «З'єднання» в § 7).
 3. **Settings → Branches**: захист `main` (PR + зелений CI).
 
 Workflows:
@@ -143,20 +144,43 @@ Push у `main` → App Hosting збере й розгорне SSR. Власни�
 Користувачам також приходять листи про створення облікового запису, зміну ролі, скидання пароля
 та зміну керівника підприємства.
 
-Налаштування SMTP (один раз):
+Скринька відправника — `noreply@pavittechsolutions.com` (Google Workspace ТОВ). Налаштування (один раз; пошта від
+бази не залежить, але не робіть цього у вікні обслуговування бази):
 
-```bash
-# 1) секрет SMTP_URL (Gmail: App Password, smtps://…:465; або SMTP поштового сервісу компанії)
-SMTP_URL='smtps://hr%40company.ua:APP_PASSWORD@smtp.gmail.com:465' \
-PROJECT_ID=accounting-project-1aecf GITHUB_REPO=andrii2706/people-accounting \
-  ./infra/bootstrap.sh            # повторний запуск безпечний: додасть Scheduler-ролі і секрет
-# 2) змінна GitHub (environment production): MAIL_FROM = Військовий облік <hr@company.ua>
-# 3) Actions → Deploy API → Run workflow
-```
+1. **Що це за скринька** — Admin console → Users:
+   * **окремий користувач Workspace:** увімкніть йому двоетапну перевірку і створіть *App password*; логін SMTP —
+     `noreply@pavittechsolutions.com`;
+   * **псевдонім (alias) облікового запису директора:** логін SMTP — адреса директора з його App password. Додайте
+     `noreply@` у Gmail → Налаштування → Облікові записи → «Надсилати пошту як», інакше Gmail підмінить відправника.
+2. **DNS, щоб листи не потрапляли в спам.** Admin console → Apps → Google Workspace → Gmail → *Authenticate email* →
+   згенерувати ключ DKIM, додати TXT-запис у DNS, потім «Start authentication». SPF: `v=spf1 include:_spf.google.com ~all`.
+   DMARC: TXT `_dmarc` = `v=DMARC1; p=none; rua=mailto:<адреса директора>`, через два тижні без проблем — `p=quarantine`.
+3. **Секрет `SMTP_URL`** — у власному терміналі; пароль вводиться там і ніде не зберігається (ні в чаті, ні у файлі):
 
-Перевірка: *Налаштування → Пошта і нагадування → Надіслати тестовий лист* (лист прийде на вашу адресу).
+   ```bash
+   read -rs P   # App password, без пробілів
+   SMTP_URL="smtps://<логін, @ як %40>:$P@smtp.gmail.com:465" \
+   PROJECT_ID=<PROJECT_ID> GITHUB_REPO=andrii2706/people-accounting \
+     ./infra/bootstrap.sh   # повторний запуск безпечний: додасть секрет і доступ до нього для API
+   unset P
+   ```
+4. **Змінні GitHub** (environment `production`):
 
-> Листи містять ПІБ працівників — використовуйте лише `smtps://` (TLS) і корпоративну скриньку.
+   ```bash
+   gh variable set MAIL_FROM --env production --body 'Військовий облік <noreply@pavittechsolutions.com>'
+   # листи з тимчасовим паролем — з тієї ж скриньки (ACCESS_SMTP_URL не задаємо — береться SMTP_URL)
+   gh variable set ACCESS_MAIL_FROM --env production --body 'Військовий облік <noreply@pavittechsolutions.com>'
+   ```
+5. **Підписані договори** приходять не на `noreply@` (її ніхто не читає): `/vendor` → «Тарифи та реквізити» →
+   «Пошта для підписаних договорів». Порожньо — на облікові записи постачальника.
+6. **Actions → Deploy API → Run workflow** — деплой підхопить секрет і змінні.
+
+Перевірка: *Налаштування → Пошта і нагадування → Надіслати тестовий лист* — лист прийшов не в спам, відправник
+`noreply@pavittechsolutions.com`, у Gmail «Показати оригінал»: SPF, DKIM і DMARC = PASS. Наступного ранку після 07:00
+щоденна задача надішле нагадування, що накопичились, поки пошта була вимкнена; у її логах не має бути «Email not sent».
+Ліміт Gmail у Workspace — близько 2 000 листів на день з одного користувача.
+
+> Листи містять ПІБ працівників — використовуйте лише `smtps://` (TLS, порт 465) і корпоративну скриньку.
 
 ## 6б. Довідник ТЦК по всій Україні
 
@@ -302,7 +326,7 @@ GitHub-змінні (Variables) для тонкого налаштування:
 
 Що потрібно від розгортання:
 - **Міграція.** `HrSync1793390000000`: таблиці `hr_sync_settings`, `hr_sync_batches` і поле `employees.externalId`. Застосовується як звичайно.
-- **Cloud Run Job `military-registry-hr-sync`.** Workflow `deploy-api.yml` створює його разом із розкладом Cloud Scheduler «щогодини о :05». Без розкладу 1С читається раз на добу щоденною задачею.
+- **Розкладу читання 1С немає** (задачу `military-registry-hr-sync` прибрано у грудні 2026): 1С читається на запит. Щоденна задача лише видаляє отримання старші за 30 днів. У старому проєкті задача й розклад могли лишитися — `gcloud scheduler jobs pause military-registry-hr-sync --location us-east4`.
 - **Адреса для 1С.** `https://<домен>/oblik/api/integrations/1c/employees` (або `/api/…` без порталу). Запит іде через шлюз, як і з браузера. Відкривати API публічно не треба.
 - **Ліміти запитів (Cloud Armor).** Якщо є правила за адресою, дозвольте `/oblik/api/integrations/1c/*` до 30 запитів на хвилину: 1С надсилає великі компанії частинами по 500.
 
@@ -358,8 +382,8 @@ GitHub-змінні (Variables) для тонкого налаштування:
 ```bash
 # секрет зі скринькою (Gmail: App Password) і доступ до нього для сервісного акаунта API
 printf '%s' 'smtps://access%40company.ua:APP_PASSWORD@smtp.gmail.com:465' | \
-  gcloud secrets create ACCESS_SMTP_URL --data-file=- --project accounting-project-1aecf
-gcloud secrets add-iam-policy-binding ACCESS_SMTP_URL --project accounting-project-1aecf \
+  gcloud secrets create ACCESS_SMTP_URL --data-file=- --project <PROJECT_ID>
+gcloud secrets add-iam-policy-binding ACCESS_SMTP_URL --project <PROJECT_ID> \
   --member "serviceAccount:$(gh variable get GCP_API_SA)" --role roles/secretmanager.secretAccessor
 # відправник — змінна GitHub
 gh variable set ACCESS_MAIL_FROM --body 'Військовий облік <access@company.ua>'
@@ -443,7 +467,7 @@ curl -s 'https://adm.tools/action/gov/api/?egrpou=00032129' | head -c 600
 | Оновлення | merge у `main` → CI → Deploy API (з підтвердженням) + App Hosting rollout |
 | Відкат API | Cloud Run → Revisions → *Manage traffic* на попередню ревізію (міграції пишіть зворотно сумісними) |
 | Відкат фронтенду | Firebase Console → App Hosting → Rollouts → *Roll back* |
-| Відновлення БД | Cloud SQL → Backups / Point-in-time recovery (у нову інстанцію, потім перемкнути `DATABASE_URL`) |
+| Відновлення БД | Cloud SQL → Backups / Point-in-time recovery (у нову інстанцію, потім перемкнути `DATABASE_URL` і змінну `GCP_SQL_INSTANCE`) |
 | Ротація `JWT_SECRET` | нова версія секрету → новий деплой API → усі сесії завершаться |
 | Ротація ключа шифрування | не простою заміною: потрібна міграція перешифрування (стара + нова версія ключа) |
 | Журнали | Cloud Logging; журнал дій користувачів — таблиця `audit_log` (вхід, перегляд картки, експорт, підпис) |
@@ -462,7 +486,7 @@ curl -s 'https://adm.tools/action/gov/api/?egrpou=00032129' | head -c 600
 
 ```bash
 # App Hosting + Cloud Run «military-registry-api» (розділи 2–6)
-PROJECT_ID=accounting-project-1aecf APP_DOMAIN=hr.company.ua ALERT_EMAIL=admin@company.ua ./infra/monitoring.sh
+PROJECT_ID=<PROJECT_ID> APP_DOMAIN=hr.company.ua ALERT_EMAIL=admin@company.ua ./infra/monitoring.sh
 
 # платформа (deploy/cloudrun.yaml, workflow deploy-platform.yml): інші назви сервісу, задач і шлях /oblik
 RUN_SERVICE=oblik MIGRATE_JOB=oblik-migrate DAILY_JOB=oblik-daily HEALTH_PATH=/oblik/api/health \
@@ -496,10 +520,10 @@ SQL_INSTANCE=<назва інстанції Cloud SQL> PROJECT_ID=… APP_DOMAIN
 Робоча база при цьому не змінюється.
 
 1. **Клон на момент часу (PITR)** — у нову інстанцію з годиною на 1–2 год раніше:
-   `gcloud sql instances clone military-registry-db-us mr-restore-test --point-in-time=2027-03-01T06:00:00Z`.
+   `gcloud sql instances clone military-registry-db-micro mr-restore-test --point-in-time=2027-03-01T06:00:00Z`.
    Запишіть, скільки часу зайняло відновлення: це реальний RTO.
-2. **Або з денного бекапу:** `gcloud sql backups list --instance military-registry-db-us` →
-   `gcloud sql backups restore <ID> --backup-instance=military-registry-db-us --restore-instance=mr-restore-test`.
+2. **Або з денного бекапу:** `gcloud sql backups list --instance military-registry-db-micro` →
+   `gcloud sql backups restore <ID> --backup-instance=military-registry-db-micro --restore-instance=mr-restore-test`.
    Цільову інстанцію спершу створіть порожньою. Ніколи не вказуйте робочу інстанцію як `--restore-instance`.
 3. **Дані на місці.** Підключіться через Cloud SQL Auth Proxy (лише з Cloud Shell, IAM) і порівняйте з робочою базою:
    `SELECT count(*) FROM employees;`, `SELECT max("createdAt") FROM audit_log;`,
@@ -517,10 +541,72 @@ SQL_INSTANCE=<назва інстанції Cloud SQL> PROJECT_ID=… APP_DOMAIN
 8. **Запис.** Дата, хто перевіряв, RTO, RPO, проблеми. Запис зберігається разом із журналом безпеки.
 
 ### Вартість (орієнтовно)
-Cloud SQL `db-custom-1-3840` — основна стаття (~50–60 $/міс). Cloud Run і App Hosting з `minInstances: 0`
-для одного відділу кадрів — у межах безкоштовних квот або кілька доларів. Cloud Armor з балансувальником — ще ~30 $/міс
-(балансувальник ~18 $, політика 5 $, правила по 1 $, запити 0,75 $ за мільйон). Для економії на тестовому
-середовищі можна взяти `SQL_TIER=db-f1-micro` (без SLA).
+Cloud SQL `db-f1-micro` — ≈ 9–10 $/міс плюс диск і бекапи (≈ 2 $), без ПДВ; разом з ПДВ увесь рахунок ≈ 11–12 $/міс.
+До грудня 2026 був `db-custom-1-3840` — ≈ 50–60 $/міс. Cloud Run і App Hosting з `minInstances: 0` для кількох
+клієнтів — у межах безкоштовних квот або кілька доларів. Найбільша стаття, якщо увімкнено: Cloud Armor з
+балансувальником — ≈ 30 $/міс (балансувальник ~18 $, політика 5 $, правила по 1 $, запити 0,75 $ за мільйон).
+
+`db-f1-micro` — спільне ядро, 0,6 ГБ пам'яті, ~25 з'єднань, **без SLA**. Тиждень після переходу дивіться на CPU і
+пам'ять Cloud SQL та час відповіді API; стабільно CPU > 80% або повільні сторінки → `db-g1-small` (≈ 27 $ без ПДВ,
+50 з'єднань): `gcloud sql instances patch military-registry-db-micro --tier=db-g1-small --project <PROJECT_ID>` (перезапуск ≈ 1–2 хв).
+Бюджет: Billing → Budgets & alerts, 15 $, сповіщення на 50 / 90 / 100 %.
+
+### Перенесення в новий проєкт (організація ТОВ)
+
+`infra/move-project.sh` переносить застосунок (`deploy-api.yml` + App Hosting) зі старого проєкту в новий, в
+організації ТОВ: базу (SQL-експорт → імпорт, разом зі схемою і таблицею `migrations`), підписані документи,
+секрети. Новий проєкт одразу отримує `db-f1-micro`. Дамп не покидає Google Cloud, паролі й ключі не показуються.
+
+**Ключі шифрування — найважливіше.** `DATA_ENCRYPTION_KEY` і `BLIND_INDEX_KEY` у новому проєкті мають бути
+**ті самі**, інакше скопійовані РНОКПП, паспорти й коди входу не розшифрувати. `bootstrap.sh` на порожньому проєкті
+згенерував би нові, тому `PHASE=keys` іде **до** `bootstrap.sh` (а `bootstrap.sh` наявних секретів не змінює).
+
+**Перед початком:**
+* обліковий запис ТОВ (не особистий Gmail — нова організація зазвичай не пускає чужі адреси) — Owner в обох
+  проєктах: старий проєкт → IAM → Grant access → адреса ТОВ → Owner (прийняти запрошення);
+* зміни з `DB_POOL_MAX` і `compare-counts.ts` уже задеплоєні у **старому** проєкті (Deploy API): перевірка
+  запускає скрипт з образу, що працює там зараз;
+* деплой платформи (`deploy-platform.yml`, секрет `OBLIK_DATABASE_URL_TCP`) скрипт не переносить.
+
+Кожен крок — окремий запуск:
+`OLD_PROJECT_ID=accounting-project-1aecf NEW_PROJECT_ID=<новий> PHASE=<крок> ./infra/move-project.sh`
+(`APP_DOMAIN=…`, якщо фронтенд відкривають за власним доменом).
+
+| Крок | Що робить | Коли |
+|---|---|---|
+| `preflight` | лише читає: доступ до обох проєктів, білінг і політики організації нового (`sql.restrictPublicIp` заблокує створення інстансу — тоді потрібен виняток від адміністратора організації) | спершу |
+| `keys` | копіює `DATA_ENCRYPTION_KEY`, `BLIND_INDEX_KEY` (обов'язково), а також `JWT_SECRET`, `ADMIN_PASSWORD`, `SMTP_URL`, `ACCESS_SMTP_URL`, `GITHUB_PACKAGES_TOKEN`, якщо є. Ключ, що вже є і відрізняється, — зупинка | до `bootstrap.sh` |
+| вручну | `.firebaserc` → новий проєкт; `PROJECT_ID=<новий> GITHUB_REPO=… ./infra/bootstrap.sh`; `firebase projects:addfirebase`, `firebase apphosting:backends:create` (root `frontend`, гілка `main`), `firebase apphosting:secrets:grantaccess GITHUB_PACKAGES_TOKEN` — команди друкує `keys` | до вікна |
+| `documents` | `gcloud storage rsync` бакета документів у новий (лише додає, нічого не перезаписує й не видаляє) | до вікна |
+| пробний прогін | `FORCE_LIVE_EXPORT=1 PHASE=export`, `import`, `verify` — перевіряє права між проєктами й політики, нічого не перемикає. Потім очистити копію: `gcloud sql databases delete military` / `create military` у **новому** проєкті | до вікна |
+| `freeze` | вікно обслуговування: старий фронтенд не може викликати старий API, розклади старих задач на паузі. Користувачі бачать помилку — попередьте їх. Зачекати 2 хв | увечері |
+| `export` | `gcloud sql export sql --offload` старого інстансу в `gs://<старий проєкт>-mr-sql-move/sql-move/`. Без `freeze` відмовляє | у вікні |
+| `import` | цей файл у новий інстанс | у вікні |
+| `verify` | Cloud Run Job у новому проєкті з обома інстансами рахує рядки `employees`, `legal_entities`, `users`, `outgoing_letters`, `audit_log`, `migrations` і `max("createdAt")` журналу. Друкує лише числа | у вікні |
+| `switch` | ще раз `verify` і `documents`; потім змінні GitHub (`GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, SA, `GCP_SQL_INSTANCE`, `GCP_BUCKET`, `APP_ORIGIN`) → новий проєкт. Старі значення — у виводі | у вікні |
+| — | **Actions → Deploy API → Run workflow** у новий проєкт. Власний домен — перенести в App Hosting нового проєкту (DNS); без домену в користувачів нова адреса `…--<новий>.us-east4.hosted.app`. Одразу перевірка: вхід з кодом, картка (розшифровані поля), список на дату, підписаний лист відкривається, `gcloud run jobs execute military-registry-daily` | у вікні |
+| `cleanup` | видаляє дамп (персональні дані), задачу перевірки, тимчасовий секрет `OLD_DATABASE_URL_MOVE` і права нового проєкту на старий | через 7 днів |
+
+Розбіжність у `verify` → не перемикати: `PHASE=unfreeze`, старий застосунок працює як був. Проблема після `switch` →
+`PHASE=rollback`: новий застосунок заморожується, змінні GitHub повертаються, старий розморожується (Deploy API не
+потрібен). Записи, зроблені в новому проєкті після `switch`, доведеться перенести вручну — тому перевірка одразу, ще у вікні.
+
+**Старий проєкт** скрипт не зупиняє й не видаляє — це вручну: одразу після вдалої перевірки
+`gcloud sql instances patch military-registry-db-us --activation-policy=NEVER --project accounting-project-1aecf`;
+через 7 днів без проблем — `FORCE=1 PHASE=cleanup`, потім закрити проєкт (IAM & Admin → Settings → Shut down; 30 днів
+його можна відновити, далі — незворотно, разом з базою, бекапами й бакетом документів). Після цього — старий білінг-акаунт
+з особистою карткою. У новому проєкті: `infra/monitoring.sh`, бюджет 15 $ (50 / 90 / 100 %), за потреби `cloud-armor.sh`.
+
+Чому так, а не простіше:
+* вікно обслуговування — це зняте право `run.invoker`: `--max-instances 0` у Cloud Run означає «без обмеження», а не «зупинити»;
+* дамп і всі права для перевірки — на ресурсах **старого** проєкту: політика нової організації
+  `iam.allowedPolicyMemberDomains` не дала б видати права сервісним акаунтам старого проєкту в новому;
+* старий рядок підключення для перевірки копіюється в тимчасовий секрет нового проєкту: посилання на секрет іншого
+  проєкту для Cloud Run Jobs не задокументоване.
+
+**З'єднання.** `db-f1-micro` дає ~25 з'єднань (3 з них — для суперкористувача). Тому `DB_POOL_MAX`: API — 4
+(змінна GitHub `DB_POOL_MAX`, 4 екземпляри × 4 = 16), задачі — 2 (`DB_JOB_POOL_MAX`, міграції й щоденна: 2 × 2 = 4), разом 20 із 22.
+«too many clients» у логах → менші значення або `db-g1-small`.
 
 ### Локальна перевірка продакшн-збірки
 ```bash

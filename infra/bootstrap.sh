@@ -7,9 +7,10 @@
 # Federation for GitHub Actions (no JSON keys).
 #
 # Run (as project Owner, gcloud ≥ 500):
-#   PROJECT_ID=accounting-project-1aecf GITHUB_REPO=andrii2706/people-accounting ./infra/bootstrap.sh
-# Defaults match the current deployment (us-east4, military-registry-db-us, <project>-mr-docs-us) —
-# a re-run reuses them and never creates a second database in another region.
+#   PROJECT_ID=<PROJECT_ID> GITHUB_REPO=andrii2706/people-accounting ./infra/bootstrap.sh
+# Defaults match the current deployment (us-east4, military-registry-db-micro, <project>-mr-docs-us) —
+# a re-run reuses them and never creates a second database: if DATABASE_URL exists but the instance
+# does not, Cloud SQL is skipped (the database lives elsewhere).
 #
 # The script is idempotent: re-running it does not break what exists (secrets are never overwritten).
 # Next — the steps in docs/DEPLOYMENT.md (App Hosting, GitHub variables, first deploy).
@@ -20,8 +21,11 @@ set -euo pipefail
 : "${GITHUB_REPO:?Вкажіть GITHUB_REPO у форматі owner/repo}"
 REGION="${REGION:-us-east4}"               # App Hosting, Cloud Run and Cloud SQL in one region
 APP_DOMAIN="${APP_DOMAIN:-}"                # custom frontend domain (optional)
-SQL_INSTANCE="${SQL_INSTANCE:-military-registry-db-us}"
-SQL_TIER="${SQL_TIER:-db-custom-1-3840}"
+# the instance of the project under the organization (infra/move-project.sh); the old project — military-registry-db-us
+SQL_INSTANCE="${SQL_INSTANCE:-military-registry-db-micro}"
+# db-f1-micro: shared core, 0.6 GB, about 25 connections, no SLA — enough for a few clients (≈ 9–10 $ a month).
+# The step up is db-g1-small (1.7 GB, 50 connections): gcloud sql instances patch <instance> --tier=db-g1-small
+SQL_TIER="${SQL_TIER:-db-f1-micro}"
 DB_NAME="military"
 DB_USER="api"
 AR_REPO="military-registry"
@@ -64,7 +68,15 @@ JSON
 gcloud artifacts repositories set-cleanup-policies "$AR_REPO" --location "$REGION" --policy=/tmp/mr-ar-policy.json --no-dry-run >/dev/null
 
 say "Cloud SQL (PostgreSQL 16): шифрування, бекапи, PITR, захист від видалення"
-if ! exists gcloud sql instances describe "$SQL_INSTANCE"; then
+SQL_SKIP=""
+if ! exists gcloud sql instances describe "$SQL_INSTANCE" && exists gcloud secrets describe DATABASE_URL; then
+  # the database already lives in another instance (a re-run with other defaults, e.g. before or after a move):
+  # a second, empty instance must not appear — the API reads DATABASE_URL, not this name
+  SQL_SKIP=1
+  echo "  ⚠ Інстансу $SQL_INSTANCE немає, а секрет DATABASE_URL уже є — база в іншому інстансі. Cloud SQL пропускаю."
+  echo "    Вкажіть SQL_INSTANCE=<поточний інстанс>; перенесення в новий проєкт — infra/move-project.sh"
+fi
+if [ -z "$SQL_SKIP" ] && ! exists gcloud sql instances describe "$SQL_INSTANCE"; then
   gcloud sql instances create "$SQL_INSTANCE" \
     --database-version=POSTGRES_16 --edition=ENTERPRISE --tier="$SQL_TIER" --region="$REGION" \
     --storage-type=SSD --storage-size=10 --storage-auto-increase \
@@ -76,7 +88,7 @@ if ! exists gcloud sql instances describe "$SQL_INSTANCE"; then
     --deletion-protection
   # Public IP without any authorized networks: connections only through the Cloud SQL connector (IAM + TLS).
 fi
-exists gcloud sql databases describe "$DB_NAME" --instance "$SQL_INSTANCE" ||
+[ -n "$SQL_SKIP" ] || exists gcloud sql databases describe "$DB_NAME" --instance "$SQL_INSTANCE" ||
   gcloud sql databases create "$DB_NAME" --instance "$SQL_INSTANCE"
 
 create_secret() { # name value — creates the secret only if it does not exist yet

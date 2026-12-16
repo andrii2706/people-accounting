@@ -12,7 +12,7 @@
 #     the daily job swallows the failures of single steps (a site down, a card not anonymised) and still ends well.
 #
 # Run (as project Owner or Monitoring Admin + Logging Admin), NOT started by the deploy:
-#   PROJECT_ID=accounting-project-1aecf APP_DOMAIN=hr.company.ua ALERT_EMAIL=admin@company.ua ./infra/monitoring.sh
+#   PROJECT_ID=<PROJECT_ID> APP_DOMAIN=hr.company.ua ALERT_EMAIL=admin@company.ua ./infra/monitoring.sh
 # The platform layout (deploy/cloudrun.yaml, workflow deploy-platform.yml) has other names:
 #   RUN_SERVICE=oblik MIGRATE_JOB=oblik-migrate DAILY_JOB=oblik-daily HEALTH_PATH=/oblik/api/health \
 #   SQL_INSTANCE=<instance> PROJECT_ID=… APP_DOMAIN=… ALERT_EMAIL=… ./infra/monitoring.sh
@@ -33,7 +33,7 @@ REGION="${REGION:-us-east4}"
 RUN_SERVICE="${RUN_SERVICE:-military-registry-api}"
 MIGRATE_JOB="${MIGRATE_JOB:-military-registry-migrate}"
 DAILY_JOB="${DAILY_JOB:-military-registry-daily}"
-SQL_INSTANCE="${SQL_INSTANCE:-military-registry-db-us}"
+SQL_INSTANCE="${SQL_INSTANCE:-military-registry-db-micro}"
 HEALTH_PATH="${HEALTH_PATH:-/api/health}"
 PREFIX="${PREFIX:-mr}"
 ARMOR_POLICY="${ARMOR_POLICY:-mr-web-armor}"

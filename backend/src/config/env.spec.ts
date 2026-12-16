@@ -45,3 +45,18 @@ describe('оплата: у production завжди, локально — лиш�
     expect((await billing.sessionGate({ role: 'HR', debtGraceUsedAt: new Date() } as never, 0)).gate).toBe('ok');
   });
 });
+
+describe('DB_POOL_MAX: з’єднань з базою на один процес', () => {
+  it('без змінної — 10 (як у pg)', () => {
+    expect(loadEnv(dev).dbPoolMax).toBe(10);
+    expect(loadEnv({ ...dev, DB_POOL_MAX: '' }).dbPoolMax).toBe(10);
+  });
+
+  it('читається зі змінної', () => {
+    expect(loadEnv({ ...dev, DB_POOL_MAX: '4' }).dbPoolMax).toBe(4);
+  });
+
+  it.each(['0', '21', '2.5', 'abc', '-1'])('%s — помилка при старті', (value) => {
+    expect(() => loadEnv({ ...dev, DB_POOL_MAX: value })).toThrow(/DB_POOL_MAX/);
+  });
+});

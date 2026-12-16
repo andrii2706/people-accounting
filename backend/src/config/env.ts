@@ -26,6 +26,24 @@ function int(v: string | undefined, fallback: number) {
   return v === undefined || v === '' || Number.isNaN(n) ? fallback : n;
 }
 
+/** pg's own default: what a process opens at most when DB_POOL_MAX is not set (local, tests). */
+export const DB_POOL_MAX_DEFAULT = 10;
+const DB_POOL_MAX_LIMIT = 20;
+
+/**
+ * Connections to PostgreSQL one process may hold (DB_POOL_MAX). Cloud SQL `db-f1-micro` takes about 25
+ * in all, so production sets it per process — the deploy workflow does (deploy-api.yml).
+ * Also read by the TypeORM CLI (data-source.ts), which does not run the whole loadEnv().
+ */
+export function dbPoolMax(value: string | undefined): number {
+  if (value === undefined || value.trim() === '') return DB_POOL_MAX_DEFAULT;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > DB_POOL_MAX_LIMIT) {
+    throw new Error(`DB_POOL_MAX — a whole number from 1 to ${DB_POOL_MAX_LIMIT} (connections per process)`);
+  }
+  return n;
+}
+
 function list(v: string | undefined) {
   return (v ?? '')
     .split(',')
@@ -57,6 +75,12 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
 
   const databaseUrl = env.DATABASE_URL ?? '';
   if (!databaseUrl) problems.push('DATABASE_URL — the PostgreSQL connection string');
+  let poolMax = DB_POOL_MAX_DEFAULT;
+  try {
+    poolMax = dbPoolMax(env.DB_POOL_MAX);
+  } catch (err) {
+    problems.push((err as Error).message);
+  }
 
   const jwtSecret = env.JWT_SECRET ?? '';
   if (jwtSecret.length < 32) problems.push('JWT_SECRET — a random string of at least 32 characters');
@@ -186,6 +210,7 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
     databaseUrl,
     dbMigrationsRun: bool(env.DB_MIGRATIONS_RUN, !isProduction),
     dbLogging: bool(env.DB_LOGGING, false),
+    dbPoolMax: poolMax,
     jwtSecret,
     sessionSigningKey,
     sessionKeyId,

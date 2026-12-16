@@ -22,6 +22,8 @@ export interface AppEnv {
   databaseUrl: string;
   dbMigrationsRun: boolean;
   dbLogging: boolean;
+  /** Connections to PostgreSQL this process may hold at once (DB_POOL_MAX). */
+  dbPoolMax: number;
 
   jwtSecret: string;
   /**
