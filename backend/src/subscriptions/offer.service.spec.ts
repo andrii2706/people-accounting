@@ -227,6 +227,14 @@ describe('OfferService: документ — PDF, підписують збер�
     expect(rows().rows[0].signatureKey).toBe(`offers/le1/${doc.id}.pdf.p7s`);
   });
 
+  it('status.required is false for CONTRACT basis', async () => {
+    const entity = w.db.getRepository<LegalEntity>(LegalEntity).rows.find((e) => e.id === 'le1')!;
+    entity.billingRequired = true;
+    expect((await service.status(DIRECTOR)).required).toBe(true);
+    entity.contractBasis = 'CONTRACT';
+    expect((await service.status(DIRECTOR)).required).toBe(false);
+  });
+
   it('status.openDocument: after forming — true, after signing — false', async () => {
     expect((await service.status(DIRECTOR)).openDocument).toBe(false);
     const doc = await service.document(DIRECTOR);

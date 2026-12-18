@@ -206,6 +206,12 @@ export type ContractMailStatus = 'PENDING' | 'SENT' | 'FAILED';
 /** What a letter to the vendor carries: the offer acceptance, the sign-up statement or the service contract. */
 export type ContractMailKind = 'OFFER' | 'SIGNUP' | 'CONTRACT';
 
+/** What a legal entity works on: the public offer (signed by its head) or a bilateral service contract. */
+export type ContractBasis = 'OFFER' | 'CONTRACT';
+
+/** A bilateral service contract: DRAFT — the PDF is uploaded, not both signatures yet; SIGNED — both are there. */
+export type ServiceContractStatus = 'DRAFT' | 'SIGNED';
+
 /** A signed document as the letter to the vendor sees it — whatever its kind. */
 export interface ContractSource {
   kind: ContractMailKind;

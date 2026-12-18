@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LegalEntitiesModule } from '../legal-entities/legal-entities.module.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import { SignupRequest } from '../signup/signup-request.entity.js';
+import { ServiceContract } from './service-contract.entity.js';
 import { User } from '../users/user.entity.js';
 import { BillingSettings } from './billing-settings.entity.js';
 import { Invoice } from './invoice.entity.js';
@@ -33,6 +34,7 @@ import { BankTransaction } from './bank-transaction.entity.js';
       OfferSignature,
       ContractMailOutbox,
       SignupRequest,
+      ServiceContract,
       BankTransaction,
       BankSyncRun,
     ]),

@@ -63,7 +63,8 @@ export class OfferService {
     });
     return {
       version: TERMS_VERSION,
-      required: this.gate.required(user, !!entity?.billingRequired),
+      // on a signed service contract the offer is not asked
+      required: entity?.contractBasis !== 'CONTRACT' && this.gate.required(user, !!entity?.billingRequired),
       signed: entity?.offerVersion === TERMS_VERSION,
       signedAt: entity?.offerVersion === TERMS_VERSION ? entity.offerSignedAt : null,
       signerName: signed?.signerName ?? '',

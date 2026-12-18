@@ -32,6 +32,7 @@ import { HrSyncSettings } from '../hr-sync/entities/hr-sync-settings.entity.js';
 import { SignupRequest } from '../signup/signup-request.entity.js';
 import { OfferSignature } from '../subscriptions/offer-signature.entity.js';
 import { ContractMailOutbox } from '../subscriptions/contract-mail-outbox.entity.js';
+import { ServiceContract } from '../subscriptions/service-contract.entity.js';
 import { ListSnapshot } from '../reports/lists/list-snapshot.entity.js';
 import { SecurityEvent } from '../security/entities/security-event.entity.js';
 import { UserDevice } from '../security/entities/user-device.entity.js';
@@ -80,6 +81,7 @@ export const ENTITIES = [
   SignupRequest,
   OfferSignature,
   ContractMailOutbox,
+  ServiceContract,
   ListSnapshot,
   SecurityEvent,
   UserDevice,

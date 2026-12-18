@@ -47,6 +47,7 @@ import { LetterSignatureCheck1793610000000 } from './1793610000000-LetterSignatu
 import { ContractMailOutbox1793620000000 } from './1793620000000-ContractMailOutbox.js';
 import { SignedPdfDocuments1793630000000 } from './1793630000000-SignedPdfDocuments.js';
 import { ContractMailKinds1793640000000 } from './1793640000000-ContractMailKinds.js';
+import { ServiceContracts1793650000000 } from './1793650000000-ServiceContracts.js';
 
 /** Migration registry. Add a new migration here after generating it. */
 export const MIGRATIONS: Function[] = [
@@ -99,4 +100,5 @@ export const MIGRATIONS: Function[] = [
   ContractMailOutbox1793620000000,
   SignedPdfDocuments1793630000000,
   ContractMailKinds1793640000000,
+  ServiceContracts1793650000000,
 ];

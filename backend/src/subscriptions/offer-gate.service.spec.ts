@@ -11,9 +11,9 @@ process.env['JWT_SECRET'] ??= 'test-only-secret-0123456789abcdef-0123';
 
 const user = { role: 'HR' as const, legalEntityId: 'le1' };
 
-function gate(selfRegistered: boolean, scope: 'all' | 'self', kepOn = true) {
+function gate(selfRegistered: boolean, scope: 'all' | 'self', kepOn = true, contractBasis = 'OFFER') {
   const entities = {
-    findOne: async () => ({ id: 'le1', offerVersion: null, billingRequired: selfRegistered }),
+    findOne: async () => ({ id: 'le1', offerVersion: null, billingRequired: selfRegistered, contractBasis }),
   } as unknown as Repository<LegalEntity>;
   const service = new OfferGateService(entities, { available: kepOn } as KepVerifierService);
   (service as unknown as { env: ReturnType<typeof loadEnv> }).env = { ...loadEnv(), offerRequiredFor: scope };
@@ -35,5 +35,10 @@ describe('чи вимагати оферту', () => {
 
   it('OFFER_REQUIRED_FOR=all: підписати мають усі юрособи', async () => {
     expect(await gate(false, 'all').accepted(user)).toBe(false);
+  });
+
+  it('an entity on a signed service contract passes the gate without the offer', async () => {
+    expect(await gate(true, 'all', true, 'CONTRACT').accepted(user)).toBe(true);
+    expect(await gate(true, 'all', true, 'OFFER').accepted(user)).toBe(false);
   });
 });

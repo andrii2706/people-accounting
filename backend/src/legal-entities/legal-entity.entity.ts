@@ -8,6 +8,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
+import type { ContractBasis } from '../shared/interfaces/subscription.interface.js';
 import { decimalColumn } from '../common/utils/column.utils.js';
 import type { IsoDate } from '../shared/interfaces/common.interface.js';
 import { User } from '../users/user.entity.js';
@@ -136,6 +137,10 @@ export class LegalEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   offerSignedAt: Date | null;
+
+  /** OFFER — works on the public offer; CONTRACT — on a bilateral service contract signed by both (no offer asked). */
+  @Column({ type: 'varchar', length: 10, default: 'OFFER' })
+  contractBasis: ContractBasis;
 
   /** How its envelope labels are printed (font, sizes, A4 sheet or envelope). null — the defaults. */
   @Column({ type: 'jsonb', nullable: true })
