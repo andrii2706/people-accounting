@@ -4,6 +4,9 @@ export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordproc
 
 export const P7S_MIME = 'application/pkcs7-signature';
 
+/** The documents signed with KEP (the sign-up statement, the offer acceptance, the service contract). */
+export const PDF_MIME = 'application/pdf';
+
 export const TEXT_MIME = 'text/plain; charset=utf-8';
 
 export const ZIP_MIME = 'application/zip';
