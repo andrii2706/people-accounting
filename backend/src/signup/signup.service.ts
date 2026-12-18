@@ -41,6 +41,7 @@ import {
   SIGNUP_REJECTED,
   SIGNUP_REJECTED_MESSAGE,
   SIGNUP_STATEMENT_MINUTES,
+  SIGNUP_STATEMENT_REUSE_MIN_LEFT_MINUTES,
   statementFileName,
 } from './signup.constants.js';
 import type { SignupStatementDto } from './signup.dto.js';
@@ -115,7 +116,13 @@ export class SignupService {
     const bot = !!dto.website;
     if (!bot) {
       const open = await this.requests.findOne({
-        where: { edrpou, email, status: 'PENDING', expiresAt: MoreThan(new Date()) },
+        where: {
+          edrpou,
+          email,
+          status: 'PENDING',
+          // one about to expire is not handed out again: the head would not have time to sign it
+          expiresAt: MoreThan(new Date(Date.now() + SIGNUP_STATEMENT_REUSE_MIN_LEFT_MINUTES * 60_000)),
+        },
         order: { createdAt: 'DESC' },
       });
       if (open?.documentKey) return this.statementView(open, await this.storage.get(open.documentKey));

@@ -3,6 +3,9 @@ import type { SignupRejectReason } from '../shared/interfaces/signup.interface.j
 /** How long the statement may be signed — then a new one is needed. */
 export const SIGNUP_STATEMENT_MINUTES = 30;
 
+/** A statement formed again is the same one only while this much of it is left — time to sign it with a key. */
+export const SIGNUP_STATEMENT_REUSE_MIN_LEFT_MINUTES = 10;
+
 export const SIGNUP_REJECTED = 'SIGNUP_REJECTED';
 export const SIGNUP_REJECTED_MESSAGE =
   'Реєстрацію не підтверджено: підписант не є керівником цієї юридичної особи за даними ЄДР або підпис недійсний. ' +

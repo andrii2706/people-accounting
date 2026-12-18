@@ -245,6 +245,14 @@ describe('SignupService: заява — PDF, підписують збереже
     expect(stored).toHaveLength(1);
   });
 
+  it('a statement about to expire is not handed out again — a new one leaves time to sign', async () => {
+    const first = await statement();
+    // formed 25 minutes ago: 5 minutes are left, too few to sign with a key
+    requests().rows[0].expiresAt = new Date(Date.now() + 5 * 60_000);
+    const second = await statement();
+    expect(second.id).not.toBe(first.id);
+  });
+
   it('another e-mail or an expired statement forms a new one', async () => {
     const first = await statement();
     expect((await statement({ email: 'other@example.com' })).id).not.toBe(first.id);
