@@ -49,6 +49,7 @@ import {
   FAKE_EDR_PORT,
   LOCAL_HOSTS,
   OFFER_ACCEPTANCE_MARKER,
+  PDF_MAGIC,
   REGISTRY_DOWN_TEXT,
   SIGNUP_APPROVED_TEXT,
   STATEMENT_MARKER,
@@ -231,6 +232,21 @@ async function loopbackPrefix(apiUrl: URL): Promise<string | null> {
   return null;
 }
 
+// ───────────── the documents (PDF) ─────────────
+
+function isPdf(bytes: Buffer) {
+  return bytes.subarray(0, PDF_MAGIC.length).toString('latin1') === PDF_MAGIC;
+}
+
+/**
+ * The text of a PDF offered for signing (its words are glyphs inside: the bytes are not searchable), with the
+ * whitespace collapsed — a long name wraps onto the next line of the page.
+ */
+async function pdfText(bytes: Buffer): Promise<string> {
+  const { extractText } = await import('unpdf');
+  return (await extractText(new Uint8Array(bytes), { mergePages: true })).text.replace(/\s+/g, ' ');
+}
+
 // ───────────── the sign-up calls ─────────────
 
 async function createStatement(b: Browser, edrpou: string, email: string, extra: Record<string, unknown> = {}) {
@@ -308,7 +324,7 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
   let entity: EntityRow | null = null;
   let mfaSecret = '';
   let lastStep = 0;
-  let offer: { id: string; text: string } | null = null;
+  let offer: { id: string; bytes: Buffer } | null = null;
 
   await flow.step('1. GET /auth/register: реєстрацію відкрито', async () => {
     const res = await b.get<SignupInfo>('/auth/register');
@@ -318,10 +334,14 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
   });
 
   let statement: Awaited<ReturnType<typeof createStatement>> | null = null;
-  await flow.step('2. заява: ЗАЯВА, код, email', async () => {
+  await flow.step('2. заява (PDF): ЗАЯВА, код, email; повторно — та сама', async () => {
     statement = await createStatement(b, opts.edrpou, email);
     requestId = statement.id;
-    const text = statement.bytes.toString('utf8');
+    check(isPdf(statement.bytes), 'заява — не PDF');
+    check(statement.fileName === `zayava-reiestratsiia-${opts.edrpou}.pdf`, `файл ${statement.fileName}`);
+    const again = await createStatement(b, opts.edrpou, email);
+    check(again.id === statement.id && again.bytes.equals(statement.bytes), 'повторний запит сформував нову заяву');
+    const text = await pdfText(statement.bytes);
     check(text.includes(STATEMENT_MARKER), 'у заяві немає «ЗАЯВА»');
     check(text.includes(opts.edrpou), 'у заяві немає коду');
     check(text.includes(email), 'у заяві немає email');
@@ -363,7 +383,7 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
     check(r.signerEdrpou === profile.identity.edrpou, `код у сертифікаті «${r.signerEdrpou}»`);
     check(r.kepLevel === 'BASIC', `рівень ${r.kepLevel ?? '—'} (очікувано BASIC — тестовий ключ)`);
     check(r.registryHeadName, 'керівника за ЄДР не записано');
-    check(r.signatureKey === `signups/${requestId}/statement.txt.p7s`, `ключ доказу ${r.signatureKey ?? '—'}`);
+    check(r.signatureKey === `signups/${requestId}/statement.pdf.p7s`, `ключ доказу ${r.signatureKey ?? '—'}`);
     if (ctx.storageDir) {
       for (const key of [r.signatureKey, r.signatureKey.replace(/\.p7s$/, '')]) {
         check(existsSync(join(ctx.storageDir, key)), `файл ${key} не збережено`);
@@ -445,10 +465,16 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
     expectStatus(res, 201, 'POST /terms/document');
     check(res.json?.id && res.json.content, 'немає id або content');
     const bytes = Buffer.from(res.json.content, 'base64');
-    check(!bytes.subarray(0, 4).equals(Buffer.from('%PDF')), 'документ — PDF: перевірку тексту треба оновити');
-    const text = bytes.toString('utf8');
-    offer = { id: res.json.id, text };
-    check(res.json.fileName.endsWith(`${opts.edrpou}-${E2E_TERMS_VERSION}.txt`), `файл ${res.json.fileName}`);
+    check(isPdf(bytes), 'документ — не PDF');
+    offer = { id: res.json.id, bytes };
+    check(res.json.fileName.endsWith(`${opts.edrpou}-${E2E_TERMS_VERSION}.pdf`), `файл ${res.json.fileName}`);
+    // a reload of the page: the same open document, so the file downloaded before still matches
+    const again = await b.post<OfferDocument>('/terms/document');
+    check(
+      again.json?.id === offer.id && Buffer.from(again.json.content, 'base64').equals(bytes),
+      'повторний запит сформував новий документ',
+    );
+    const text = await pdfText(bytes);
     check(text.includes(E2E_TERMS_VERSION), 'немає редакції');
     check(text.includes(OFFER_ACCEPTANCE_MARKER), 'немає «ЗАЯВА ПРО ПРИЙНЯТТЯ (АКЦЕПТ)»');
     check(text.includes(entity.fullName), 'немає назви юрособи');
@@ -460,7 +486,7 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
     const intruder = ctx.profiles[opts.intruder];
     await flow.step(`оферту підписує інший (${opts.intruder}): відмова`, async () => {
       check(offer, 'немає документа');
-      const signature = await signDetached(new Uint8Array(Buffer.from(offer.text, 'utf8')), intruder);
+      const signature = await signDetached(new Uint8Array(offer.bytes), intruder);
       const res = await b.post(`/terms/document/${offer.id}/sign`, { signature: signature.toString('base64') });
       check(res.status === 400 || res.status === 403, `очікувано відмову, отримано ${describeResponse(res)}`);
       const status = await b.get<OfferStatus>('/terms/status');
@@ -474,7 +500,7 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
 
   await flow.step(`9. підпис оферти (${opts.profile}): модулі відкрито`, async () => {
     check(offer, 'немає документа');
-    const signature = await signDetached(new Uint8Array(Buffer.from(offer.text, 'utf8')), profile);
+    const signature = await signDetached(new Uint8Array(offer.bytes), profile);
     const res = await b.post<OfferStatus>(`/terms/document/${offer.id}/sign`, {
       signature: signature.toString('base64'),
     });

@@ -55,3 +55,6 @@ export const E2E_YEARLY_PRICE = 1000;
 
 /** DOCX is a ZIP: «PK». */
 export const ZIP_MAGIC = 'PK';
+
+/** The sign-up statement and the offer acceptance are PDF. */
+export const PDF_MAGIC = '%PDF-';
