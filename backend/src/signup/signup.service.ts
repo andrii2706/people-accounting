@@ -31,6 +31,7 @@ import type {
   SignupStatement,
 } from '../shared/interfaces/signup.interface.js';
 import { StorageService } from '../storage/storage.service.js';
+import { ContractMailService } from '../subscriptions/contract-mail.service.js';
 import { UsersService } from '../users/users.service.js';
 import { SignupRequest } from './signup-request.entity.js';
 import {
@@ -79,6 +80,7 @@ export class SignupService {
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     private readonly uploads: UploadGuardService,
+    private readonly contractMail: ContractMailService,
   ) {}
 
   get enabled() {
@@ -246,15 +248,21 @@ export class SignupService {
       await this.entities.delete(entity.id);
       throw err;
     }
-    await this.entities.update(entity.id, { headUserId: userId });
-    await this.requests.update(request.id, {
-      status: 'APPROVED',
-      ...this.signerFields(check, company),
-      signatureKey,
-      legalEntityId: entity.id,
-      userId,
-      completedAt: new Date(),
+    // APPROVED and the letter to the vendor in one transaction: an approved statement never stays without its letter
+    const letterId = await this.requests.manager.transaction(async (m) => {
+      await m.update(LegalEntity, entity.id, { headUserId: userId });
+      await m.update(SignupRequest, request.id, {
+        status: 'APPROVED',
+        ...this.signerFields(check, company),
+        signatureKey,
+        legalEntityId: entity.id,
+        userId,
+        completedAt: new Date(),
+      });
+      return this.contractMail.enqueue('SIGNUP', request.id, m);
     });
+    // never inline: a mail error must not fail the sign-up (the daily job retries)
+    void this.contractMail.deliverSoon(letterId);
     await this.audit.log('legal_entity', entity.id, 'REGISTER', {
       edrpou: [null, request.edrpou],
       email: [null, request.email],
