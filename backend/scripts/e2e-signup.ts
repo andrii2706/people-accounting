@@ -509,18 +509,23 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
     expectStatus(await b.get('/employees'), 200, 'GET /employees після оферти');
   });
 
-  await flow.step('10. лист із договором: у черзі, без службового тексту', async () => {
+  await flow.step('10. листи постачальнику (заява + оферта): у черзі, без службового тексту', async () => {
     check(offer && entity, 'немає оферти');
     const rows = (await ctx.db.query(
-      `SELECT "status", "attempts" FROM "contract_mail_outbox" WHERE "kind" = 'OFFER' AND "sourceId" = $1 AND "requestedById" IS NULL`,
-      [offer.id],
-    )) as { status: string; attempts: number }[];
-    check(rows.length === 1, `рядків у черзі: ${rows.length}`);
-    if (!ctx.mailConfigured) {
-      // mail is off locally: the letter waits (PENDING, no attempt counted) for the daily job
-      check(rows[0].status === 'PENDING' && rows[0].attempts === 0, `${rows[0].status}, спроб ${rows[0].attempts}`);
-    } else {
-      check(['PENDING', 'SENT'].includes(rows[0].status), `статус ${rows[0].status}`);
+      `SELECT "kind", "sourceId", "status", "attempts" FROM "contract_mail_outbox"
+        WHERE "legalEntityId" = $1 AND "requestedById" IS NULL ORDER BY "kind"`,
+      [entity.id],
+    )) as { kind: string; sourceId: string; status: string; attempts: number }[];
+    const offerId = offer.id;
+    const kinds = rows.map((r) => `${r.kind}:${r.sourceId === (r.kind === 'SIGNUP' ? requestId : offerId)}`);
+    check(kinds.join(',') === 'OFFER:true,SIGNUP:true', `листи в черзі: ${kinds.join(', ') || '—'}`);
+    for (const r of rows) {
+      if (!ctx.mailConfigured) {
+        // mail is off locally: the letter waits (PENDING, no attempt counted) for the daily job
+        check(r.status === 'PENDING' && r.attempts === 0, `${r.kind}: ${r.status}, спроб ${r.attempts}`);
+      } else {
+        check(['PENDING', 'SENT'].includes(r.status), `${r.kind}: статус ${r.status}`);
+      }
     }
     const signed = await one<{
       signedAt: Date;
@@ -642,6 +647,11 @@ async function refusal(ctx: Context, o: RefusalOptions) {
     }
     const entities = await entityCount(ctx, o.edrpou);
     check(entities === (o.entityExists ? 1 : 0), `юросіб з кодом ${o.edrpou}: ${entities}`);
+    // a refused statement is never mailed to the vendor
+    const letters = (await ctx.db.query(`SELECT 1 FROM "contract_mail_outbox" WHERE "sourceId" = $1`, [
+      statement.id,
+    ])) as unknown[];
+    check(letters.length === 0, `відмовлену заяву поставлено в чергу листів (${letters.length})`);
   });
 }
 
