@@ -238,7 +238,7 @@ export interface VendorContractsView {
 export interface OfferDocument {
   id: string;
   fileName: string;
-  /** The exact bytes to sign, base64 (UTF-8 text). */
+  /** The exact bytes to sign, base64: the stored PDF (the UTF-8 text for a document formed before PDF). */
   content: string;
 }
 
@@ -255,6 +255,8 @@ export interface OfferStatus {
   entityName: string;
   /** The user may form the document and upload the head's signature (the director, the entity admin). */
   canSign: boolean;
+  /** An acceptance document is formed and waits for the signature — the page shows it again after a reload. */
+  openDocument: boolean;
   /** The IIT widget (signing right on the page). */
   widget: { enabled: boolean; scriptUrl: string; frameUrl: string };
 }

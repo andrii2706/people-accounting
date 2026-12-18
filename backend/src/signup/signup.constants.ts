@@ -24,4 +24,4 @@ export const SIGNUP_ALERT_SUBJECT = 'Спроба реєстрації юрос�
 export const DEFAULT_HEAD_POSITION = 'Керівник';
 
 /** The file name the director downloads and signs. */
-export const statementFileName = (edrpou: string) => `zayava-reiestratsiia-${edrpou}.txt`;
+export const statementFileName = (edrpou: string) => `zayava-reiestratsiia-${edrpou}.pdf`;

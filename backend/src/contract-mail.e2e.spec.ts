@@ -25,6 +25,8 @@ import { User } from './users/user.entity.js';
 const BASE = process.env['TEST_PG'] ?? 'postgres://postgres:postgres@localhost:5432';
 const DB = 'military_contract_mail_e2e';
 const ENTITY = 'a1111111-1111-4111-8111-111111111111';
+/** Where the outbox migration stands: the setup migrates up to it, the backfill test runs it and the later ones. */
+const OUTBOX_AT = MIGRATIONS.indexOf(ContractMailOutbox1793620000000);
 
 let pgAvailable = true;
 let ds: DataSource;
@@ -59,8 +61,8 @@ describe('contract mail outbox (Postgres)', () => {
     await admin.query(`CREATE DATABASE ${DB}`);
     await admin.end();
     const options = buildDataSourceOptions({ DATABASE_URL: `${BASE}/${DB}` });
-    // the schema as it was before the outbox
-    const before = new DataSource({ ...options, migrations: MIGRATIONS.slice(0, -1) } as never);
+    // the schema as it was before the outbox (the later migrations run with it, below)
+    const before = new DataSource({ ...options, migrations: MIGRATIONS.slice(0, OUTBOX_AT) } as never);
     await before.initialize();
     await before.runMigrations();
     await before.destroy();
@@ -77,8 +79,8 @@ describe('contract mail outbox (Postgres)', () => {
     await admin.end();
   });
 
-  it('the newest migration is the outbox one (the setup above relies on it)', () => {
-    expect(MIGRATIONS.at(-1)).toBe(ContractMailOutbox1793620000000);
+  it('the outbox migration is in the list (the setup above relies on it)', () => {
+    expect(OUTBOX_AT).toBeGreaterThan(0);
   });
 
   it('backfill: every signed offer queued once, the unsigned ones not; running it again adds nothing', async (ctx) => {

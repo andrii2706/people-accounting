@@ -1,3 +1,4 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { wire } from '../../test/wiring.js';
 import type { KepVerifierService } from '../kep/kep-verifier.service.js';
@@ -33,6 +34,7 @@ const SIGNER = {
 let w: ReturnType<typeof wire>;
 let kep: { verify: ReturnType<typeof vi.fn> };
 let stored: string[];
+let files: Map<string, Buffer>;
 let service: OfferService;
 let contractMail: ContractMailService;
 let mailSend: ReturnType<typeof vi.fn>;
@@ -48,6 +50,7 @@ beforeEach(() => {
   w.db.getRepository<LegalEntity>(LegalEntity).rows[0].headName = 'Директор ВИГАДАНИЙ';
   kep = { verify: vi.fn(async () => ({ signer: SIGNER, level: 'QUALIFIED', der: Buffer.from('p7s') })) };
   stored = [];
+  files = new Map();
   mailSend = vi.fn(async () => true);
   // the real outbox, its mail a spy; SMTP «configured», so the try right after the signing really runs
   contractMail = new ContractMailService(
@@ -74,7 +77,18 @@ beforeEach(() => {
     w.legalEntities,
     kep as unknown as KepVerifierService,
     gate,
-    { put: async (key: string) => stored.push(key) } as unknown as StorageService,
+    {
+      put: async (key: string, data: Buffer) => {
+        if (files.has(key)) throw new Error(`write-once: ${key}`);
+        stored.push(key);
+        files.set(key, data);
+      },
+      get: async (key: string) => {
+        const data = files.get(key);
+        if (!data) throw new NotFoundException('Файл не знайдено у сховищі');
+        return data;
+      },
+    } as unknown as StorageService,
     w.audit,
     { assertSafe: vi.fn() } as unknown as UploadGuardService,
     contractMail,
@@ -96,10 +110,10 @@ describe('OfferService', () => {
 
   it('документ → підпис керівника → підписано, доказ збережено, у журналі OFFER_SIGNED', async () => {
     const doc = await service.document(DIRECTOR);
-    expect(Buffer.from(doc.content, 'base64').toString()).toContain('Оферта');
+    expect(rows().rows[0].document).toContain('Оферта');
     const st = await service.sign(DIRECTOR, doc.id, Buffer.from('sig').toString('base64'));
     expect(st).toMatchObject({ signed: true, signerName: SIGNER.fullName });
-    expect(stored).toEqual([`offers/le1/${doc.id}.txt`, `offers/le1/${doc.id}.txt.p7s`]);
+    expect(stored).toEqual([`offers/le1/${doc.id}.pdf`, `offers/le1/${doc.id}.pdf.p7s`]);
     expect(w.db.getRepository<LegalEntity>(LegalEntity).rows[0].offerVersion).toBe(TERMS_VERSION);
     expect((await service.sign(DIRECTOR, doc.id, 'eA==')).signed).toBe(true);
   });
@@ -152,5 +166,87 @@ describe('OfferService', () => {
     w.db.getRepository<LegalEntity>(LegalEntity).rows[0].headName = '';
     await expect(service.document(DIRECTOR)).rejects.toThrow('не вказано керівника');
     await expect(service.document({ ...DIRECTOR, legalEntityId: null })).rejects.toThrow('додайте юридичну особу');
+  });
+});
+
+/** A fake KEP check that accepts a «signature» only if it is the very bytes it is asked to check. */
+function strictKep() {
+  kep.verify.mockImplementation(async (document: Buffer, signature: Buffer) => {
+    if (!document.equals(signature)) {
+      throw new BadRequestException('Підпис зроблено під інший документ (хеш не збігається)');
+    }
+    return { signer: SIGNER, level: 'QUALIFIED', der: Buffer.from('p7s') };
+  });
+}
+
+describe('OfferService: документ — PDF, підписують збережені байти', () => {
+  it('document is a stored PDF', async () => {
+    const doc = await service.document(DIRECTOR);
+    const bytes = Buffer.from(doc.content, 'base64');
+    expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    const { edrpou } = w.db.getRepository<LegalEntity>(LegalEntity).rows[0];
+    expect(doc.fileName).toBe(`oferta-${edrpou}-${TERMS_VERSION}.pdf`);
+    const row = rows().rows[0];
+    expect(row.documentKey).toBe(`offers/le1/${doc.id}.pdf`);
+    expect(files.get(row.documentKey!)!.equals(bytes)).toBe(true);
+    const { createHash } = await import('node:crypto');
+    expect(row.documentSha256).toBe(createHash('sha256').update(bytes).digest('hex'));
+  });
+
+  it('re-forming returns the same document (a reload must not make the downloaded file stale)', async () => {
+    strictKep();
+    const first = await service.document(DIRECTOR);
+    const again = await service.document(DIRECTOR);
+    expect(again.id).toBe(first.id);
+    expect(again.content).toBe(first.content);
+    expect(rows().rows).toHaveLength(1);
+    // the head signed the file downloaded before the reload: it is accepted
+    const st = await service.sign(DIRECTOR, again.id, first.content);
+    expect(st.signed).toBe(true);
+  });
+
+  it('a changed card forms a new document', async () => {
+    const first = await service.document(DIRECTOR);
+    w.db.getRepository<LegalEntity>(LegalEntity).rows[0].headName = 'Інший КЕРІВНИК';
+    const second = await service.document(DIRECTOR);
+    expect(second.id).not.toBe(first.id);
+    expect(second.content).not.toBe(first.content);
+  });
+
+  it('the signature is checked over the stored bytes; an edited PDF is refused', async () => {
+    strictKep();
+    const doc = await service.document(DIRECTOR);
+    const edited = Buffer.from(doc.content, 'base64');
+    edited[edited.length - 10] ^= 0x01;
+    await expect(service.sign(DIRECTOR, doc.id, edited.toString('base64'))).rejects.toThrow('хеш не збігається');
+    expect(rows().rows[0].status).toBe('PENDING');
+    expect(kep.verify.mock.calls[0][0].equals(files.get(`offers/le1/${doc.id}.pdf`))).toBe(true);
+    expect((await service.sign(DIRECTOR, doc.id, doc.content)).signed).toBe(true);
+    expect(rows().rows[0].signatureKey).toBe(`offers/le1/${doc.id}.pdf.p7s`);
+  });
+
+  it('status.openDocument: after forming — true, after signing — false', async () => {
+    expect((await service.status(DIRECTOR)).openDocument).toBe(false);
+    const doc = await service.document(DIRECTOR);
+    expect((await service.status(DIRECTOR)).openDocument).toBe(true);
+    await service.sign(DIRECTOR, doc.id, Buffer.from('sig').toString('base64'));
+    expect((await service.status(DIRECTOR)).openDocument).toBe(false);
+  });
+
+  it('legacy text row still signs over its text and keeps .txt proof', async () => {
+    const id = 'c0000000-0000-4000-8000-000000000001';
+    rows().seed({
+      id,
+      legalEntityId: 'le1',
+      termsVersion: TERMS_VERSION,
+      document: 'Оферта\nАкцепт\n',
+      documentSha256: 'x',
+      documentKey: null,
+      status: 'PENDING',
+      createdAt: new Date(),
+    });
+    await service.sign(DIRECTOR, id, Buffer.from('sig').toString('base64'));
+    expect(kep.verify.mock.calls[0][0].toString('utf8')).toBe('Оферта\nАкцепт\n');
+    expect(stored).toEqual([`offers/le1/${id}.txt`, `offers/le1/${id}.txt.p7s`]);
   });
 });

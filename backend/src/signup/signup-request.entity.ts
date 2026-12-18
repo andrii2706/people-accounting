@@ -18,12 +18,17 @@ export class SignupRequest {
   @Column({ type: 'varchar', length: 254 })
   email: string;
 
-  /** The exact text that was offered for signing (UTF-8). */
+  /** The text of the statement — for search and audit; signed is the stored PDF (`documentKey`). */
   @Column({ type: 'text' })
   document: string;
 
+  /** SHA-256 of the bytes offered for signing (the PDF; the text for a legacy row). */
   @Column({ type: 'varchar', length: 64 })
   documentSha256: string;
+
+  /** The PDF offered for signing, in the storage; null — a legacy text row (`document` is the signed text). */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  documentKey: string | null;
 
   @Column({ type: 'varchar', length: 12, default: 'PENDING' })
   status: SignupStatus;
