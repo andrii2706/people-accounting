@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { type EntityManager, In, IsNull, LessThan, Not, type Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
 import { loadEnv } from '../config/env.js';
+import { documentFileType } from '../documents/utils/signed-document.utils.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import { MailService } from '../notifications/mail.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
@@ -188,14 +189,15 @@ export class ContractMailService {
   async download(signatureId: string, by: AuthUser): Promise<{ buffer: Buffer; filename: string }> {
     const signature = await this.signed(signatureId);
     const entity = await this.entities.findOneBy({ id: signature.legalEntityId });
-    const names = contractFileNames(entity?.edrpou ?? '', signature.termsVersion);
+    const { ext } = documentFileType(signature.signatureKey ?? '');
+    const names = contractFileNames(entity?.edrpou ?? '', signature.termsVersion, ext);
     const [document, p7s] = await this.files(signature);
     const zip = new JSZip();
     zip.file(names.document, document);
     zip.file(names.signature, p7s);
     const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
     await this.audit.log('offer-signature', signatureId, 'EXPORT', {}, by);
-    return { buffer, filename: names.document.replace(/\.txt$/, '.zip') };
+    return { buffer, filename: `${names.base}.zip` };
   }
 
   /** /vendor → «Підписки й рахунки»: the latest signed offer of every legal entity and its latest letter. */
@@ -263,7 +265,8 @@ export class ContractMailService {
     const entity = await this.entities.findOneBy({ id: signature.legalEntityId });
     if (!entity) throw Object.assign(new Error('legal entity not found'), { name: 'NoLegalEntity' });
     const [document, p7s] = await this.files(signature);
-    const names = contractFileNames(entity.edrpou, signature.termsVersion);
+    const type = documentFileType(signature.signatureKey ?? '');
+    const names = contractFileNames(entity.edrpou, signature.termsVersion, type.ext);
     return {
       ...contractLetter({
         legalEntityId: entity.id,
@@ -275,12 +278,14 @@ export class ContractMailService {
         signerIssuer: signature.signerIssuer,
         kepLevel: signature.kepLevel,
         appUrl: this.env.appUrl,
+        documentId: signature.id,
+        ext: type.ext,
       }),
-      files: contractAttachments(names, document, p7s),
+      files: contractAttachments(names, document, p7s, type.mime),
     };
   }
 
-  /** The stored document and its signature (`offers/<entity>/<id>.txt` and `.txt.p7s`), byte for byte. */
+  /** The stored document and its signature (`offers/<entity>/<id>.pdf` and `.pdf.p7s`; `.txt` before), byte for byte. */
   private async files(signature: Pick<OfferSignature, 'signatureKey'>): Promise<[Buffer, Buffer]> {
     const key = signature.signatureKey ?? '';
     if (!key.endsWith('.p7s')) throw Object.assign(new Error('no signature key'), { name: 'NoSignatureFile' });

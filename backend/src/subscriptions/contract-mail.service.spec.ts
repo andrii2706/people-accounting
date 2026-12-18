@@ -30,9 +30,13 @@ const outbox = () => w.db.getRepository<ContractMailOutbox>(ContractMailOutbox);
 const signatures = () => w.db.getRepository<OfferSignature>(OfferSignature);
 
 /** A signed offer of legal entity le1 with its files in the storage. */
-function signed(id = 'a0000000-0000-4000-8000-000000000001', at = new Date('2026-12-15T12:05:00Z')) {
-  const key = `offers/le1/${id}.txt.p7s`;
-  files.set(`offers/le1/${id}.txt`, DOCUMENT);
+function signed(
+  id = 'a0000000-0000-4000-8000-000000000001',
+  at = new Date('2026-12-15T12:05:00Z'),
+  ext: '.txt' | '.pdf' = '.txt',
+) {
+  const key = `offers/le1/${id}${ext}.p7s`;
+  files.set(`offers/le1/${id}${ext}`, DOCUMENT);
   files.set(key, P7S);
   return signatures().seed({
     id,
@@ -90,6 +94,43 @@ beforeEach(() => {
   };
 });
 
+describe('ContractMailService: the attachments follow the stored document', () => {
+  it('PDF offer is mailed as .pdf + .pdf.p7s with application/pdf, byte for byte', async () => {
+    const s = signed(undefined, undefined, '.pdf');
+    const id = (await queued(s))!;
+    expect(await service.deliver(id)).toBe('SENT');
+    const [, , text, attachments] = mail.send.mock.calls[0] as [string[], string, string, MailAttachment[]];
+    expect(attachments.map((a) => [a.filename, a.contentType])).toEqual([
+      ['oferta-12345678-2026-11.pdf', 'application/pdf'],
+      ['oferta-12345678-2026-11.pdf.p7s', 'application/pkcs7-signature'],
+    ]);
+    expect(attachments[0].content.equals(DOCUMENT)).toBe(true);
+    expect(attachments[1].content.equals(P7S)).toBe(true);
+    expect(text).toContain('(.pdf)');
+    expect(text).toContain(`Номер документа: ${s.id}`);
+  });
+
+  it('legacy .txt keeps its names and type', async () => {
+    const id = (await queued(signed()))!;
+    await service.deliver(id);
+    const [, , text, attachments] = mail.send.mock.calls[0] as [string[], string, string, MailAttachment[]];
+    expect(attachments.map((a) => [a.filename, a.contentType])).toEqual([
+      ['oferta-12345678-2026-11.txt', 'text/plain; charset=utf-8'],
+      ['oferta-12345678-2026-11.txt.p7s', 'application/pkcs7-signature'],
+    ]);
+    expect(text).toContain('(.txt)');
+  });
+
+  it('«Завантажити договір» of a PDF offer: oferta-….zip with the .pdf and its .pdf.p7s', async () => {
+    const s = signed(undefined, undefined, '.pdf');
+    const { buffer, filename } = await service.download(s.id, VENDOR as AuthUser);
+    expect(filename).toBe('oferta-12345678-2026-11.zip');
+    const zip = await JSZip.loadAsync(buffer);
+    expect((await zip.file('oferta-12345678-2026-11.pdf')!.async('nodebuffer')).equals(DOCUMENT)).toBe(true);
+    expect((await zip.file('oferta-12345678-2026-11.pdf.p7s')!.async('nodebuffer')).equals(P7S)).toBe(true);
+  });
+});
+
 describe('ContractMailService', () => {
   it('черга: один автоматичний лист на підпис, повторно — нічого', async () => {
     const s = signed();
@@ -111,7 +152,7 @@ describe('ContractMailService', () => {
     expect(text).toContain('15.12.2026, 14:05 (за Києвом)');
     expect(text).toContain('https://app.example.com/vendor/subscriptions?entity=le1');
     expect(text).not.toContain('12******90');
-    expect(text).not.toMatch(/РНОКПП|ДРФО|\d{10}/);
+    expect(text).not.toMatch(/РНОКПП|ДРФО|(?<![\w-])\d{10}(?![\w-])/);
     expect(attachments.map((a) => a.filename)).toEqual([
       'oferta-12345678-2026-11.txt',
       'oferta-12345678-2026-11.txt.p7s',

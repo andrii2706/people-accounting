@@ -26,6 +26,7 @@ import { base32Decode, hotp, totpStep } from '../src/auth/utils/totp.utils.js';
 import { MFA_RECOVERY_CODES } from '../src/common/constants/auth.constants.js';
 import { passwordProblems } from '../src/common/utils/password-policy.utils.js';
 import { loadEnv } from '../src/config/env.js';
+import { documentFileType } from '../src/documents/utils/signed-document.utils.js';
 import { buildDataSourceOptions } from '../src/database/data-source.js';
 import type { AuthUser } from '../src/shared/interfaces/auth.interface.js';
 import type { KepLevel } from '../src/shared/interfaces/kep.interface.js';
@@ -501,9 +502,10 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
       signerIssuer: string;
       kepLevel: KepLevel | null;
       termsVersion: string;
+      signatureKey: string;
     }>(
       ctx.db,
-      `SELECT "signedAt", "signerName", "signerIssuer", "kepLevel", "termsVersion" FROM "offer_signatures" WHERE "id" = $1`,
+      `SELECT "signedAt", "signerName", "signerIssuer", "kepLevel", "termsVersion", "signatureKey" FROM "offer_signatures" WHERE "id" = $1`,
       [offer.id],
     );
     check(signed?.signedAt, 'підпис оферти не записано');
@@ -517,6 +519,8 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
       signerIssuer: signed.signerIssuer,
       kepLevel: signed.kepLevel,
       appUrl: loadEnv().appUrl,
+      documentId: offer.id,
+      ext: documentFileType(signed.signatureKey).ext,
     });
     const body = `${letter.subject}\n${letter.text}`;
     check(!CONTRACT_LETTER_FORBIDDEN.test(body), 'у листі службовий текст (коментар / опис / чек-лист)');

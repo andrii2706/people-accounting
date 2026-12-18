@@ -1,4 +1,4 @@
-import { P7S_MIME, TEXT_MIME } from '../../common/constants/mime.constants.js';
+import { P7S_MIME } from '../../common/constants/mime.constants.js';
 import { PATTERN } from '../../military/employee-rules.js';
 import type { KepLevel } from '../../shared/interfaces/kep.interface.js';
 import type { MailAttachment } from '../../shared/interfaces/mail.interface.js';
@@ -15,6 +15,10 @@ export interface ContractLetterInput {
   signerIssuer: string;
   kepLevel: KepLevel | null;
   appUrl: string;
+  /** The id of the signed document (the offer signature). */
+  documentId: string;
+  /** The stored document's extension: `.pdf`, or `.txt` for one signed before PDF. */
+  ext: '.pdf' | '.txt';
 }
 
 const KYIV_DATE_TIME = new Intl.DateTimeFormat('uk-UA', {
@@ -50,10 +54,13 @@ export function validContractsEmails(value: string): boolean {
   return list.length <= CONTRACT_MAIL_MAX_ADDRESSES && list.every((x) => PATTERN.email.test(x));
 }
 
-/** The file names of the signed document and its signature: `oferta-<ЄДРПОУ>-<version>.txt(.p7s)`. */
-export function contractFileNames(edrpou: string, termsVersion: string) {
+/**
+ * The file names of the signed document and its signature: `oferta-<ЄДРПОУ>-<version><ext>(.p7s)` — the extension
+ * of the stored document (`.pdf`; `.txt` for one signed before PDF).
+ */
+export function contractFileNames(edrpou: string, termsVersion: string, ext: '.pdf' | '.txt') {
   const base = `oferta-${edrpou}-${termsVersion}`.replace(/[\\/:*?"<>|\s]/g, '-');
-  return { document: `${base}.txt`, signature: `${base}.txt.p7s` };
+  return { base, document: `${base}${ext}`, signature: `${base}${ext}.p7s` };
 }
 
 /** The attachments, byte for byte as stored: the document and its detached KEP signature. */
@@ -61,9 +68,10 @@ export function contractAttachments(
   names: ReturnType<typeof contractFileNames>,
   document: Buffer,
   signature: Buffer,
+  mime: string,
 ): MailAttachment[] {
   return [
-    { filename: names.document, content: document, contentType: TEXT_MIME },
+    { filename: names.document, content: document, contentType: mime },
     { filename: names.signature, content: signature, contentType: P7S_MIME },
   ];
 }
@@ -79,13 +87,14 @@ export function contractLetter(input: ContractLetterInput): { subject: string; t
       `ЄДРПОУ: ${input.edrpou}`,
       `Редакція оферти: ${input.termsVersion}`,
       `Підписано: ${kyivDateTime(input.signedAt)}`,
+      `Номер документа: ${input.documentId}`,
       '',
       `Підписувач (за сертифікатом): ${input.signerName}`,
       `Надавач (КНЕДП): ${input.signerIssuer || 'не вказано'}`,
       `Рівень підпису: ${level}`,
       'Результат перевірки: Підпис дійсний',
       '',
-      'У вкладенні — підписаний документ (.txt) і підпис до нього (.p7s). Підпис можна перевірити ще раз на',
+      `У вкладенні — підписаний документ (${input.ext}) і підпис до нього (.p7s). Підпис можна перевірити ще раз на`,
       'https://czo.gov.ua/verify — завантажте обидва файли.',
       '',
       `Юрособа в кабінеті постачальника: ${input.appUrl}/vendor/subscriptions?entity=${input.legalEntityId}`,
