@@ -3,8 +3,9 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, type Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
-import { P7S_MIME, PDF_MIME } from '../common/constants/mime.constants.js';
+import { PDF_MIME } from '../common/constants/mime.constants.js';
 import { sha256 } from '../common/utils/hash.utils.js';
+import { keepSignature } from '../documents/utils/signed-document.utils.js';
 import { KepVerifierService } from '../kep/kep-verifier.service.js';
 import { matchesSignatureName } from '../kep/utils/person-name.utils.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
@@ -107,8 +108,7 @@ export class ServiceContractService {
     const check = await this.kep.verify(await this.storage.get(contract.documentKey), file.buffer);
     if (party === 'customer') await this.heads.assertHead(entity, check.signer, 'Договір');
     else await this.assertVendorSigner(check);
-    const key = `contracts/${entity.id}/${contract.id}.${party}.p7s`;
-    await this.storage.put(key, check.der, P7S_MIME);
+    const key = await keepSignature(this.storage, `contracts/${entity.id}/${contract.id}.${party}`, check.der);
     const marked = await this.contracts.update(
       { id, [field]: IsNull() },
       { [field]: key, ...this.signer(party, check) },

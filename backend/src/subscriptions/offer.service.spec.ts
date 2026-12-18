@@ -118,6 +118,15 @@ describe('OfferService', () => {
     });
   });
 
+  it('a signing that failed after its .p7s was stored can be signed again', async () => {
+    const doc = await service.document(DIRECTOR);
+    // an earlier try wrote its .p7s, then its database update failed
+    files.set(`offers/le1/${doc.id}.pdf.p7s`, Buffer.from('earlier'));
+    const st = await service.sign(DIRECTOR, doc.id, Buffer.from('sig').toString('base64'));
+    expect(st.signed).toBe(true);
+    expect(rows().rows[0].signatureKey).toMatch(/^offers\/le1\/[0-9a-f-]+\.pdf\.[0-9a-f]{12}\.p7s$/);
+  });
+
   it('документ → підпис керівника → підписано, доказ збережено, у журналі OFFER_SIGNED', async () => {
     const doc = await service.document(DIRECTOR);
     expect(rows().rows[0].document).toContain('Оферта');

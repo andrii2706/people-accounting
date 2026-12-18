@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { type EntityManager, In, IsNull, LessThan, Not, type Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
 import { loadEnv } from '../config/env.js';
-import { documentFileType } from '../documents/utils/signed-document.utils.js';
+import { documentFileType, signedDocumentKey } from '../documents/utils/signed-document.utils.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import { MailService } from '../notifications/mail.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
@@ -375,7 +375,7 @@ export class ContractMailService {
         signerName: s.signerName,
         signerIssuer: s.signerIssuer,
         kepLevel: s.kepLevel,
-        documentKey: s.signatureKey.replace(/\.p7s$/, ''),
+        documentKey: signedDocumentKey(s.signatureKey),
         signatureKeys: [s.signatureKey],
       };
     }
@@ -391,7 +391,7 @@ export class ContractMailService {
         signerName: r.signerName,
         signerIssuer: r.signerIssuer,
         kepLevel: r.kepLevel,
-        documentKey: r.signatureKey.replace(/\.p7s$/, ''),
+        documentKey: signedDocumentKey(r.signatureKey),
         signatureKeys: [r.signatureKey],
       };
     }

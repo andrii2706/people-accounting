@@ -6,7 +6,7 @@ import { P7S_MIME, PDF_MIME, TEXT_MIME } from '../common/constants/mime.constant
 import { sha256 } from '../common/utils/hash.utils.js';
 import { loadEnv } from '../config/env.js';
 import { documentText, renderPdf } from '../documents/utils/pdf-document.utils.js';
-import { documentFileType, signedBytes } from '../documents/utils/signed-document.utils.js';
+import { documentFileType, keepSignature, putOnce, signedBytes } from '../documents/utils/signed-document.utils.js';
 import { KepVerifierService } from '../kep/kep-verifier.service.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
@@ -182,15 +182,10 @@ export class OfferService {
    * A legacy text row keeps both as text, as before.
    */
   private async keepProof(entity: LegalEntity, row: OfferSignature, der: Buffer): Promise<string> {
-    if (row.documentKey) {
-      const key = `${row.documentKey}.p7s`;
-      await this.storage.put(key, der, P7S_MIME);
-      return key;
-    }
-    const base = `offers/${entity.id}/${row.id}`;
-    await this.storage.put(`${base}.txt`, Buffer.from(row.document, 'utf8'), TEXT_MIME);
-    await this.storage.put(`${base}.txt.p7s`, der, P7S_MIME);
-    return `${base}.txt.p7s`;
+    if (row.documentKey) return keepSignature(this.storage, row.documentKey, der);
+    const text = `offers/${entity.id}/${row.id}.txt`;
+    await putOnce(this.storage, text, Buffer.from(row.document, 'utf8'), TEXT_MIME);
+    return keepSignature(this.storage, text, der);
   }
 
   private async managed(user: AuthUser): Promise<LegalEntity> {

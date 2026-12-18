@@ -16,7 +16,7 @@ import { P7S_MIME, PDF_MIME, TEXT_MIME } from '../common/constants/mime.constant
 import { sha256 } from '../common/utils/hash.utils.js';
 import { loadEnv } from '../config/env.js';
 import { documentText, renderPdf } from '../documents/utils/pdf-document.utils.js';
-import { signedBytes } from '../documents/utils/signed-document.utils.js';
+import { keepSignature, putOnce, signedBytes } from '../documents/utils/signed-document.utils.js';
 import { KepVerifierService } from '../kep/kep-verifier.service.js';
 import { samePerson } from '../kep/utils/person-name.utils.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
@@ -279,15 +279,10 @@ export class SignupService {
    * storage since step 1: only its .p7s is added. A legacy text row keeps both as text, as before.
    */
   private async keepProof(request: SignupRequest, check: KepCheck) {
-    if (request.documentKey) {
-      const key = `${request.documentKey}.p7s`;
-      await this.storage.put(key, check.der, P7S_MIME);
-      return key;
-    }
-    const base = `signups/${request.id}`;
-    await this.storage.put(`${base}/statement.txt`, Buffer.from(request.document, 'utf8'), TEXT_MIME);
-    await this.storage.put(`${base}/statement.txt.p7s`, check.der, P7S_MIME);
-    return `${base}/statement.txt.p7s`;
+    if (request.documentKey) return keepSignature(this.storage, request.documentKey, check.der);
+    const text = `signups/${request.id}/statement.txt`;
+    await putOnce(this.storage, text, Buffer.from(request.document, 'utf8'), TEXT_MIME);
+    return keepSignature(this.storage, text, check.der);
   }
 
   private signerFields(check: KepCheck | null, company: RegistryCompany | null) {

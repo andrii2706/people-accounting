@@ -202,6 +202,14 @@ describe('ServiceContractService', () => {
     expect(attachments[2].content.equals(VENDOR_P7S)).toBe(true);
   });
 
+  it('a signature that failed after its .p7s was stored can be added again', async () => {
+    const { id } = await service.create(DTO, file(PDF, 'dohovir.pdf'), VENDOR);
+    files.set(`contracts/le1/${id}.customer.p7s`, Buffer.from('earlier'));
+    const view = await service.addSignature(id, 'customer', file(CUSTOMER_P7S, 'c.p7s'), VENDOR);
+    expect(view.customerSigned).toBe(true);
+    expect(contracts().rows[0].customerSignatureKey).toMatch(/\.customer\.[0-9a-f]{12}\.p7s$/);
+  });
+
   it('the same party twice → 409', async () => {
     const { id } = await service.create(DTO, file(PDF, 'dohovir.pdf'), VENDOR);
     await service.addSignature(id, 'customer', file(CUSTOMER_P7S, 'c.p7s'), VENDOR);

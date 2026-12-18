@@ -315,6 +315,16 @@ describe('SignupService: заява — PDF, підписують збереже
 });
 
 describe('SignupService: the signed statement goes to the vendor', () => {
+  it('a signing that failed after its .p7s was stored can be signed again', async () => {
+    const st = await statement();
+    files.set(`signups/${st.id}/statement.pdf.p7s`, Buffer.from('earlier'));
+    await service.sign(st.id, Buffer.from('sig').toString('base64'));
+    expect(requests().rows[0].status).toBe('APPROVED');
+    expect(requests().rows[0].signatureKey).toMatch(/statement\.pdf\.[0-9a-f]{12}\.p7s$/);
+    await settle();
+    expect(letters()[0].status).toBe('SENT');
+  });
+
   it('approved → exactly one SIGNUP letter for the new legal entity, queued in the approving transaction', async () => {
     const st = await statement();
     const before = w.db.transactions;
