@@ -8,6 +8,7 @@ import type {
   BankTxView,
   BillingSettingsView,
   InvoiceView,
+  ContractMailKind,
   VendorContractRow,
   VendorContractsView,
   VendorEntityRow,
@@ -107,21 +108,21 @@ export class VendorBillingService {
     );
   }
 
-  /** The signed offers of the legal entities and their letters to the vendor. */
+  /** The signed documents of the legal entities and their letters to the vendor. */
   contracts() {
     return this.http.get<VendorContractsView>('api/billing/contracts');
   }
 
-  /** «Надіслати ще раз»: a new letter with the signed contract (an earlier one stays in the history). */
-  resendContract(signatureId: string) {
+  /** «Надіслати ще раз»: a new letter with the signed document (an earlier one stays in the history). */
+  resendContract(kind: ContractMailKind, id: string) {
     return firstValueFrom(
-      this.http.post<VendorContractRow>(`api/billing/contracts/${signatureId}/resend`, {}),
+      this.http.post<VendorContractRow>(`api/billing/contracts/${kind}/${id}/resend`, {}),
     );
   }
 
-  /** The .zip with the signed document and its signature (.p7s). */
-  contractUrl(signatureId: string) {
-    return `api/billing/contracts/${signatureId}/download`;
+  /** The .zip with the signed document and its signature(s) (.p7s). */
+  contractUrl(kind: ContractMailKind, id: string) {
+    return `api/billing/contracts/${kind}/${id}/download`;
   }
 
   invoiceUrl(id: string) {

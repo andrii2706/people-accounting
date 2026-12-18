@@ -295,18 +295,40 @@ describe('ContractMailService', () => {
     const view = await service.view();
     expect(view).toMatchObject({ noRecipients: false, mailConfigured: true, failed: 0, pending: 0 });
     expect(view.rows.find((r) => r.legalEntityId === 'le1')).toMatchObject({
+      kind: 'OFFER',
       edrpou: '12345678',
-      termsVersion: '2026-11',
+      label: '2026-11',
       signerName: 'Вигаданий Директор Тестович',
       mail: { status: 'SENT', attempts: 1 },
     });
-    expect(view.rows.find((r) => r.legalEntityId === 'le2')).toMatchObject({ signatureId: null, mail: null });
+    expect(view.rows.find((r) => r.legalEntityId === 'le2')).toMatchObject({
+      kind: 'OFFER',
+      sourceId: null,
+      mail: null,
+    });
+  });
+
+  it('view lists the sign-up statement next to the offer, a row per document', async () => {
+    const s = signed();
+    const r = approvedSignup();
+    await queued(s);
+    await service.enqueue('SIGNUP', r.id);
+    mail.configured = false;
+    const view = await service.view();
+    const le1 = view.rows.filter((row) => row.legalEntityId === 'le1');
+    expect(le1.map((row) => [row.kind, row.sourceId])).toEqual([
+      ['SIGNUP', r.id],
+      ['OFFER', s.id],
+    ]);
+    expect(le1.every((row) => row.mail?.status === 'PENDING')).toBe(true);
+    expect(view).toMatchObject({ mailConfigured: false, pending: 2 });
   });
 
   it('«Надіслати ще раз»: новий лист, попередній SENT лишається в історії, запис у журналі', async () => {
     const s = signed();
     await service.deliver((await queued(s))!);
     const row = await service.resend('OFFER', s.id, VENDOR as AuthUser);
+    expect(row).toMatchObject({ kind: 'OFFER', sourceId: s.id });
     expect(outbox().rows).toHaveLength(2);
     expect(outbox().rows.map((r) => r.status)).toEqual(['SENT', 'SENT']);
     expect(outbox().rows[1].requestedById).toBe(VENDOR.id);
@@ -441,5 +463,18 @@ describe('ContractMailService: every kind of signed document', () => {
     expect(filename).toBe('zayava-reiestratsiia-12345678.zip');
     const zip = await JSZip.loadAsync(buffer);
     expect((await zip.file('zayava-reiestratsiia-12345678.pdf.p7s')!.async('nodebuffer')).equals(P7S)).toBe(true);
+  });
+});
+
+describe('VendorBillingController: contracts by kind', () => {
+  it('download and resend take the kind and the id from the route', async () => {
+    const r = approvedSignup();
+    // only the route handlers are under test: a bare instance carrying the real service
+    const controller = Object.create(VendorBillingController.prototype) as VendorBillingController;
+    Object.assign(controller, { contractMail: service });
+    const row = await controller.resendContract('SIGNUP', r.id, VENDOR as AuthUser);
+    expect(row).toMatchObject({ kind: 'SIGNUP', sourceId: r.id });
+    const file = await controller.downloadContract('SIGNUP', r.id, VENDOR as AuthUser);
+    expect(file.getHeaders().disposition).toContain('zayava-reiestratsiia-12345678.zip');
   });
 });

@@ -7,6 +7,7 @@ import {
   HttpCode,
   NotFoundException,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
   Post,
   Put,
@@ -21,10 +22,11 @@ import { ApiTags } from '@nestjs/swagger';
 import { AllowVendor, CurrentUser, Public, Roles } from '../common/decorators/auth.decorators.js';
 import { loadEnv } from '../config/env.js';
 import { BankService } from './bank/bank.service.js';
-import { STATEMENT_MAX_BYTES } from './subscriptions.constants.js';
+import { CONTRACT_MAIL_KIND, STATEMENT_MAX_BYTES } from './subscriptions.constants.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import type {
   BillingSettingsView,
+  ContractMailKind,
   InvoiceView,
   VendorContractRow,
   VendorContractsView,
@@ -81,31 +83,33 @@ export class VendorBillingController {
     return row;
   }
 
-  // ── signed offers: the letter with the contract to the vendor ────────────────────────────────────────────────
+  // ── signed documents (sign-up statements, offers, service contracts): the letters to the vendor ─────────────
 
   @Get('contracts')
   contracts(): Promise<VendorContractsView> {
     return this.contractMail.view();
   }
 
-  /** The signed document and its signature (.zip), byte for byte as stored. */
-  @Get('contracts/:signatureId/download')
+  /** The signed document and its signature(s) (.zip), byte for byte as stored. */
+  @Get('contracts/:kind/:id/download')
   async downloadContract(
-    @Param('signatureId', ParseUUIDPipe) signatureId: string,
+    @Param('kind', new ParseEnumPipe(CONTRACT_MAIL_KIND)) kind: ContractMailKind,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,
   ): Promise<StreamableFile> {
-    const { buffer, filename } = await this.contractMail.download('OFFER', signatureId, user);
+    const { buffer, filename } = await this.contractMail.download(kind, id, user);
     return attachmentFile(buffer, filename, ZIP_MIME);
   }
 
   /** «Надіслати ще раз»: a new letter (an earlier SENT stays in the history), audited. */
-  @Post('contracts/:signatureId/resend')
+  @Post('contracts/:kind/:id/resend')
   @HttpCode(200)
   resendContract(
-    @Param('signatureId', ParseUUIDPipe) signatureId: string,
+    @Param('kind', new ParseEnumPipe(CONTRACT_MAIL_KIND)) kind: ContractMailKind,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,
   ): Promise<VendorContractRow> {
-    return this.contractMail.resend('OFFER', signatureId, user);
+    return this.contractMail.resend(kind, id, user);
   }
 
   @Post('invoices/:id/send')

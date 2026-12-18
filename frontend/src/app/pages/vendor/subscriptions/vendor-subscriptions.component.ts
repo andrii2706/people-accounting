@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { RouterLink } from '@angular/router';
 import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import {
+  CONTRACT_KIND_LABELS,
   CONTRACT_MAIL_LABELS,
   CONTRACT_MAIL_MAX_ATTEMPTS,
   CONTRACT_MAIL_TONES,
+  CONTRACT_ZIP_PREFIX,
   INVOICE_STATUS_LABELS,
   PLAN_LABELS,
   SUBSCRIPTION_STATE_LABELS,
@@ -88,6 +90,7 @@ export class VendorSubscriptionsComponent {
   protected readonly entityToBill = signal('');
 
   protected readonly contracts = computed(() => this.data().contracts);
+  protected readonly kindLabels = CONTRACT_KIND_LABELS;
   protected readonly mailLabels = CONTRACT_MAIL_LABELS;
   protected readonly mailTones = CONTRACT_MAIL_TONES;
   protected readonly maxAttempts = CONTRACT_MAIL_MAX_ATTEMPTS;
@@ -292,24 +295,27 @@ export class VendorSubscriptionsComponent {
   // ── signed contracts ─────────────────────────────────────────────────────────────────────────────────────────
 
   protected contractUrl(row: VendorContractRow) {
-    return row.signatureId ? this.service.contractUrl(row.signatureId) : '';
+    return row.sourceId ? this.service.contractUrl(row.kind, row.sourceId) : '';
   }
 
   /** The .zip with the signed document and its .p7s, as stored. */
   protected downloadContract(row: VendorContractRow) {
-    if (!row.signatureId) return;
-    void this.files.download(this.contractUrl(row), `oferta-${row.edrpou}.zip`);
+    if (!row.sourceId) return;
+    void this.files.download(
+      this.contractUrl(row),
+      `${CONTRACT_ZIP_PREFIX[row.kind]}-${row.edrpou}.zip`,
+    );
   }
 
-  /** A new letter with the contract; the earlier one stays in the history. */
+  /** A new letter with the document; the earlier one stays in the history. */
   protected resendContract(row: VendorContractRow) {
-    const id = row.signatureId;
+    const id = row.sourceId;
     if (!id) return;
     void this.run(
-      () => this.service.resendContract(id),
+      () => this.service.resendContract(row.kind, id),
       (r) =>
         r.mail?.status === 'SENT'
-          ? `${row.entityName}: договір надіслано на пошту`
+          ? `${row.entityName}: документ надіслано на пошту`
           : `${row.entityName}: лист у черзі — піде, щойно запрацює пошта`,
     );
   }

@@ -211,7 +211,7 @@ export class ContractMailService {
     await this.audit.log(CONTRACT_MAIL_AUDIT_ENTITY[kind], sourceId, 'SEND', { contractMail: [null, 'RESEND'] }, by);
     await this.deliverSoon(id);
     const view = await this.view();
-    return view.rows.find((r) => r.legalEntityId === source.legalEntityId)!;
+    return view.rows.find((r) => r.kind === kind && r.sourceId === sourceId)!;
   }
 
   /** «Завантажити»: a .zip with the signed document and its signature(s), as stored. Audited. */
@@ -232,51 +232,65 @@ export class ContractMailService {
     return { buffer, filename: `${names.base}.zip` };
   }
 
-  /** /vendor → «Підписки й рахунки»: the latest signed offer of every legal entity and its latest letter. */
+  /**
+   * /vendor → «Підписки й рахунки» → «Підписані документи»: per legal entity its approved sign-up statement(s), the
+   * latest signed offer, and the latest letter of each; an entity with no signed offer gets an empty OFFER row.
+   */
   async view(): Promise<VendorContractsView> {
-    const [entities, signed, to] = await Promise.all([
+    const [entities, offers, signups, to] = await Promise.all([
       this.entities.find({ select: { id: true, shortName: true, fullName: true, edrpou: true } }),
       this.signatures.find({ where: { status: 'SIGNED' }, select: SIGNATURE_COLUMNS, order: { signedAt: 'DESC' } }),
+      this.signups.find({ where: { status: 'APPROVED', legalEntityId: Not(IsNull()) }, select: SIGNUP_COLUMNS }),
       this.recipients(),
     ]);
-    const latest = new Map<string, OfferSignature>();
-    for (const s of signed) if (!latest.has(s.legalEntityId)) latest.set(s.legalEntityId, s);
-    const ids = [...latest.values()].map((s) => s.id);
+    const latestOffer = new Map<string, OfferSignature>();
+    for (const o of offers) if (!latestOffer.has(o.legalEntityId)) latestOffer.set(o.legalEntityId, o);
+    const ids = [...latestOffer.values(), ...signups].map((d) => d.id);
     const letters = ids.length
-      ? await this.outbox.find({ where: { kind: 'OFFER', sourceId: In(ids) }, order: { createdAt: 'DESC' } })
+      ? await this.outbox.find({ where: { sourceId: In(ids) }, order: { createdAt: 'DESC' } })
       : [];
     const mailOf = new Map<string, VendorContractMail>();
     for (const l of letters) {
-      if (mailOf.has(l.sourceId)) continue;
-      mailOf.set(l.sourceId, {
-        status: l.status,
-        attempts: l.attempts,
-        sentAt: l.sentAt,
-        lastError: l.lastError,
-      });
+      const key = `${l.kind}:${l.sourceId}`;
+      if (mailOf.has(key)) continue;
+      mailOf.set(key, { status: l.status, attempts: l.attempts, sentAt: l.sentAt, lastError: l.lastError });
     }
-    const rows: VendorContractRow[] = entities
-      .map((e) => {
-        const s = latest.get(e.id);
-        return {
-          legalEntityId: e.id,
-          entityName: e.shortName || e.fullName,
-          edrpou: e.edrpou,
-          signatureId: s?.id ?? null,
-          termsVersion: s?.termsVersion ?? '',
-          signedAt: s?.signedAt ?? null,
-          signerName: s?.signerName ?? '',
-          mail: s ? (mailOf.get(s.id) ?? null) : null,
-        };
-      })
-      .sort((a, b) => a.entityName.localeCompare(b.entityName, 'uk'));
+    const mail = (kind: ContractMailKind, id: string) => mailOf.get(`${kind}:${id}`) ?? null;
+    const rows: VendorContractRow[] = [...entities]
+      .sort((x, y) => (x.shortName || x.fullName).localeCompare(y.shortName || y.fullName, 'uk'))
+      .flatMap((e) => {
+        const base = { legalEntityId: e.id, entityName: e.shortName || e.fullName, edrpou: e.edrpou };
+        const offer = latestOffer.get(e.id);
+        return [
+          ...signups
+            .filter((r) => r.legalEntityId === e.id)
+            .map((r) => ({
+              ...base,
+              kind: 'SIGNUP' as const,
+              sourceId: r.id,
+              label: '',
+              signedAt: r.completedAt,
+              signerName: r.signerName,
+              mail: mail('SIGNUP', r.id),
+            })),
+          {
+            ...base,
+            kind: 'OFFER' as const,
+            sourceId: offer?.id ?? null,
+            label: offer?.termsVersion ?? '',
+            signedAt: offer?.signedAt ?? null,
+            signerName: offer?.signerName ?? '',
+            mail: offer ? mail('OFFER', offer.id) : null,
+          },
+        ];
+      });
     const statuses = rows.map((r) => r.mail?.status);
     return {
       rows,
       noRecipients: to.length === 0,
       mailConfigured: this.mail.configured,
-      failed: statuses.filter((s) => s === 'FAILED').length,
-      pending: statuses.filter((s) => s === 'PENDING').length,
+      failed: statuses.filter((st) => st === 'FAILED').length,
+      pending: statuses.filter((st) => st === 'PENDING').length,
     };
   }
 

@@ -223,17 +223,22 @@ export interface ContractSource {
   signatureKeys: string[];
 }
 
-/** /vendor → «Підписки й рахунки»: the signed offer of one legal entity and its letter to the vendor. */
+/**
+ * /vendor → «Підписки й рахунки» → «Підписані документи»: one signed document of a legal entity and its letter to
+ * the vendor. A legal entity with no signed offer and no service contract has one OFFER row with `sourceId` null.
+ */
 export interface VendorContractRow {
+  kind: ContractMailKind;
+  /** The document (the offer signature, the sign-up request, the service contract); null — the offer not signed yet. */
+  sourceId: string | null;
   legalEntityId: string;
   entityName: string;
   edrpou: string;
-  /** The latest signed offer; null — not signed yet. */
-  signatureId: string | null;
-  termsVersion: string;
+  /** OFFER: the version · SIGNUP: '' · CONTRACT: the number. */
+  label: string;
   signedAt: Date | null;
   signerName: string;
-  /** The latest letter of that signature; null — none queued. */
+  /** The latest letter of that document; null — none queued. */
   mail: VendorContractMail | null;
 }
 

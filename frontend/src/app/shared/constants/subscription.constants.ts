@@ -5,6 +5,7 @@ import type {
   UserRole,
 } from '../interfaces/auth.interface';
 import type {
+  ContractMailKind,
   ContractMailStatus,
   InvoiceStatus,
   PaymentStatus,
@@ -123,7 +124,21 @@ export const BANK_AUTO_TEXT =
 export const BANK_MANUAL_TEXT =
   'Доступ продовжується після надходження коштів — постачальник позначає оплату, зазвичай протягом робочого дня.';
 
-/** The letter with a signed contract to the vendor («Підписки й рахунки» → «Підписані договори»). */
+/** «Підписки й рахунки» → «Підписані документи» → «Тип». */
+export const CONTRACT_KIND_LABELS: Record<ContractMailKind, string> = {
+  SIGNUP: 'Заява про реєстрацію',
+  OFFER: 'Акцепт оферти',
+  CONTRACT: 'Договір про надання послуг',
+};
+
+/** The fallback name of the .zip (the server's Content-Disposition names it the same way). */
+export const CONTRACT_ZIP_PREFIX: Record<ContractMailKind, string> = {
+  SIGNUP: 'zayava-reiestratsiia',
+  OFFER: 'oferta',
+  CONTRACT: 'dohovir',
+};
+
+/** The letter with a signed document to the vendor («Підписки й рахунки» → «Підписані документи»). */
 export const CONTRACT_MAIL_LABELS: Record<ContractMailStatus, string> = {
   SENT: 'Надіслано на пошту',
   PENDING: 'Очікує надсилання',
