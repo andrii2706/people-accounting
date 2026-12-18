@@ -8,14 +8,12 @@ import { loadEnv } from '../config/env.js';
 import { documentText, renderPdf } from '../documents/utils/pdf-document.utils.js';
 import { documentFileType, signedBytes } from '../documents/utils/signed-document.utils.js';
 import { KepVerifierService } from '../kep/kep-verifier.service.js';
-import { matchesSignatureName, samePerson } from '../kep/utils/person-name.utils.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
-import { LegalEntitiesService } from '../legal-entities/legal-entities.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
-import type { KepSigner } from '../shared/interfaces/kep.interface.js';
 import type { OfferDocument, OfferStatus } from '../shared/interfaces/subscription.interface.js';
 import { StorageService } from '../storage/storage.service.js';
 import { ContractMailService } from './contract-mail.service.js';
+import { HeadSignerService } from './head-signer.service.js';
 import { OfferGateService } from './offer-gate.service.js';
 import { OfferSignature } from './offer-signature.entity.js';
 import { SUBSCRIPTION_MANAGERS } from './subscriptions.constants.js';
@@ -37,7 +35,7 @@ export class OfferService {
     @InjectRepository(OfferSignature) private readonly signatures: Repository<OfferSignature>,
     @InjectRepository(LegalEntity) private readonly entities: Repository<LegalEntity>,
     private readonly subscriptions: SubscriptionsService,
-    private readonly legalEntities: LegalEntitiesService,
+    private readonly heads: HeadSignerService,
     private readonly kep: KepVerifierService,
     private readonly gate: OfferGateService,
     private readonly storage: StorageService,
@@ -141,7 +139,7 @@ export class OfferService {
     const signature = Buffer.from(signatureBase64, 'base64');
     await this.uploads.assertSafe(signature, 'offer.p7s', 'signature', { user });
     const check = await this.kep.verify(await signedBytes(row, this.storage), signature);
-    await this.assertHead(entity, check.signer);
+    await this.heads.assertHead(entity, check.signer, 'Оферту');
     const signatureKey = await this.keepProof(entity, row, check.der);
     const now = new Date();
     // SIGNED and the letter to the vendor in one transaction: a signed contract is never left without its letter
@@ -193,31 +191,6 @@ export class OfferService {
     await this.storage.put(`${base}.txt`, Buffer.from(row.document, 'utf8'), TEXT_MIME);
     await this.storage.put(`${base}.txt.p7s`, der, P7S_MIME);
     return `${base}.txt.p7s`;
-  }
-
-  /** The signer is the head: per the ЄДР when it answers, otherwise per the legal entity card. */
-  private async assertHead(entity: LegalEntity, signer: KepSigner) {
-    if (signer.edrpou && signer.edrpou !== entity.edrpou) {
-      throw new BadRequestException(
-        `Ключ належить іншій організації (код ${signer.edrpou}). Підпишіть ключем керівника цієї юрособи.`,
-      );
-    }
-    const registryHead = this.env.companyRegistryUrl
-      ? await this.legalEntities
-          .lookup(entity.edrpou)
-          .then((c) => c.headFullName)
-          .catch(() => '')
-      : '';
-    const ok = registryHead
-      ? samePerson(signer.fullName, registryHead)
-      : matchesSignatureName(signer.fullName, entity.headName);
-    if (!ok) {
-      const head = registryHead || entity.headName || 'не вказано';
-      throw new BadRequestException(
-        `Підписав «${signer.fullName}», а керівник ${registryHead ? 'за ЄДР' : 'в картці юрособи'} — «${head}». ` +
-          'Оферту підписує керівник своїм КЕП.',
-      );
-    }
   }
 
   private async managed(user: AuthUser): Promise<LegalEntity> {

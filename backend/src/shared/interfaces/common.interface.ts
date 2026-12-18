@@ -29,6 +29,8 @@ export type AuditAction =
   | 'REGISTER'
   | 'REGISTER_REJECTED'
   | 'OFFER_SIGNED'
+  /** A bilateral service contract got its second KEP signature. */
+  | 'CONTRACT_SIGNED'
   /** The code from the app turned on / off / reset. */
   | 'MFA_CHANGED'
   /** The daily job anonymised the cards of those dismissed longer ago than the retention term (count only). */

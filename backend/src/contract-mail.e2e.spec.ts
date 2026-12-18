@@ -17,6 +17,7 @@ import { ContractMailService } from './subscriptions/contract-mail.service.js';
 import { OfferSignature } from './subscriptions/offer-signature.entity.js';
 import { CONTRACT_MAIL_BATCH } from './subscriptions/subscriptions.constants.js';
 import { SignupRequest } from './signup/signup-request.entity.js';
+import { ServiceContract } from './subscriptions/service-contract.entity.js';
 import { User } from './users/user.entity.js';
 
 /**
@@ -183,6 +184,7 @@ describe('contract mail outbox (Postgres)', () => {
       ds.getRepository(ContractMailOutbox),
       ds.getRepository(OfferSignature),
       ds.getRepository(SignupRequest),
+      ds.getRepository(ServiceContract),
       ds.getRepository(LegalEntity),
       ds.getRepository(User),
       ds.getRepository(BillingSettings),

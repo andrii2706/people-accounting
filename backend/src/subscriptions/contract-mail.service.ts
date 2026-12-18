@@ -22,6 +22,7 @@ import { User } from '../users/user.entity.js';
 import { BillingSettings } from './billing-settings.entity.js';
 import { ContractMailOutbox } from './contract-mail-outbox.entity.js';
 import { OfferSignature } from './offer-signature.entity.js';
+import { ServiceContract } from './service-contract.entity.js';
 import {
   BILLING_SETTINGS_ID,
   CONTRACT_MAIL_AUDIT_ENTITY,
@@ -76,6 +77,7 @@ export class ContractMailService {
     @InjectRepository(ContractMailOutbox) private readonly outbox: Repository<ContractMailOutbox>,
     @InjectRepository(OfferSignature) private readonly signatures: Repository<OfferSignature>,
     @InjectRepository(SignupRequest) private readonly signups: Repository<SignupRequest>,
+    @InjectRepository(ServiceContract) private readonly contracts: Repository<ServiceContract>,
     @InjectRepository(LegalEntity) private readonly entities: Repository<LegalEntity>,
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(BillingSettings) private readonly settingsRepo: Repository<BillingSettings>,
@@ -380,8 +382,20 @@ export class ContractMailService {
         signatureKeys: [r.signatureKey],
       };
     }
-    // CONTRACT — the bilateral service contract (its own task)
-    return null;
+    const c = await m.getRepository(ServiceContract).findOneBy({ id });
+    if (!c || c.status !== 'SIGNED' || !c.signedAt || !c.customerSignatureKey || !c.vendorSignatureKey) return null;
+    return {
+      kind,
+      id,
+      legalEntityId: c.legalEntityId,
+      label: c.number,
+      signedAt: c.signedAt,
+      signerName: `${c.customerSignerName} · ${c.vendorSignerName}`,
+      signerIssuer: [...new Set([c.customerSignerIssuer, c.vendorSignerIssuer].filter(Boolean))].join(' · '),
+      kepLevel: c.customerKepLevel === c.vendorKepLevel ? c.customerKepLevel : null,
+      documentKey: c.documentKey,
+      signatureKeys: [c.customerSignatureKey, c.vendorSignatureKey],
+    };
   }
 
   /** For the vendor's actions: a signed document, or 404 / 400 with the reason. */
@@ -393,7 +407,7 @@ export class ContractMailService {
         ? await this.signatures.existsBy({ id })
         : kind === 'SIGNUP'
           ? await this.signups.existsBy({ id })
-          : false;
+          : await this.contracts.existsBy({ id });
     if (!exists) throw new NotFoundException('Підписаний документ не знайдено');
     throw new BadRequestException('Документ ще не підписано');
   }

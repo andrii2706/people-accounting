@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ServiceContract } from '../subscriptions/service-contract.entity.js';
 import { wire } from '../../test/wiring.js';
 import { renderPdf } from '../documents/utils/pdf-document.utils.js';
 import type { KepVerifierService } from '../kep/kep-verifier.service.js';
@@ -80,6 +81,7 @@ function setup() {
     w.db.getRepository(ContractMailOutbox) as never,
     w.db.getRepository(OfferSignature) as never,
     requests() as never,
+    w.db.getRepository(ServiceContract) as never,
     w.db.getRepository(LegalEntity) as never,
     w.db.getRepository(User) as never,
     w.db.getRepository(BillingSettings) as never,

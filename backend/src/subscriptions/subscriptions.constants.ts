@@ -142,5 +142,17 @@ export const OTHER_INVOICE_PREFIXES: readonly string[] = ['ОП', 'ВО', 'КД'
 export const AMOUNT_TOLERANCE = 0.01;
 /** A statement file of the vendor — at most. */
 export const STATEMENT_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The PDF of a bilateral service contract — at most 10 MB. */
+export const SERVICE_CONTRACT_MAX_BYTES = 10 * 1024 * 1024;
+
+/** A detached KEP signature (.p7s with its certificates and timestamps) — far below 1 MB. */
+export const SERVICE_CONTRACT_SIGNATURE_MAX_BYTES = 1024 * 1024;
+
+/** The first bytes of every PDF file. */
+export const PDF_MAGIC = '%PDF-';
+
+/** The parties that sign a service contract (the route parameter). */
+export const SERVICE_CONTRACT_PARTY = { customer: 'customer', vendor: 'vendor' } as const;
 /** The invoice for the next period comes (and is sent) this many days before the paid one ends. */
 export const RENEW_DAYS = 7;

@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ServiceContract } from './service-contract.entity.js';
 import { wire } from '../../test/wiring.js';
 import { ADMIN } from '../../test/fixtures.js';
 import { ROLES } from '../common/constants/auth.constants.js';
@@ -99,6 +100,7 @@ beforeEach(() => {
     outbox() as never,
     signatures() as never,
     signups() as never,
+    w.db.getRepository(ServiceContract) as never,
     w.db.getRepository(LegalEntity) as never,
     w.db.getRepository(User) as never,
     w.db.getRepository(BillingSettings) as never,

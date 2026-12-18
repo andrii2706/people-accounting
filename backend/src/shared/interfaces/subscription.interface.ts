@@ -212,6 +212,25 @@ export type ContractBasis = 'OFFER' | 'CONTRACT';
 /** A bilateral service contract: DRAFT — the PDF is uploaded, not both signatures yet; SIGNED — both are there. */
 export type ServiceContractStatus = 'DRAFT' | 'SIGNED';
 
+/** Whose signature of a service contract: the customer's head or the vendor. */
+export type ServiceContractParty = 'customer' | 'vendor';
+
+/** /vendor → «Договори»: a service contract and how far it is signed. */
+export interface ServiceContractView {
+  id: string;
+  legalEntityId: string;
+  entityName: string;
+  edrpou: string;
+  number: string;
+  date: string;
+  status: ServiceContractStatus;
+  customerSigned: boolean;
+  vendorSigned: boolean;
+  customerSignerName: string;
+  vendorSignerName: string;
+  signedAt: Date | null;
+}
+
 /** A signed document as the letter to the vendor sees it — whatever its kind. */
 export interface ContractSource {
   kind: ContractMailKind;

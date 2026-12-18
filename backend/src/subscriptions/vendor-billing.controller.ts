@@ -22,12 +22,22 @@ import { ApiTags } from '@nestjs/swagger';
 import { AllowVendor, CurrentUser, Public, Roles } from '../common/decorators/auth.decorators.js';
 import { loadEnv } from '../config/env.js';
 import { BankService } from './bank/bank.service.js';
-import { CONTRACT_MAIL_KIND, STATEMENT_MAX_BYTES } from './subscriptions.constants.js';
+import {
+  CONTRACT_MAIL_KIND,
+  SERVICE_CONTRACT_MAX_BYTES,
+  SERVICE_CONTRACT_PARTY,
+  SERVICE_CONTRACT_SIGNATURE_MAX_BYTES,
+  STATEMENT_MAX_BYTES,
+} from './subscriptions.constants.js';
+import { CreateServiceContractDto } from './service-contract.dto.js';
+import { ServiceContractService } from './service-contract.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import type {
   BillingSettingsView,
   ContractMailKind,
   InvoiceView,
+  ServiceContractParty,
+  ServiceContractView,
   VendorContractRow,
   VendorContractsView,
   VendorEntityRow,
@@ -63,6 +73,7 @@ export class VendorBillingController {
     private readonly bank: BankService,
     private readonly offers: OfferGateService,
     private readonly contractMail: ContractMailService,
+    private readonly contractUploads: ServiceContractService,
   ) {}
 
   /** The legal entities and whether each pays in the module — the vendor's switch. */
@@ -110,6 +121,41 @@ export class VendorBillingController {
     @CurrentUser() user: AuthUser,
   ): Promise<VendorContractRow> {
     return this.contractMail.resend(kind, id, user);
+  }
+
+  // ── bilateral service contracts: the PDF and both parties' KEP signatures ─────────────────────────────────────
+
+  @Get('service-contracts')
+  serviceContracts(): Promise<ServiceContractView[]> {
+    return this.contractUploads.list();
+  }
+
+  /** «Додати договір», step 1: the final PDF (only PDF) with its number and date. */
+  @Post('service-contracts')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: SERVICE_CONTRACT_MAX_BYTES + 1, files: 1, fields: 3 } }),
+  )
+  createServiceContract(
+    @Body() dto: CreateServiceContractDto,
+    @UploadedFile() file: { buffer: Buffer; size: number; originalname?: string } | undefined,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ServiceContractView> {
+    return this.contractUploads.create(dto, file, user);
+  }
+
+  /** Steps 2 and 3: the customer's and the vendor's .p7s, each verified against the stored PDF. */
+  @Post('service-contracts/:id/signatures/:party')
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: SERVICE_CONTRACT_SIGNATURE_MAX_BYTES, files: 1, fields: 0 } }),
+  )
+  addServiceContractSignature(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('party', new ParseEnumPipe(SERVICE_CONTRACT_PARTY)) party: ServiceContractParty,
+    @UploadedFile() file: { buffer: Buffer; size: number; originalname?: string } | undefined,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ServiceContractView> {
+    return this.contractUploads.addSignature(id, party, file, user);
   }
 
   @Post('invoices/:id/send')

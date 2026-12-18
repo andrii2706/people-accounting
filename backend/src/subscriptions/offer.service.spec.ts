@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ServiceContract } from './service-contract.entity.js';
 import { wire } from '../../test/wiring.js';
 import type { KepVerifierService } from '../kep/kep-verifier.service.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
@@ -7,6 +8,7 @@ import type { UploadGuardService } from '../security/upload-guard.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import type { StorageService } from '../storage/storage.service.js';
 import { OfferSignature } from './offer-signature.entity.js';
+import { HeadSignerService } from './head-signer.service.js';
 import { OfferGateService } from './offer-gate.service.js';
 import { OfferService } from './offer.service.js';
 import type { SubscriptionsService } from './subscriptions.service.js';
@@ -58,6 +60,7 @@ beforeEach(() => {
     w.db.getRepository(ContractMailOutbox) as never,
     rows() as never,
     w.db.getRepository(SignupRequest) as never,
+    w.db.getRepository(ServiceContract) as never,
     w.db.getRepository(LegalEntity) as never,
     w.db.getRepository(User) as never,
     w.db.getRepository(BillingSettings) as never,
@@ -66,6 +69,11 @@ beforeEach(() => {
     w.audit,
   );
   w.db.getRepository(BillingSettings).seed({ id: 1, contractsEmails: 'contracts@example.com' });
+  const heads = new HeadSignerService(w.legalEntities);
+  (heads as unknown as { env: object }).env = {
+    ...(heads as unknown as { env: object }).env,
+    companyRegistryUrl: '',
+  };
   const gate = new OfferGateService(
     w.db.getRepository(LegalEntity) as never,
     { available: true } as unknown as KepVerifierService,
@@ -76,7 +84,7 @@ beforeEach(() => {
     {
       terms: async () => ({ version: TERMS_VERSION, title: 'Оферта', intro: 'Вступ', sections: [], seller: {} }),
     } as unknown as SubscriptionsService,
-    w.legalEntities,
+    heads,
     kep as unknown as KepVerifierService,
     gate,
     {
