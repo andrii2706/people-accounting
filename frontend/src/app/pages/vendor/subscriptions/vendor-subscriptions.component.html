@@ -62,16 +62,40 @@
 </section>
 
 <section class="card mb-6 overflow-x-auto" aria-labelledby="contracts-title">
-  <div class="border-b border-line px-5 py-4">
-    <h2 id="contracts-title" class="text-xl font-semibold">Підписані документи</h2>
-    <p class="mt-1 text-sm text-muted">
-      Кожен документ, підписаний КЕП, — заяву про реєстрацію, акцепт оферти, договір про надання
-      послуг — надсилаємо вам на пошту: документ (.pdf) і підпис до нього (.p7s). Лист не загубиться
-      — якщо пошта не працює, система пробує щодня, до
-      {{ maxAttempts }} разів. Адреси — у
-      <a class="underline" routerLink="/vendor/pricing">Тарифи та реквізити</a>.
-    </p>
+  <div class="flex flex-wrap items-start justify-between gap-4 border-b border-line px-5 py-4">
+    <div>
+      <h2 id="contracts-title" class="text-xl font-semibold">Підписані документи</h2>
+      <p class="mt-1 text-sm text-muted">
+        Кожен документ, підписаний КЕП, — заяву про реєстрацію, акцепт оферти, договір про надання
+        послуг — надсилаємо вам на пошту: документ (.pdf) і підпис до нього (.p7s). Лист не
+        загубиться — якщо пошта не працює, система пробує щодня, до
+        {{ maxAttempts }} разів. Адреси — у
+        <a class="underline" routerLink="/vendor/pricing">Тарифи та реквізити</a>.
+      </p>
+    </div>
+    <a routerLink="/vendor/contracts/new" class="btn btn-primary inline-flex shrink-0">
+      <ui-icon name="plus" /> Додати договір
+    </a>
   </div>
+  @if (draftContracts().length) {
+    <div class="border-b border-line bg-canvas/50 px-5 py-3 text-sm" data-drafts>
+      <p class="text-xs font-semibold text-muted">Договори, які ще не підписані обома сторонами</p>
+      @for (d of draftContracts(); track d.id) {
+        <div class="flex flex-wrap items-center justify-between gap-2 py-1.5">
+          <span>
+            № {{ d.number }} від {{ isoToDisplay(d.date) }} · {{ d.entityName }}
+            <span class="text-xs text-muted">· {{ draftState(d) }}</span>
+          </span>
+          <a
+            class="btn btn-secondary btn-sm"
+            routerLink="/vendor/contracts/new"
+            [queryParams]="{ id: d.id }"
+            >Продовжити</a
+          >
+        </div>
+      }
+    </div>
+  }
   <table class="table-base">
     <thead>
       <tr>

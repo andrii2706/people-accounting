@@ -128,7 +128,14 @@ describe('ServiceContractService', () => {
 
   it('the PDF is stored as uploaded; the contract is a DRAFT', async () => {
     const view = await service.create(DTO, file(PDF, 'dohovir.pdf'), VENDOR);
-    expect(view).toMatchObject({ number: '12/2026', status: 'DRAFT', edrpou: '12345678' });
+    expect(view).toMatchObject({
+      number: '12/2026',
+      status: 'DRAFT',
+      edrpou: '12345678',
+      headName: 'Директор ВИГАДАНИЙ',
+      customerSigned: false,
+      vendorSigned: false,
+    });
     expect(files.get(`contracts/le1/${view.id}.pdf`)!.equals(PDF)).toBe(true);
     expect(w.db.getRepository<AuditLog>(AuditLog).rows.at(-1)).toMatchObject({ action: 'CREATE' });
   });

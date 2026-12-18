@@ -19,11 +19,12 @@ import {
 import type {
   InvoiceView,
   VendorBillingData,
+  ServiceContractView,
   VendorContractRow,
   VendorSubscriptionRow,
 } from '../../../shared/interfaces/subscription.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
-import { kyivDate } from '../../../shared/utils/date.utils';
+import { isoToDisplay, kyivDate } from '../../../shared/utils/date.utils';
 import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
@@ -90,6 +91,11 @@ export class VendorSubscriptionsComponent {
   protected readonly entityToBill = signal('');
 
   protected readonly contracts = computed(() => this.data().contracts);
+  /** Service contracts still waiting for a signature — «Продовжити» opens «Додати договір» on them. */
+  protected readonly draftContracts = computed(() =>
+    this.data().serviceContracts.filter((c) => c.status === 'DRAFT'),
+  );
+  protected readonly isoToDisplay = isoToDisplay;
   protected readonly kindLabels = CONTRACT_KIND_LABELS;
   protected readonly mailLabels = CONTRACT_MAIL_LABELS;
   protected readonly mailTones = CONTRACT_MAIL_TONES;
@@ -293,6 +299,12 @@ export class VendorSubscriptionsComponent {
   }
 
   // ── signed contracts ─────────────────────────────────────────────────────────────────────────────────────────
+
+  protected draftState(c: ServiceContractView): string {
+    const customer = c.customerSigned ? 'є підпис замовника' : 'немає підпису замовника';
+    const vendor = c.vendorSigned ? 'є ваш підпис' : 'немає вашого підпису';
+    return `${customer}, ${vendor}`;
+  }
 
   protected contractUrl(row: VendorContractRow) {
     return row.sourceId ? this.service.contractUrl(row.kind, row.sourceId) : '';

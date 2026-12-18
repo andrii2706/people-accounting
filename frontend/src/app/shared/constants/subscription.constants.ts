@@ -151,5 +151,11 @@ export const CONTRACT_MAIL_TONES: Record<ContractMailStatus, string> = {
   FAILED: 'bg-danger/10 text-danger',
 };
 
+/** «Додати договір»: the PDF limit of the server (SERVICE_CONTRACT_MAX_BYTES). */
+export const SERVICE_CONTRACT_MAX_MB = 10;
+
+/** The same words as the server's refusal of a non-PDF contract. */
+export const CONTRACT_PDF_REFUSED = 'Договір приймаємо лише у PDF';
+
 /** The backend gives up after so many refused tries (CONTRACT_MAIL_MAX_ATTEMPTS). */
 export const CONTRACT_MAIL_MAX_ATTEMPTS = 10;

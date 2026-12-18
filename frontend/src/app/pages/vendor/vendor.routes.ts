@@ -31,6 +31,14 @@ export const VENDOR_ROUTES: Routes = [
           ),
       },
       {
+        path: 'contracts/new',
+        title: 'Додати договір · Військовий облік',
+        loadComponent: () =>
+          import('./service-contracts/service-contract-form.component').then(
+            (m) => m.ServiceContractFormComponent,
+          ),
+      },
+      {
         path: 'bank',
         title: 'Оплати з банку · Військовий облік',
         loadComponent: () =>

@@ -207,6 +207,8 @@ export interface VendorBillingData {
   invoices: InvoiceView[];
   entities: VendorEntityRow[];
   contracts: VendorContractsView;
+  /** The service contracts (DRAFT ones are offered to continue). */
+  serviceContracts: ServiceContractView[];
 }
 
 /** The vendor's settings form: empty price — the plan is not offered. */
@@ -326,6 +328,30 @@ export interface VendorContractMail {
 /** «Підписані договори (оферта)»: the latest signed offer of one legal entity and its letter to the vendor. */
 /** What a letter to the vendor carries: the sign-up statement, the offer acceptance or the service contract. */
 export type ContractMailKind = 'SIGNUP' | 'OFFER' | 'CONTRACT';
+
+/** A bilateral service contract: DRAFT — the PDF is there, not both signatures yet; SIGNED — both are. */
+export type ServiceContractStatus = 'DRAFT' | 'SIGNED';
+
+/** Whose signature of a service contract: the customer's head or the vendor. */
+export type ServiceContractParty = 'customer' | 'vendor';
+
+/** «Додати договір»: a service contract and how far it is signed. */
+export interface ServiceContractView {
+  id: string;
+  legalEntityId: string;
+  entityName: string;
+  edrpou: string;
+  /** Who must sign for the customer, per the legal entity card. */
+  headName: string;
+  number: string;
+  date: string;
+  status: ServiceContractStatus;
+  customerSigned: boolean;
+  vendorSigned: boolean;
+  customerSignerName: string;
+  vendorSignerName: string;
+  signedAt: string | null;
+}
 
 /** One signed document of a legal entity; a legal entity with no signed offer has an OFFER row with no sourceId. */
 export interface VendorContractRow {

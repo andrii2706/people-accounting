@@ -221,6 +221,8 @@ export interface ServiceContractView {
   legalEntityId: string;
   entityName: string;
   edrpou: string;
+  /** Who must sign for the customer, per the legal entity card. */
+  headName: string;
   number: string;
   date: string;
   status: ServiceContractStatus;

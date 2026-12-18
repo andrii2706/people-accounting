@@ -98,6 +98,38 @@ const DATA: VendorBillingData = {
   invoices: [INVOICE, { ...INVOICE, id: 'inv2', number: 'ВО-2', status: 'PAID' }],
   entities: [],
   contracts: CONTRACTS,
+  serviceContracts: [
+    {
+      id: 'c1',
+      legalEntityId: 'le1',
+      entityName: 'ТОВ «Вигадана»',
+      edrpou: '00000000',
+      headName: 'Тест ТЕСТЕНКО',
+      number: '12/2026',
+      date: '2026-12-18',
+      status: 'DRAFT',
+      customerSigned: true,
+      vendorSigned: false,
+      customerSignerName: 'Тестенко Тест Тестович',
+      vendorSignerName: '',
+      signedAt: null,
+    },
+    {
+      id: 'c2',
+      legalEntityId: 'le2',
+      entityName: 'ПП «Тестова»',
+      edrpou: '11111111',
+      headName: '',
+      number: '7/2026',
+      date: '2026-12-01',
+      status: 'SIGNED',
+      customerSigned: true,
+      vendorSigned: true,
+      customerSignerName: 'А',
+      vendorSignerName: 'Б',
+      signedAt: '2026-12-02T10:00:00Z',
+    },
+  ],
 };
 
 type State = {
@@ -196,6 +228,23 @@ describe('VendorSubscriptionsComponent — підписані договори',
     expect(rowOf(el, 'le1', 'SIGNUP').textContent).toContain('Заява про реєстрацію');
     expect(rowOf(el, 'le1').textContent).toContain('Акцепт оферти');
     expect(rowOf(el, 'le1').textContent).toContain('ред. 2026-11');
+  });
+
+  it('«Додати договір» and the contracts not signed by both sides yet, each with «Продовжити»', () => {
+    const { el } = render();
+    const section = el.querySelector('section[aria-labelledby="contracts-title"]')!;
+    const add = [...section.querySelectorAll('a')].find((a) =>
+      a.textContent?.includes('Додати договір'),
+    );
+    expect(add?.getAttribute('href')).toBe('/vendor/contracts/new');
+    const drafts = section.querySelector('[data-drafts]')!;
+    expect(drafts.textContent).toContain('№ 12/2026');
+    expect(drafts.textContent).toContain('є підпис замовника, немає вашого підпису');
+    expect(drafts.textContent).not.toContain('7/2026');
+    const next = [...drafts.querySelectorAll('a')].find((a) =>
+      a.textContent?.includes('Продовжити'),
+    );
+    expect(next?.getAttribute('href')).toBe('/vendor/contracts/new?id=c1');
   });
 
   it('a waiting letter while the mail is not configured: «не надіслано — пошту не налаштовано»', () => {

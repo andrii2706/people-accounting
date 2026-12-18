@@ -9,6 +9,8 @@ import type {
   BillingSettingsView,
   InvoiceView,
   ContractMailKind,
+  ServiceContractParty,
+  ServiceContractView,
   VendorContractRow,
   VendorContractsView,
   VendorEntityRow,
@@ -117,6 +119,30 @@ export class VendorBillingService {
   resendContract(kind: ContractMailKind, id: string) {
     return firstValueFrom(
       this.http.post<VendorContractRow>(`api/billing/contracts/${kind}/${id}/resend`, {}),
+    );
+  }
+
+  /** The bilateral service contracts (newest first). */
+  serviceContracts() {
+    return this.http.get<ServiceContractView[]>('api/billing/service-contracts');
+  }
+
+  /** «Додати договір», step 1: the final PDF with the legal entity, the number and the date. */
+  createServiceContract(form: FormData) {
+    return firstValueFrom(
+      this.http.post<ServiceContractView>('api/billing/service-contracts', form),
+    );
+  }
+
+  /** Steps 2 and 3: a party's .p7s, checked by the server against the stored PDF. */
+  addContractSignature(id: string, party: ServiceContractParty, file: File) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return firstValueFrom(
+      this.http.post<ServiceContractView>(
+        `api/billing/service-contracts/${id}/signatures/${party}`,
+        body,
+      ),
     );
   }
 

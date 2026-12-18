@@ -50,7 +50,7 @@ export class ServiceContractService {
   async list(): Promise<ServiceContractView[]> {
     const [rows, entities] = await Promise.all([
       this.contracts.find({ order: { createdAt: 'DESC' } }),
-      this.entities.find({ select: { id: true, shortName: true, fullName: true, edrpou: true } }),
+      this.entities.find({ select: { id: true, shortName: true, fullName: true, edrpou: true, headName: true } }),
     ]);
     const byId = new Map(entities.map((e) => [e.id, e]));
     return rows.map((c) => this.view(c, byId.get(c.legalEntityId)));
@@ -181,12 +181,16 @@ export class ServiceContractService {
     return Object.fromEntries(Object.entries(fields).map(([k, v]) => [`${party}${k}`, v]));
   }
 
-  private view(c: ServiceContract, e?: Pick<LegalEntity, 'shortName' | 'fullName' | 'edrpou'>): ServiceContractView {
+  private view(
+    c: ServiceContract,
+    e?: Pick<LegalEntity, 'shortName' | 'fullName' | 'edrpou' | 'headName'>,
+  ): ServiceContractView {
     return {
       id: c.id,
       legalEntityId: c.legalEntityId,
       entityName: e ? e.shortName || e.fullName : '',
       edrpou: e?.edrpou ?? '',
+      headName: e?.headName ?? '',
       number: c.number,
       date: c.date,
       status: c.status,
