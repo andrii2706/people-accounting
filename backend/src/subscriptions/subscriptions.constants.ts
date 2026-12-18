@@ -5,6 +5,9 @@ import type { PlanCode, SellerDetails } from '../shared/interfaces/subscription.
 /** The only row of `billing_settings`. */
 export const BILLING_SETTINGS_ID = 1;
 
+/** The kinds of signed documents mailed to the vendor (for `ParseEnumPipe`). */
+export const CONTRACT_MAIL_KIND = { OFFER: 'OFFER', SIGNUP: 'SIGNUP', CONTRACT: 'CONTRACT' } as const;
+
 /** A letter with a signed contract: after so many refused tries it is FAILED (and the alert goes once). */
 export const CONTRACT_MAIL_MAX_ATTEMPTS = 10;
 

@@ -202,6 +202,9 @@ export type OfferSignatureStatus = 'PENDING' | 'SIGNED';
 /** The letter with a signed contract: PENDING — waits (mail off, a retry); SENT — accepted by SMTP; FAILED — gave up. */
 export type ContractMailStatus = 'PENDING' | 'SENT' | 'FAILED';
 
+/** What a letter to the vendor carries: the offer acceptance, the sign-up statement or the service contract. */
+export type ContractMailKind = 'OFFER' | 'SIGNUP' | 'CONTRACT';
+
 /** /vendor → «Підписки й рахунки»: the signed offer of one legal entity and its letter to the vendor. */
 export interface VendorContractRow {
   legalEntityId: string;

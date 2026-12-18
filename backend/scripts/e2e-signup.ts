@@ -512,7 +512,7 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
   await flow.step('10. лист із договором: у черзі, без службового тексту', async () => {
     check(offer && entity, 'немає оферти');
     const rows = (await ctx.db.query(
-      `SELECT "status", "attempts" FROM "contract_mail_outbox" WHERE "offerSignatureId" = $1 AND "requestedById" IS NULL`,
+      `SELECT "status", "attempts" FROM "contract_mail_outbox" WHERE "kind" = 'OFFER' AND "sourceId" = $1 AND "requestedById" IS NULL`,
       [offer.id],
     )) as { status: string; attempts: number }[];
     check(rows.length === 1, `рядків у черзі: ${rows.length}`);

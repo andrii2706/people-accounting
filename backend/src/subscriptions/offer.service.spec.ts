@@ -124,7 +124,7 @@ describe('OfferService', () => {
     await service.sign(DIRECTOR, doc.id, Buffer.from('sig').toString('base64'));
     expect(w.db.transactions).toBe(before + 1);
     expect(letters()).toHaveLength(1);
-    expect(letters()[0]).toMatchObject({ offerSignatureId: doc.id, legalEntityId: 'le1', requestedById: null });
+    expect(letters()[0]).toMatchObject({ kind: 'OFFER', sourceId: doc.id, legalEntityId: 'le1', requestedById: null });
     await settle();
     expect(letters()[0].status).toBe('SENT');
     expect(mailSend).toHaveBeenCalledTimes(1);

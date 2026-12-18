@@ -232,12 +232,12 @@ describe('ContractMailService', () => {
     for (let i = 0; i < CONTRACT_MAIL_BATCH + 5; i++) {
       const id = `a0000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
       const s = signed(id, new Date(Date.UTC(2026, 0, 1 + i)));
-      outbox().seed({ offerSignatureId: s.id, legalEntityId: 'le1', createdAt: s.signedAt! } as never);
+      outbox().seed({ kind: 'OFFER', sourceId: s.id, legalEntityId: 'le1', createdAt: s.signedAt! } as never);
     }
     expect(await service.run()).toMatchObject({ sent: CONTRACT_MAIL_BATCH, waiting: 5 });
     const sentIds = outbox()
       .rows.filter((r) => r.status === 'SENT')
-      .map((r) => r.offerSignatureId);
+      .map((r) => r.sourceId);
     expect(sentIds).toContain('a0000000-0000-4000-8000-000000000000');
     expect(sentIds).not.toContain('a0000000-0000-4000-8000-000000000024');
     expect(await service.run()).toMatchObject({ sent: 5, waiting: 0 });

@@ -66,9 +66,9 @@ export class ContractMailService {
   /** Queues the letter of a just signed offer — inside the transaction that marks it SIGNED; once per signature. */
   async queue(manager: EntityManager, signature: Pick<OfferSignature, 'id' | 'legalEntityId'>): Promise<string | null> {
     const repo = manager.getRepository(ContractMailOutbox);
-    if (await repo.existsBy({ offerSignatureId: signature.id, requestedById: IsNull() })) return null;
+    if (await repo.existsBy({ kind: 'OFFER', sourceId: signature.id, requestedById: IsNull() })) return null;
     const row = await repo.save(
-      repo.create({ offerSignatureId: signature.id, legalEntityId: signature.legalEntityId, status: 'PENDING' }),
+      repo.create({ kind: 'OFFER', sourceId: signature.id, legalEntityId: signature.legalEntityId, status: 'PENDING' }),
     );
     return row.id;
   }
@@ -113,7 +113,7 @@ export class ContractMailService {
         return row.status;
       }
       await this.outbox.update(id, { status: 'SENT', sentAt: new Date(), lastError: '' });
-      this.logger.log(`Contract mail ${id} (signature ${row.offerSignatureId}): SENT, attempt ${attempts}`);
+      this.logger.log(`Contract mail ${id} (${row.kind} ${row.sourceId}): SENT, attempt ${attempts}`);
       return 'SENT';
     } catch (err) {
       const failed = attempts >= CONTRACT_MAIL_MAX_ATTEMPTS;
@@ -161,7 +161,8 @@ export class ContractMailService {
     const signature = await this.signed(signatureId);
     const waiting = await this.outbox.findOne({
       where: {
-        offerSignatureId: signatureId,
+        kind: 'OFFER',
+        sourceId: signatureId,
         status: 'PENDING',
         attempts: LessThan(CONTRACT_MAIL_MAX_ATTEMPTS),
       },
@@ -172,7 +173,8 @@ export class ContractMailService {
       (
         await this.outbox.save(
           this.outbox.create({
-            offerSignatureId: signatureId,
+            kind: 'OFFER',
+            sourceId: signatureId,
             legalEntityId: signature.legalEntityId,
             status: 'PENDING',
             requestedById: by.id,
@@ -211,12 +213,12 @@ export class ContractMailService {
     for (const s of signed) if (!latest.has(s.legalEntityId)) latest.set(s.legalEntityId, s);
     const ids = [...latest.values()].map((s) => s.id);
     const letters = ids.length
-      ? await this.outbox.find({ where: { offerSignatureId: In(ids) }, order: { createdAt: 'DESC' } })
+      ? await this.outbox.find({ where: { kind: 'OFFER', sourceId: In(ids) }, order: { createdAt: 'DESC' } })
       : [];
     const mailOf = new Map<string, VendorContractMail>();
     for (const l of letters) {
-      if (mailOf.has(l.offerSignatureId)) continue;
-      mailOf.set(l.offerSignatureId, {
+      if (mailOf.has(l.sourceId)) continue;
+      mailOf.set(l.sourceId, {
         status: l.status,
         attempts: l.attempts,
         sentAt: l.sentAt,
@@ -258,7 +260,7 @@ export class ContractMailService {
   }
 
   private async letter(row: ContractMailOutbox) {
-    const signature = await this.signatures.findOne({ where: { id: row.offerSignatureId }, select: SIGNATURE_COLUMNS });
+    const signature = await this.signatures.findOne({ where: { id: row.sourceId }, select: SIGNATURE_COLUMNS });
     if (!signature || signature.status !== 'SIGNED' || !signature.signedAt) {
       throw Object.assign(new Error('signature not signed'), { name: 'NotSigned' });
     }
