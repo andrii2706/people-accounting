@@ -236,18 +236,20 @@ export class ContractMailService {
 
   /**
    * /vendor → «Підписки й рахунки» → «Підписані документи»: per legal entity its approved sign-up statement(s), the
-   * latest signed offer, and the latest letter of each; an entity with no signed offer gets an empty OFFER row.
+   * latest signed offer, its signed service contracts, and the latest letter of each; an entity with no signed offer
+   * gets an empty OFFER row.
    */
   async view(): Promise<VendorContractsView> {
-    const [entities, offers, signups, to] = await Promise.all([
+    const [entities, offers, signups, contracts, to] = await Promise.all([
       this.entities.find({ select: { id: true, shortName: true, fullName: true, edrpou: true } }),
       this.signatures.find({ where: { status: 'SIGNED' }, select: SIGNATURE_COLUMNS, order: { signedAt: 'DESC' } }),
       this.signups.find({ where: { status: 'APPROVED', legalEntityId: Not(IsNull()) }, select: SIGNUP_COLUMNS }),
+      this.contracts.find({ where: { status: 'SIGNED' }, order: { signedAt: 'ASC' } }),
       this.recipients(),
     ]);
     const latestOffer = new Map<string, OfferSignature>();
     for (const o of offers) if (!latestOffer.has(o.legalEntityId)) latestOffer.set(o.legalEntityId, o);
-    const ids = [...latestOffer.values(), ...signups].map((d) => d.id);
+    const ids = [...latestOffer.values(), ...signups, ...contracts].map((d) => d.id);
     const letters = ids.length
       ? await this.outbox.find({ where: { sourceId: In(ids) }, order: { createdAt: 'DESC' } })
       : [];
@@ -284,6 +286,17 @@ export class ContractMailService {
             signerName: offer?.signerName ?? '',
             mail: offer ? mail('OFFER', offer.id) : null,
           },
+          ...contracts
+            .filter((c) => c.legalEntityId === e.id)
+            .map((c) => ({
+              ...base,
+              kind: 'CONTRACT' as const,
+              sourceId: c.id,
+              label: c.number,
+              signedAt: c.signedAt,
+              signerName: `${c.customerSignerName} · ${c.vendorSignerName}`,
+              mail: mail('CONTRACT', c.id),
+            })),
         ];
       });
     const statuses = rows.map((r) => r.mail?.status);

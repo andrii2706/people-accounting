@@ -468,6 +468,42 @@ describe('ContractMailService: every kind of signed document', () => {
   });
 });
 
+describe('ContractMailService: the service contract', () => {
+  it('a SIGNED service contract is a CONTRACT row of «Підписані документи»; a DRAFT is not', async () => {
+    const contracts = w.db.getRepository<ServiceContract>(ServiceContract);
+    const base = {
+      legalEntityId: 'le1',
+      date: '2026-12-18',
+      documentSha256: 'x',
+      customerSignerName: 'Вигаданий Директор Тестович',
+      vendorSignerName: 'Вигаданий Постачальник Петрович',
+    };
+    contracts.seed({
+      ...base,
+      id: 'd0000000-0000-4000-8000-000000000001',
+      number: '12/2026',
+      status: 'SIGNED',
+      documentKey: 'contracts/le1/d1.pdf',
+      customerSignatureKey: 'contracts/le1/d1.customer.p7s',
+      vendorSignatureKey: 'contracts/le1/d1.vendor.p7s',
+      signedAt: new Date('2026-12-18T10:00:00Z'),
+    } as never);
+    contracts.seed({
+      ...base,
+      id: 'd0000000-0000-4000-8000-000000000002',
+      number: '13/2026',
+      status: 'DRAFT',
+      documentKey: 'contracts/le1/d2.pdf',
+    } as never);
+    const rows = (await service.view()).rows.filter((r) => r.legalEntityId === 'le1');
+    expect(rows.map((r) => [r.kind, r.sourceId, r.label])).toEqual([
+      ['OFFER', null, ''],
+      ['CONTRACT', 'd0000000-0000-4000-8000-000000000001', '12/2026'],
+    ]);
+    expect(rows[1].signerName).toBe('Вигаданий Директор Тестович · Вигаданий Постачальник Петрович');
+  });
+});
+
 describe('VendorBillingController: contracts by kind', () => {
   it('download and resend take the kind and the id from the route', async () => {
     const r = approvedSignup();
