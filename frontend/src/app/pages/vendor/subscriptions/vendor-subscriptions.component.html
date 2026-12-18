@@ -86,12 +86,17 @@
             № {{ d.number }} від {{ isoToDisplay(d.date) }} · {{ d.entityName }}
             <span class="text-xs text-muted">· {{ draftState(d) }}</span>
           </span>
-          <a
-            class="btn btn-secondary btn-sm"
-            routerLink="/vendor/contracts/new"
-            [queryParams]="{ id: d.id }"
-            >Продовжити</a
-          >
+          <div class="flex gap-2">
+            <a
+              class="btn btn-secondary btn-sm"
+              routerLink="/vendor/contracts/new"
+              [queryParams]="{ id: d.id }"
+              >Продовжити</a
+            >
+            <ui-button size="sm" variant="ghost" [disabled]="busy()" (click)="cancelContract(d)">
+              Скасувати
+            </ui-button>
+          </div>
         </div>
       }
     </div>

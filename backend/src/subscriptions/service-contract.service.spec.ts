@@ -223,6 +223,29 @@ describe('ServiceContractService', () => {
     await expect(service.create(DTO, file(PDF, 'dohovir.pdf'), VENDOR)).rejects.toMatchObject({ status: 409 });
   });
 
+  it('a DRAFT is cancelled (a wrong upload): it is gone and its number is free again', async () => {
+    const { id } = await service.create(DTO, file(PDF, 'dohovir.pdf'), VENDOR);
+    await service.addSignature(id, 'customer', file(CUSTOMER_P7S, 'c.p7s'), VENDOR);
+    await service.cancel(id, VENDOR);
+    expect(contracts().rows).toHaveLength(0);
+    expect(w.db.getRepository<AuditLog>(AuditLog).rows.at(-1)).toMatchObject({
+      entity: 'service-contract',
+      entityId: id,
+      action: 'DELETE',
+    });
+    await expect(service.create(DTO, file(PDF, 'dohovir.pdf'), VENDOR)).resolves.toMatchObject({ number: '12/2026' });
+  });
+
+  it('a SIGNED contract is not cancelled (409); an unknown one — 404', async () => {
+    const { id } = await service.create(DTO, file(PDF, 'dohovir.pdf'), VENDOR);
+    await service.addSignature(id, 'customer', file(CUSTOMER_P7S, 'c.p7s'), VENDOR);
+    await service.addSignature(id, 'vendor', file(VENDOR_P7S, 'v.p7s'), VENDOR);
+    await expect(service.cancel(id, VENDOR)).rejects.toMatchObject({ status: 409 });
+    await expect(service.cancel('e0000000-0000-4000-8000-000000000009', VENDOR)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
   it('list: the contracts with the entity, newest first', async () => {
     await service.create(DTO, file(PDF, 'dohovir.pdf'), VENDOR);
     expect(await service.list()).toEqual([

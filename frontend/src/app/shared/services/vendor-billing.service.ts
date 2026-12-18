@@ -134,6 +134,11 @@ export class VendorBillingService {
     );
   }
 
+  /** «Скасувати» a contract not signed by both yet — its number is free again. */
+  cancelServiceContract(id: string) {
+    return firstValueFrom(this.http.delete<void>(`api/billing/service-contracts/${id}`));
+  }
+
   /** Steps 2 and 3: a party's .p7s, checked by the server against the stored PDF. */
   addContractSignature(id: string, party: ServiceContractParty, file: File) {
     const body = new FormData();

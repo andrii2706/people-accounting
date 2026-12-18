@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type {
   InvoiceView,
   VendorBillingData,
+  ServiceContractView,
   VendorContractRow,
   VendorContractsView,
   VendorSubscriptionRow,
@@ -138,6 +139,7 @@ type State = {
   selectedId: () => string | null;
   downloadContract: (r: VendorContractRow) => void;
   resendContract: (r: VendorContractRow) => void;
+  cancelContract: (c: ServiceContractView) => Promise<void>;
 };
 
 function render(contracts: Partial<VendorContractsView> = {}, entity?: string) {
@@ -145,6 +147,7 @@ function render(contracts: Partial<VendorContractsView> = {}, entity?: string) {
   const service = {
     setRequired: vi.fn(async () => undefined),
     resendContract: vi.fn(async (): Promise<VendorContractRow> => SENT),
+    cancelServiceContract: vi.fn(async () => undefined),
     contractUrl: (kind: string, id: string) => `api/billing/contracts/${kind}/${id}/download`,
     invoiceUrl: (id: string) => `/api/vendor/invoices/${id}/docx`,
   };
@@ -245,6 +248,20 @@ describe('VendorSubscriptionsComponent — підписані договори',
       a.textContent?.includes('Продовжити'),
     );
     expect(next?.getAttribute('href')).toBe('/vendor/contracts/new?id=c1');
+  });
+
+  it('«Скасувати» a contract not signed by both yet — after a confirmation', async () => {
+    const { s, el, service, toast, confirm } = render();
+    const drafts = el.querySelector('[data-drafts]')!;
+    expect(
+      [...drafts.querySelectorAll('ui-button')].some((b) => b.textContent?.includes('Скасувати')),
+    ).toBe(true);
+    await s.cancelContract(DATA.serviceContracts[0]);
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Скасувати договір № 12/2026?' }),
+    );
+    expect(service.cancelServiceContract).toHaveBeenCalledWith('c1');
+    expect(toast.success).toHaveBeenCalledWith('Договір № 12/2026 скасовано');
   });
 
   it('a waiting letter while the mail is not configured: «не надіслано — пошту не налаштовано»', () => {

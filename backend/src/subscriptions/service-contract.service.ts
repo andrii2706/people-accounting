@@ -87,6 +87,18 @@ export class ServiceContractService {
     return this.view(saved, entity);
   }
 
+  /**
+   * «Скасувати» a contract not signed by both yet (a wrong PDF, number or date): the row goes, so its number is free
+   * again. Its files stay in the write-once storage, unused. A SIGNED contract is never cancelled here.
+   */
+  async cancel(id: string, by: AuthUser): Promise<void> {
+    const contract = await this.contracts.findOneBy({ id });
+    if (!contract) throw new NotFoundException('Договір не знайдено');
+    const removed = await this.contracts.delete({ id, status: 'DRAFT' });
+    if (!removed.affected) throw new ConflictException('Договір уже підписано обома сторонами — його не скасувати');
+    await this.audit.log('service-contract', id, 'DELETE', { number: [contract.number, null] }, by);
+  }
+
   /** Steps 2 and 3: a party's .p7s, verified against the stored PDF; the second one signs the contract. */
   async addSignature(
     id: string,

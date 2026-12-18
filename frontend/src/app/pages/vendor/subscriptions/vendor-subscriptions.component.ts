@@ -306,6 +306,22 @@ export class VendorSubscriptionsComponent {
     return `${customer}, ${vendor}`;
   }
 
+  /** A wrong upload (PDF, number or date): the draft goes, its number is free again. */
+  protected async cancelContract(c: ServiceContractView) {
+    const ok = await this.dialogs.confirm({
+      title: `Скасувати договір № ${c.number}?`,
+      text: `${c.entityName}: договір і додані підписи зникнуть зі списку. Номер можна буде використати знову.`,
+      confirmLabel: 'Скасувати договір',
+      cancelLabel: 'Залишити',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    await this.run(
+      () => this.service.cancelServiceContract(c.id),
+      `Договір № ${c.number} скасовано`,
+    );
+  }
+
   protected contractUrl(row: VendorContractRow) {
     return row.sourceId ? this.service.contractUrl(row.kind, row.sourceId) : '';
   }

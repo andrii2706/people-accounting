@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -156,6 +157,13 @@ export class VendorBillingController {
     @CurrentUser() user: AuthUser,
   ): Promise<ServiceContractView> {
     return this.contractUploads.addSignature(id, party, file, user);
+  }
+
+  /** «Скасувати» a contract not signed by both yet — its number is free again. */
+  @Delete('service-contracts/:id')
+  @HttpCode(204)
+  async cancelServiceContract(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser): Promise<void> {
+    await this.contractUploads.cancel(id, user);
   }
 
   @Post('invoices/:id/send')
