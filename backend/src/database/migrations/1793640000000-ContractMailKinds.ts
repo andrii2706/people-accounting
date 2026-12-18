@@ -29,6 +29,10 @@ export class ContractMailKinds1793640000000 implements MigrationInterface {
   public async down(q: QueryRunner): Promise<void> {
     // only the offers had letters before: the others cannot point at an offer signature
     await q.query(`DELETE FROM "contract_mail_outbox" WHERE "kind" <> 'OFFER'`);
+    // nor at a signature that is gone (with no FK, its letter outlived a deleted legal entity)
+    await q.query(
+      `DELETE FROM "contract_mail_outbox" o WHERE NOT EXISTS (SELECT 1 FROM "offer_signatures" s WHERE s."id" = o."sourceId")`,
+    );
     await q.query(`DROP INDEX IF EXISTS "UQ_contract_mail_outbox_auto"`);
     await q.query(`ALTER TABLE "contract_mail_outbox" RENAME COLUMN "sourceId" TO "offerSignatureId"`);
     await q.query(

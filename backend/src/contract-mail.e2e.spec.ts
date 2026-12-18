@@ -132,6 +132,11 @@ describe('contract mail outbox (Postgres)', () => {
       `INSERT INTO "contract_mail_outbox" ("kind", "sourceId", "legalEntityId") VALUES ('SIGNUP', $1, $2)`,
       ['c3333333-3333-4333-8333-333333333333', ENTITY],
     );
+    // a letter of an offer that is gone (its legal entity deleted): no FK keeps it out any more
+    await ds.query(
+      `INSERT INTO "contract_mail_outbox" ("kind", "sourceId", "legalEntityId") VALUES ('OFFER', $1, $2)`,
+      ['d4444444-4444-4444-8444-444444444444', ENTITY],
+    );
     await migrate(new ContractMailKinds1793640000000(), 'down');
     const down = (await ds.query(`SELECT "offerSignatureId" FROM "contract_mail_outbox"`)) as unknown[];
     expect(down).toHaveLength(2);

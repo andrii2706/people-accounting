@@ -468,6 +468,20 @@ describe('ContractMailService: every kind of signed document', () => {
   });
 });
 
+describe('ContractMailService: a document that is gone', () => {
+  it('a letter whose document was deleted (the legal entity removed) is closed without a security alert', async () => {
+    const s = signed();
+    await queued(s);
+    signatures().rows.splice(0); // the legal entity and its signatures were deleted
+    mail.send.mockResolvedValue(true);
+    await service.run();
+    await service.run();
+    expect(outbox().rows[0]).toMatchObject({ status: 'FAILED', lastError: 'Документ видалено' });
+    expect(outbox().rows[0].alertedAt).toBeInstanceOf(Date);
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+});
+
 describe('ContractMailService: the service contract', () => {
   it('a SIGNED service contract is a CONTRACT row of «Підписані документи»; a DRAFT is not', async () => {
     const contracts = w.db.getRepository<ServiceContract>(ServiceContract);

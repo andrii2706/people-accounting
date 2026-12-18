@@ -37,6 +37,9 @@ import {
   shortMailError,
 } from './utils/contract-mail.utils.js';
 
+/** lastError of a letter whose document was deleted. */
+const DOCUMENT_GONE = 'Документ видалено';
+
 /** The columns of a sign-up this service reads: never the statement text, the e-mail or the IP. */
 const SIGNUP_COLUMNS = {
   id: true,
@@ -125,6 +128,12 @@ export class ContractMailService {
     if (!to.length) {
       this.logger.warn(`Contract mail ${id}: no recipients (contractsEmails empty, no active vendor) — waits`);
       return row.status;
+    }
+    if (await this.gone(row)) {
+      // its document was deleted (with its legal entity): nothing to send, nobody to alarm
+      await this.outbox.update(id, { status: 'FAILED', lastError: DOCUMENT_GONE, alertedAt: new Date() });
+      this.logger.log(`Contract mail ${id} (${row.kind} ${row.sourceId}): the document is gone — closed`);
+      return 'FAILED';
     }
     // claim the try: the daily job and the try after the signing never send one row twice
     const claimed = await this.outbox.update(
@@ -411,17 +420,23 @@ export class ContractMailService {
     };
   }
 
+  /** The document of the letter no longer exists (deleted with its legal entity). */
+  private async gone(row: Pick<ContractMailOutbox, 'kind' | 'sourceId'>): Promise<boolean> {
+    const id = row.sourceId;
+    const exists =
+      row.kind === 'OFFER'
+        ? await this.signatures.existsBy({ id })
+        : row.kind === 'SIGNUP'
+          ? await this.signups.existsBy({ id })
+          : await this.contracts.existsBy({ id });
+    return !exists;
+  }
+
   /** For the vendor's actions: a signed document, or 404 / 400 with the reason. */
   private async signedSource(kind: ContractMailKind, id: string): Promise<ContractSource> {
     const source = await this.source(kind, id);
     if (source) return source;
-    const exists =
-      kind === 'OFFER'
-        ? await this.signatures.existsBy({ id })
-        : kind === 'SIGNUP'
-          ? await this.signups.existsBy({ id })
-          : await this.contracts.existsBy({ id });
-    if (!exists) throw new NotFoundException('Підписаний документ не знайдено');
+    if (await this.gone({ kind, sourceId: id })) throw new NotFoundException('Підписаний документ не знайдено');
     throw new BadRequestException('Документ ще не підписано');
   }
 
