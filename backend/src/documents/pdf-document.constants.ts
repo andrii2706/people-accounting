@@ -1,8 +1,12 @@
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-/** Noto Serif (SIL OFL 1.1, `assets/fonts/OFL.txt`): full Cyrillic, embedded as a subset into every PDF. */
-export const PDF_FONT_REGULAR = resolve(process.cwd(), 'assets/fonts/NotoSerif-Regular.ttf');
-export const PDF_FONT_BOLD = resolve(process.cwd(), 'assets/fonts/NotoSerif-Bold.ttf');
+/**
+ * Noto Serif (SIL OFL 1.1, `backend/assets/fonts/OFL.txt`): full Cyrillic, embedded as a subset into every PDF.
+ * Resolved from this module (src/documents or dist/documents → backend/assets), not from the working directory.
+ */
+const FONTS = new URL('../../assets/fonts/', import.meta.url);
+export const PDF_FONT_REGULAR = fileURLToPath(new URL('NotoSerif-Regular.ttf', FONTS));
+export const PDF_FONT_BOLD = fileURLToPath(new URL('NotoSerif-Bold.ttf', FONTS));
 
 /** 20 mm in points. */
 export const PDF_MARGIN_PT = 56.69;
