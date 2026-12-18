@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, type Repository } from 'typeorm';
+import { type EntityManager, IsNull, type Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
 import { PDF_MIME } from '../common/constants/mime.constants.js';
 import { sha256 } from '../common/utils/hash.utils.js';
@@ -109,39 +109,45 @@ export class ServiceContractService {
     if (party === 'customer') await this.heads.assertHead(entity, check.signer, 'Договір');
     else await this.assertVendorSigner(check);
     const key = await keepSignature(this.storage, `contracts/${entity.id}/${contract.id}.${party}`, check.der);
-    const marked = await this.contracts.update(
-      { id, [field]: IsNull() },
-      { [field]: key, ...this.signer(party, check) },
-    );
-    if (!marked.affected) throw new ConflictException('Підпис цієї сторони вже додано');
-    const fresh = await this.contracts.findOneByOrFail({ id });
-    if (fresh.customerSignatureKey && fresh.vendorSignatureKey) await this.complete(fresh, entity, by);
+    // the signature and — when it is the second one — the completion, in one transaction: a failure leaves the
+    // contract as it was, so the same upload can simply be repeated
+    const signed = await this.contracts.manager.transaction(async (m) => {
+      const marked = await m.update(
+        ServiceContract,
+        { id, status: 'DRAFT', [field]: IsNull() },
+        { [field]: key, ...this.signer(party, check) },
+      );
+      if (!marked.affected) throw new ConflictException('Підпис цієї сторони вже додано');
+      const fresh = await m.getRepository(ServiceContract).findOneByOrFail({ id });
+      if (!fresh.customerSignatureKey || !fresh.vendorSignatureKey) return null;
+      return { letterId: await this.complete(m, fresh, entity, by) };
+    });
+    if (signed) {
+      this.gate.forget(entity.id);
+      // never inline: a mail error must not fail the upload (the daily job retries)
+      void this.contractMail.deliverSoon(signed.letterId);
+    }
     return this.view(await this.contracts.findOneByOrFail({ id }), entity);
   }
 
-  /** Both signatures are there: SIGNED, the legal entity on CONTRACT and the letter queued — all or nothing. */
-  private async complete(contract: ServiceContract, entity: LegalEntity, by: AuthUser) {
-    const letterId = await this.contracts.manager.transaction(async (m) => {
-      const marked = await m.update(
-        ServiceContract,
-        { id: contract.id, status: 'DRAFT' },
-        { status: 'SIGNED', signedAt: new Date() },
-      );
-      if (!marked.affected) return null;
-      await m.update(LegalEntity, entity.id, { contractBasis: 'CONTRACT' });
-      await this.audit.log(
-        'service-contract',
-        contract.id,
-        'CONTRACT_SIGNED',
-        { number: [null, contract.number], contractBasis: [entity.contractBasis, 'CONTRACT'] },
-        by,
-        m,
-      );
-      return this.contractMail.enqueue('CONTRACT', contract.id, m);
-    });
-    this.gate.forget(entity.id);
-    // never inline: a mail error must not fail the upload (the daily job retries)
-    void this.contractMail.deliverSoon(letterId);
+  /** Both signatures are there: SIGNED, the legal entity on CONTRACT, the audit and the letter queued. */
+  private async complete(
+    m: EntityManager,
+    contract: ServiceContract,
+    entity: LegalEntity,
+    by: AuthUser,
+  ): Promise<string | null> {
+    await m.update(ServiceContract, contract.id, { status: 'SIGNED', signedAt: new Date() });
+    await m.update(LegalEntity, entity.id, { contractBasis: 'CONTRACT' });
+    await this.audit.log(
+      'service-contract',
+      contract.id,
+      'CONTRACT_SIGNED',
+      { number: [null, contract.number], contractBasis: [entity.contractBasis, 'CONTRACT'] },
+      by,
+      m,
+    );
+    return this.contractMail.enqueue('CONTRACT', contract.id, m);
   }
 
   /** The vendor's signature: the signer in «Тарифи та реквізити», with the seller's code when the key has one. */

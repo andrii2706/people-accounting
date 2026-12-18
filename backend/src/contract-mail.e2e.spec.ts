@@ -18,6 +18,8 @@ import { OfferSignature } from './subscriptions/offer-signature.entity.js';
 import { CONTRACT_MAIL_BATCH } from './subscriptions/subscriptions.constants.js';
 import { SignupRequest } from './signup/signup-request.entity.js';
 import { ServiceContract } from './subscriptions/service-contract.entity.js';
+import { HeadSignerService } from './subscriptions/head-signer.service.js';
+import { ServiceContractService } from './subscriptions/service-contract.service.js';
 import { User } from './users/user.entity.js';
 
 /**
@@ -198,5 +200,100 @@ describe('contract mail outbox (Postgres)', () => {
     expect(await service.run()).toMatchObject({ sent: 5, waiting: 0 });
     expect(await service.run()).toMatchObject({ sent: 0, waiting: 0 });
     expect(send).toHaveBeenCalledTimes(CONTRACT_MAIL_BATCH + 5);
+  });
+
+  it('a service contract whose completion failed is not left with both signatures: the upload can be repeated', async (ctx) => {
+    if (!pgAvailable) return ctx.skip();
+    await ds.query(`UPDATE "legal_entities" SET "headName" = 'Директор ВИГАДАНИЙ' WHERE "id" = $1`, [ENTITY]);
+    await ds.getRepository(BillingSettings).save({
+      id: 1,
+      contractsEmails: 'contracts@example.com',
+      seller: { code: '87654321', signerName: 'Постачальник ВИГАДАНИЙ' },
+    } as never);
+    const files = new Map<string, Buffer>();
+    const storage = {
+      put: async (key: string, data: Buffer) => {
+        if (files.has(key)) throw new Error('EEXIST');
+        files.set(key, data);
+      },
+      get: async (key: string) => files.get(key) ?? Promise.reject(new Error('ENOENT')),
+    } as unknown as StorageService;
+    const pdf = Buffer.from('%PDF-1.7\nДоговір\n%%EOF\n');
+    const names: Record<string, string> = {
+      '01': 'Вигаданий Директор Тестович',
+      '02': 'Вигаданий Постачальник Петрович',
+    };
+    const kep = {
+      verify: async (_doc: Buffer, sig: Buffer) => ({
+        signer: {
+          fullName: names[sig.toString('hex')],
+          edrpou: '',
+          drfoMasked: '',
+          issuer: 'КНЕДП',
+          serial: '1',
+          signedAt: null,
+        },
+        level: 'QUALIFIED',
+        der: sig,
+      }),
+    };
+    const audit = new AuditService(ds.getRepository(AuditLog));
+    const mail = new ContractMailService(
+      ds.getRepository(ContractMailOutbox),
+      ds.getRepository(OfferSignature),
+      ds.getRepository(SignupRequest),
+      ds.getRepository(ServiceContract),
+      ds.getRepository(LegalEntity),
+      ds.getRepository(User),
+      ds.getRepository(BillingSettings),
+      { configured: false, send: vi.fn() } as unknown as MailService,
+      storage,
+      audit,
+    );
+    const heads = new HeadSignerService({} as never);
+    (heads as unknown as { env: object }).env = {
+      ...(heads as unknown as { env: object }).env,
+      companyRegistryUrl: '',
+    };
+    const service = new ServiceContractService(
+      ds.getRepository(ServiceContract),
+      ds.getRepository(LegalEntity),
+      ds.getRepository(BillingSettings),
+      kep as never,
+      heads,
+      storage,
+      audit,
+      { assertSafe: async () => undefined } as never,
+      mail,
+      { forget: () => undefined } as never,
+    );
+    const by = { id: 'b2222222-2222-4222-8222-222222222222', role: 'VENDOR' } as never;
+    const { id } = await service.create(
+      { legalEntityId: ENTITY, number: '12/2026', date: '2026-12-18' },
+      { buffer: pdf, originalname: 'dohovir.pdf' },
+      by,
+    );
+    await service.addSignature(id, 'customer', { buffer: Buffer.from([1]), originalname: 'c.p7s' }, by);
+    const enqueue = vi.spyOn(mail, 'enqueue').mockRejectedValueOnce(new Error('connection lost'));
+    await expect(
+      service.addSignature(id, 'vendor', { buffer: Buffer.from([2]), originalname: 'v.p7s' }, by),
+    ).rejects.toThrow('connection lost');
+    const [half] = (await ds.query(`SELECT "status", "vendorSignatureKey" FROM "service_contracts" WHERE "id" = $1`, [
+      id,
+    ])) as { status: string; vendorSignatureKey: string | null }[];
+    expect(half).toEqual({ status: 'DRAFT', vendorSignatureKey: null });
+
+    enqueue.mockRestore();
+    const done = await service.addSignature(id, 'vendor', { buffer: Buffer.from([2]), originalname: 'v.p7s' }, by);
+    expect(done.status).toBe('SIGNED');
+    const [entity] = (await ds.query(`SELECT "contractBasis" FROM "legal_entities" WHERE "id" = $1`, [ENTITY])) as {
+      contractBasis: string;
+    }[];
+    expect(entity.contractBasis).toBe('CONTRACT');
+    const letters = (await ds.query(
+      `SELECT 1 FROM "contract_mail_outbox" WHERE "kind" = 'CONTRACT' AND "sourceId" = $1`,
+      [id],
+    )) as unknown[];
+    expect(letters).toHaveLength(1);
   });
 });
