@@ -237,6 +237,8 @@ export interface OfferStatus {
   headName: string;
   entityName: string;
   canSign: boolean;
+  /** An acceptance document is formed and waits for the signature — shown again after a reload. */
+  openDocument: boolean;
   widget: WidgetConfig;
 }
 

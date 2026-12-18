@@ -2,8 +2,12 @@ import { IitSignWidgetService } from '../../services/iit-sign-widget.service';
 import { renderPage } from '../../../testing/page.testing';
 import { KepSignComponent } from './kep-sign.component';
 
-/** A document of a test (not a real offer): «тест» in base64. */
-const DOC = { fileName: 'заява.txt', content: btoa('test') };
+/** A document of a test (not a real offer): «%PDF-» and bytes that are not text, in base64. */
+const PDF_BYTES = [0x25, 0x50, 0x44, 0x46, 0x2d, 0xe2, 0x80, 0x9c, 0xff];
+const DOC = {
+  fileName: 'zayava-reiestratsiia-40000011.pdf',
+  content: btoa(String.fromCharCode(...PDF_BYTES)),
+};
 
 type State = {
   mode: () => string;
@@ -84,5 +88,25 @@ describe('KepSignComponent — підпис КЕП', () => {
     } as unknown as Event);
     expect(signed).toHaveBeenCalledWith(btoa('sig'));
     fixture.destroy();
+  });
+
+  it('download saves the exact bytes as application/pdf', async () => {
+    const { s } = render(false);
+    const create = vi.fn((_blob: Blob) => 'blob:test');
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    s.download();
+    const blob = create.mock.calls[0][0];
+    expect(blob.type).toBe('application/pdf');
+    expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual(PDF_BYTES);
+    click.mockRestore();
+  });
+
+  it('names the file to sign: «Підпишіть саме цей файл»', () => {
+    const { el } = render(false);
+    expect(el.textContent).toContain('Підпишіть саме цей файл');
+    expect(el.textContent).toContain('zayava-reiestratsiia-40000011.pdf');
   });
 });

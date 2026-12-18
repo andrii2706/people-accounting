@@ -12,7 +12,7 @@ import { KEP_SIGN_TOOLS, MAX_SIGNATURE_BYTES } from '../../constants/signature.c
 import type { SignDocument, WidgetConfig } from '../../interfaces/auth.interface';
 import type { SigningMode } from '../../interfaces/signature.interface';
 import { IitSignWidgetService } from '../../services/iit-sign-widget.service';
-import { fromBase64, saveBytes, toBase64 } from '../../utils/file.utils';
+import { documentMime, fromBase64, saveBytes, toBase64 } from '../../utils/file.utils';
 import { UiButtonComponent, UiIconComponent, UiToastService } from '@mr/ui';
 
 /**
@@ -58,7 +58,7 @@ export class KepSignComponent implements OnDestroy {
 
   protected download() {
     const doc = this.document();
-    saveBytes(fromBase64(doc.content), doc.fileName, 'text/plain;charset=utf-8');
+    saveBytes(fromBase64(doc.content), doc.fileName, documentMime(doc.fileName));
   }
 
   protected async readKey() {
