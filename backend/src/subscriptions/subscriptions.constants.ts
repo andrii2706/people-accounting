@@ -1,9 +1,34 @@
 import type { UserRole } from '../shared/interfaces/auth.interface.js';
 import type { KepLevel } from '../shared/interfaces/kep.interface.js';
-import type { PlanCode, SellerDetails } from '../shared/interfaces/subscription.interface.js';
+import type { ContractMailKind, PlanCode, SellerDetails } from '../shared/interfaces/subscription.interface.js';
 
 /** The only row of `billing_settings`. */
 export const BILLING_SETTINGS_ID = 1;
+
+/** The kinds of signed documents mailed to the vendor (for `ParseEnumPipe`). */
+export const CONTRACT_MAIL_KIND = { OFFER: 'OFFER', SIGNUP: 'SIGNUP', CONTRACT: 'CONTRACT' } as const;
+
+/** The subject of the letter with a signed document. */
+export const CONTRACT_MAIL_SUBJECTS: Record<ContractMailKind, (name: string, edrpou: string, label: string) => string> =
+  {
+    SIGNUP: (name, edrpou) => `Заява про реєстрацію: ${name}, ЄДРПОУ ${edrpou}`,
+    OFFER: (name, edrpou) => `Акцепт оферти: ${name}, ЄДРПОУ ${edrpou}`,
+    CONTRACT: (name, edrpou, number) => `Договір про надання послуг № ${number}: ${name}, ЄДРПОУ ${edrpou}`,
+  };
+
+/** The first line of the letter: what was signed. */
+export const CONTRACT_MAIL_TITLES: Record<ContractMailKind, string> = {
+  SIGNUP: 'Керівник юридичної особи підписав заяву про реєстрацію в застосунку кваліфікованим електронним підписом.',
+  OFFER: 'Клієнт підписав Договір публічної оферти кваліфікованим електронним підписом керівника.',
+  CONTRACT: 'Сторони підписали Договір про надання послуг кваліфікованими електронними підписами.',
+};
+
+/** Where «Надіслати ще раз» / «Завантажити» are written in the audit log. */
+export const CONTRACT_MAIL_AUDIT_ENTITY: Record<ContractMailKind, string> = {
+  SIGNUP: 'signup',
+  OFFER: 'offer-signature',
+  CONTRACT: 'service-contract',
+};
 
 /** A letter with a signed contract: after so many refused tries it is FAILED (and the alert goes once). */
 export const CONTRACT_MAIL_MAX_ATTEMPTS = 10;
@@ -117,5 +142,17 @@ export const OTHER_INVOICE_PREFIXES: readonly string[] = ['ОП', 'ВО', 'КД'
 export const AMOUNT_TOLERANCE = 0.01;
 /** A statement file of the vendor — at most. */
 export const STATEMENT_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The PDF of a bilateral service contract — at most 10 MB. */
+export const SERVICE_CONTRACT_MAX_BYTES = 10 * 1024 * 1024;
+
+/** A detached KEP signature (.p7s with its certificates and timestamps) — far below 1 MB. */
+export const SERVICE_CONTRACT_SIGNATURE_MAX_BYTES = 1024 * 1024;
+
+/** The first bytes of every PDF file. */
+export const PDF_MAGIC = '%PDF-';
+
+/** The parties that sign a service contract (the route parameter). */
+export const SERVICE_CONTRACT_PARTY = { customer: 'customer', vendor: 'vendor' } as const;
 /** The invoice for the next period comes (and is sent) this many days before the paid one ends. */
 export const RENEW_DAYS = 7;

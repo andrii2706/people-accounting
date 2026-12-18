@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type {
   InvoiceView,
   VendorBillingData,
+  ServiceContractView,
   VendorContractRow,
   VendorContractsView,
   VendorSubscriptionRow,
@@ -50,11 +51,12 @@ const INVOICE: InvoiceView = {
 };
 /** Signed offers: one sent, one given up, one legal entity that has not signed. */
 const SENT: VendorContractRow = {
+  kind: 'OFFER',
+  sourceId: 'sig1',
   legalEntityId: 'le1',
   entityName: 'ТОВ «Вигадана»',
   edrpou: '00000000',
-  signatureId: 'sig1',
-  termsVersion: '2026-11',
+  label: '2026-11',
   // 00:30 in Kyiv on 15.12 — still the 14th in UTC
   signedAt: '2026-12-14T22:30:00Z',
   signerName: 'Вигаданий Керівник',
@@ -65,7 +67,7 @@ const GAVE_UP: VendorContractRow = {
   legalEntityId: 'le2',
   entityName: 'ПП «Тестова»',
   edrpou: '11111111',
-  signatureId: 'sig2',
+  sourceId: 'sig2',
   mail: { status: 'FAILED', attempts: 10, sentAt: null, lastError: 'Error · EENVELOPE · SMTP 550' },
 };
 const UNSIGNED: VendorContractRow = {
@@ -73,12 +75,20 @@ const UNSIGNED: VendorContractRow = {
   legalEntityId: 'le3',
   entityName: 'ТОВ «Ще не підписала»',
   edrpou: '22222222',
-  signatureId: null,
+  sourceId: null,
   signedAt: null,
   mail: null,
 };
+/** The approved sign-up statement of le1, its letter waiting. */
+const STATEMENT: VendorContractRow = {
+  ...SENT,
+  kind: 'SIGNUP',
+  sourceId: 'req1',
+  label: '',
+  mail: { status: 'PENDING', attempts: 0, sentAt: null, lastError: '' },
+};
 const CONTRACTS: VendorContractsView = {
-  rows: [SENT, GAVE_UP, UNSIGNED],
+  rows: [STATEMENT, SENT, GAVE_UP, UNSIGNED],
   noRecipients: false,
   mailConfigured: true,
   failed: 1,
@@ -89,6 +99,38 @@ const DATA: VendorBillingData = {
   invoices: [INVOICE, { ...INVOICE, id: 'inv2', number: 'ВО-2', status: 'PAID' }],
   entities: [],
   contracts: CONTRACTS,
+  serviceContracts: [
+    {
+      id: 'c1',
+      legalEntityId: 'le1',
+      entityName: 'ТОВ «Вигадана»',
+      edrpou: '00000000',
+      headName: 'Тест ТЕСТЕНКО',
+      number: '12/2026',
+      date: '2026-12-18',
+      status: 'DRAFT',
+      customerSigned: true,
+      vendorSigned: false,
+      customerSignerName: 'Тестенко Тест Тестович',
+      vendorSignerName: '',
+      signedAt: null,
+    },
+    {
+      id: 'c2',
+      legalEntityId: 'le2',
+      entityName: 'ПП «Тестова»',
+      edrpou: '11111111',
+      headName: '',
+      number: '7/2026',
+      date: '2026-12-01',
+      status: 'SIGNED',
+      customerSigned: true,
+      vendorSigned: true,
+      customerSignerName: 'А',
+      vendorSignerName: 'Б',
+      signedAt: '2026-12-02T10:00:00Z',
+    },
+  ],
 };
 
 type State = {
@@ -97,6 +139,7 @@ type State = {
   selectedId: () => string | null;
   downloadContract: (r: VendorContractRow) => void;
   resendContract: (r: VendorContractRow) => void;
+  cancelContract: (c: ServiceContractView) => Promise<void>;
 };
 
 function render(contracts: Partial<VendorContractsView> = {}, entity?: string) {
@@ -104,7 +147,8 @@ function render(contracts: Partial<VendorContractsView> = {}, entity?: string) {
   const service = {
     setRequired: vi.fn(async () => undefined),
     resendContract: vi.fn(async (): Promise<VendorContractRow> => SENT),
-    contractUrl: (id: string) => `api/billing/contracts/${id}/download`,
+    cancelServiceContract: vi.fn(async () => undefined),
+    contractUrl: (kind: string, id: string) => `api/billing/contracts/${kind}/${id}/download`,
     invoiceUrl: (id: string) => `/api/vendor/invoices/${id}/docx`,
   };
   const page = renderPage<VendorSubscriptionsComponent, State>(VendorSubscriptionsComponent, {
@@ -173,9 +217,60 @@ describe('VendorSubscriptionsComponent — підписки й рахунки', 
 });
 
 describe('VendorSubscriptionsComponent — підписані договори', () => {
-  /** The row of the contracts table of one legal entity. */
-  const rowOf = (el: HTMLElement, id: string) =>
-    el.querySelector<HTMLElement>(`[data-entity="${id}"]`)!;
+  /** The row of the documents table of one legal entity (its offer, unless another kind is named). */
+  const rowOf = (el: HTMLElement, id: string, kind = 'OFFER') =>
+    el.querySelector<HTMLElement>(`[data-entity="${id}"][data-kind="${kind}"]`)!;
+
+  it('«Підписані документи»: a row per document with its «Тип»', () => {
+    const { el } = render();
+    expect(el.querySelector('#contracts-title')?.textContent).toContain('Підписані документи');
+    const head = [
+      ...el.querySelectorAll('section[aria-labelledby="contracts-title"] thead th'),
+    ].map((th) => th.textContent?.trim());
+    expect(head).toContain('Тип');
+    expect(rowOf(el, 'le1', 'SIGNUP').textContent).toContain('Заява про реєстрацію');
+    expect(rowOf(el, 'le1').textContent).toContain('Акцепт оферти');
+    expect(rowOf(el, 'le1').textContent).toContain('ред. 2026-11');
+  });
+
+  it('«Додати договір» and the contracts not signed by both sides yet, each with «Продовжити»', () => {
+    const { el } = render();
+    const section = el.querySelector('section[aria-labelledby="contracts-title"]')!;
+    const add = [...section.querySelectorAll('a')].find((a) =>
+      a.textContent?.includes('Додати договір'),
+    );
+    expect(add?.getAttribute('href')).toBe('/vendor/contracts/new');
+    const drafts = section.querySelector('[data-drafts]')!;
+    expect(drafts.textContent).toContain('№ 12/2026');
+    expect(drafts.textContent).toContain('є підпис замовника, немає вашого підпису');
+    expect(drafts.textContent).not.toContain('7/2026');
+    const next = [...drafts.querySelectorAll('a')].find((a) =>
+      a.textContent?.includes('Продовжити'),
+    );
+    expect(next?.getAttribute('href')).toBe('/vendor/contracts/new?id=c1');
+  });
+
+  it('«Скасувати» a contract not signed by both yet — after a confirmation', async () => {
+    const { s, el, service, toast, confirm } = render();
+    const drafts = el.querySelector('[data-drafts]')!;
+    expect(
+      [...drafts.querySelectorAll('ui-button')].some((b) => b.textContent?.includes('Скасувати')),
+    ).toBe(true);
+    await s.cancelContract(DATA.serviceContracts[0]);
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Скасувати договір № 12/2026?' }),
+    );
+    expect(service.cancelServiceContract).toHaveBeenCalledWith('c1');
+    expect(toast.success).toHaveBeenCalledWith('Договір № 12/2026 скасовано');
+  });
+
+  it('a waiting letter while the mail is not configured: «не надіслано — пошту не налаштовано»', () => {
+    const waiting = rowOf(render({ mailConfigured: false }).el, 'le1', 'SIGNUP');
+    expect(waiting.textContent).toContain('не надіслано — пошту не налаштовано');
+    TestBed.resetTestingModule();
+    const queued = rowOf(render().el, 'le1', 'SIGNUP');
+    expect(queued.textContent).not.toContain('пошту не налаштовано');
+  });
 
   it('кожна юрособа: дата підпису за Києвом, стан листа; без підпису — без кнопок', () => {
     const { el } = render();
@@ -214,13 +309,18 @@ describe('VendorSubscriptionsComponent — підписані договори',
     const { s, download, service, toast } = render();
     s.downloadContract(SENT);
     expect(download).toHaveBeenCalledWith(
-      'api/billing/contracts/sig1/download',
+      'api/billing/contracts/OFFER/sig1/download',
       'oferta-00000000.zip',
+    );
+    s.downloadContract(STATEMENT);
+    expect(download).toHaveBeenCalledWith(
+      'api/billing/contracts/SIGNUP/req1/download',
+      'zayava-reiestratsiia-00000000.zip',
     );
     s.resendContract(GAVE_UP);
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(service.resendContract).toHaveBeenCalledWith('sig2');
-    expect(toast.success).toHaveBeenCalledWith('ПП «Тестова»: договір надіслано на пошту');
+    expect(service.resendContract).toHaveBeenCalledWith('OFFER', 'sig2');
+    expect(toast.success).toHaveBeenCalledWith('ПП «Тестова»: документ надіслано на пошту');
     service.resendContract.mockResolvedValueOnce({
       ...GAVE_UP,
       mail: { ...GAVE_UP.mail!, status: 'PENDING' },

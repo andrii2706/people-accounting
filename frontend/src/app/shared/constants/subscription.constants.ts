@@ -5,6 +5,7 @@ import type {
   UserRole,
 } from '../interfaces/auth.interface';
 import type {
+  ContractMailKind,
   ContractMailStatus,
   InvoiceStatus,
   PaymentStatus,
@@ -123,7 +124,21 @@ export const BANK_AUTO_TEXT =
 export const BANK_MANUAL_TEXT =
   'Доступ продовжується після надходження коштів — постачальник позначає оплату, зазвичай протягом робочого дня.';
 
-/** The letter with a signed contract to the vendor («Підписки й рахунки» → «Підписані договори»). */
+/** «Підписки й рахунки» → «Підписані документи» → «Тип». */
+export const CONTRACT_KIND_LABELS: Record<ContractMailKind, string> = {
+  SIGNUP: 'Заява про реєстрацію',
+  OFFER: 'Акцепт оферти',
+  CONTRACT: 'Договір про надання послуг',
+};
+
+/** The fallback name of the .zip (the server's Content-Disposition names it the same way). */
+export const CONTRACT_ZIP_PREFIX: Record<ContractMailKind, string> = {
+  SIGNUP: 'zayava-reiestratsiia',
+  OFFER: 'oferta',
+  CONTRACT: 'dohovir',
+};
+
+/** The letter with a signed document to the vendor («Підписки й рахунки» → «Підписані документи»). */
 export const CONTRACT_MAIL_LABELS: Record<ContractMailStatus, string> = {
   SENT: 'Надіслано на пошту',
   PENDING: 'Очікує надсилання',
@@ -135,6 +150,12 @@ export const CONTRACT_MAIL_TONES: Record<ContractMailStatus, string> = {
   PENDING: 'bg-warning/10 text-warning',
   FAILED: 'bg-danger/10 text-danger',
 };
+
+/** «Додати договір»: the PDF limit of the server (SERVICE_CONTRACT_MAX_BYTES). */
+export const SERVICE_CONTRACT_MAX_MB = 10;
+
+/** The same words as the server's refusal of a non-PDF contract. */
+export const CONTRACT_PDF_REFUSED = 'Договір приймаємо лише у PDF';
 
 /** The backend gives up after so many refused tries (CONTRACT_MAIL_MAX_ATTEMPTS). */
 export const CONTRACT_MAIL_MAX_ATTEMPTS = 10;

@@ -18,6 +18,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 # fallback copy of the ЦЗО list of qualified providers (KEP_VERIFIER=dstu downloads a fresh one itself)
 COPY --from=build /app/kep ./kep
+# the fonts embedded into the PDF documents signed with KEP (Noto Serif, SIL OFL 1.1)
+COPY --from=build /app/assets ./assets
 COPY package.json ./
 RUN mkdir -p storage/files && chown -R node:node storage
 USER node

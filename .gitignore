@@ -16,3 +16,5 @@ backend/storage/
 backend/kep/*.p7b
 # the data of the 1C test stand (scripts/fake-1c)
 scripts/fake-1c/data.json
+# the test keys of the local sign-up (npm run dev:sign, npm run e2e:signup) — never committed
+backend/.dev-kep/

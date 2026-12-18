@@ -368,6 +368,7 @@ const PAGES: [string, Type<unknown>, Record<string, unknown>, string | RegExp][]
         invoices: [],
         entities: [{ id: 'le1', name: 'ТОВ «Вигадана»', code: '00000000', billingRequired: false }],
         contracts: { rows: [], noRecipients: false, mailConfigured: true, failed: 0, pending: 0 },
+        serviceContracts: [],
       },
     },
     /Увімкнути оплату/,

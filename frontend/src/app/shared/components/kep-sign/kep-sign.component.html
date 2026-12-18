@@ -66,6 +66,10 @@
       >
         <ui-icon name="download" [size]="14" /> Завантажте файл {{ document().fileName }}
       </button>
+      <p class="mt-1 text-xs text-muted">
+        Підпишіть саме цей файл: <b class="font-mono">{{ document().fileName }}</b
+        >. Не відкривайте його для змін і не зберігайте наново — підпис іншого файлу не приймемо.
+      </p>
     </li>
     <li>
       Підпишіть його КЕП ({{ signer() }}) будь-яким засобом:

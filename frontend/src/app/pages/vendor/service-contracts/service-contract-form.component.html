@@ -1,0 +1,211 @@
+<a routerLink="/vendor/subscriptions" class="text-sm text-muted hover:text-ink">
+  ← Підписки й рахунки
+</a>
+
+@if (contract(); as c) {
+  <h1 class="mt-2 text-2xl font-semibold">Договір № {{ c.number }}</h1>
+  <p class="mb-6 text-sm text-muted">
+    {{ c.entityName }} · ЄДРПОУ {{ c.edrpou }} · від {{ isoToDisplay(c.date) }}
+  </p>
+
+  <section class="card mb-4 flex items-center gap-3 p-5">
+    <span class="grid size-7 shrink-0 place-items-center rounded-full bg-ok text-white">
+      <ui-icon name="check" [size]="16" />
+    </span>
+    <p class="text-sm">Договір завантажено (PDF)</p>
+  </section>
+
+  <!-- step 2: the customer's head -->
+  <section class="card mb-4 p-5" data-step="customer" aria-labelledby="step-customer">
+    @if (c.customerSigned) {
+      <p class="flex items-center gap-3 text-sm">
+        <span class="grid size-7 shrink-0 place-items-center rounded-full bg-ok text-white">
+          <ui-icon name="check" [size]="16" />
+        </span>
+        <span id="step-customer"><b>Підпис замовника</b> — {{ c.customerSignerName }}</span>
+      </p>
+    } @else {
+      <div class="mb-3 flex items-center gap-3">
+        <span
+          class="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand-600"
+          >2</span
+        >
+        <div>
+          <h2 id="step-customer" class="text-lg font-semibold">Підпис замовника (.p7s)</h2>
+          <p class="text-sm text-muted">Файл підпису саме цього PDF.</p>
+        </div>
+      </div>
+      <p class="mb-3 text-sm text-muted">
+        Має підписати керівник: <b class="text-ink">{{ c.headName || 'не вказано в картці' }}</b>
+        (за карткою юрособи; якщо ЄДР відповідає — за ЄДР).
+      </p>
+      @if (signError().customer) {
+        <ui-alert class="mb-3 block" tone="danger" heading="Підпис не прийнято">
+          {{ signError().customer }}
+        </ui-alert>
+      }
+      <label class="btn btn-secondary cursor-pointer" [class.opacity-60]="!!busy()">
+        <ui-icon name="upload" />
+        {{ busy() === 'customer' ? 'Перевіряємо…' : 'Обрати файл підпису й перевірити' }}
+        <input
+          type="file"
+          class="sr-only"
+          accept=".p7s,application/pkcs7-signature"
+          [disabled]="!!busy()"
+          (change)="pickSignature('customer', $event)"
+        />
+      </label>
+    }
+  </section>
+
+  <!-- step 3: the vendor -->
+  <section class="card mb-4 p-5" data-step="vendor" aria-labelledby="step-vendor">
+    @if (c.vendorSigned) {
+      <p class="flex items-center gap-3 text-sm">
+        <span class="grid size-7 shrink-0 place-items-center rounded-full bg-ok text-white">
+          <ui-icon name="check" [size]="16" />
+        </span>
+        <span id="step-vendor"><b>Ваш підпис</b> — {{ c.vendorSignerName }}</span>
+      </p>
+    } @else {
+      <div class="mb-3 flex items-center gap-3">
+        <span
+          class="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand-600"
+          >3</span
+        >
+        <div>
+          <h2 id="step-vendor" class="text-lg font-semibold">Ваш підпис (.p7s)</h2>
+          <p class="text-sm text-muted">
+            КЕП підписанта з
+            <a class="underline" routerLink="/vendor/pricing">«Тарифи та реквізити»</a>.
+          </p>
+        </div>
+      </div>
+      @if (signError().vendor) {
+        <ui-alert class="mb-3 block" tone="danger" heading="Підпис не прийнято">
+          {{ signError().vendor }}
+        </ui-alert>
+      }
+      <label class="btn btn-secondary cursor-pointer" [class.opacity-60]="!!busy()">
+        <ui-icon name="upload" />
+        {{ busy() === 'vendor' ? 'Перевіряємо…' : 'Обрати файл підпису й перевірити' }}
+        <input
+          type="file"
+          class="sr-only"
+          accept=".p7s,application/pkcs7-signature"
+          [disabled]="!!busy()"
+          (change)="pickSignature('vendor', $event)"
+        />
+      </label>
+    }
+  </section>
+
+  @if (c.status === 'SIGNED') {
+    <div class="rounded-xl border border-ok/30 bg-ok/10 p-4 text-sm" role="status">
+      <p class="font-semibold text-ok">Договір підписано обома сторонами</p>
+      <p class="mt-1">
+        {{ c.entityName }} тепер працює за договором — оферта їй не потрібна. Лист із PDF і двома
+        підписами поставлено в чергу на вашу пошту.
+      </p>
+    </div>
+    <a routerLink="/vendor/subscriptions" class="btn btn-secondary mt-4 inline-flex">
+      ← До підписаних документів
+    </a>
+  }
+} @else if (loading()) {
+  <div class="card mt-4 space-y-3 p-5" aria-busy="true">
+    <div class="skeleton h-4 w-1/3"></div>
+    <div class="skeleton h-4 w-2/3"></div>
+  </div>
+} @else {
+  <h1 class="mt-2 text-2xl font-semibold">Додати договір про надання послуг</h1>
+  <p class="mb-6 max-w-3xl text-sm text-muted">
+    Договір складають і підписують поза системою. Сюди додайте остаточний PDF і два файли підпису
+    (.p7s) — замовника й ваш. Кожен підпис перевіряємо саме з цим PDF. Коли є обидва, юрособа працює
+    за договором (оферта їй більше не потрібна), а PDF з підписами йде вам на пошту.
+  </p>
+  @if (notFound()) {
+    <ui-alert class="mb-4 block" tone="warning" heading="Договір не знайдено">
+      Можливо, його вже видалено. Додайте договір ще раз.
+    </ui-alert>
+  }
+
+  <form class="card mb-4 p-5" (submit)="$event.preventDefault(); submit()" novalidate>
+    <div class="mb-4 flex items-center gap-3">
+      <span
+        class="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand-600"
+        >1</span
+      >
+      <div>
+        <h2 class="text-lg font-semibold">Договір</h2>
+        <p class="text-sm text-muted">Остаточна версія — та, яку підписали сторони.</p>
+      </div>
+    </div>
+    <div class="grid gap-4 md:grid-cols-[2fr_1fr_1fr]">
+      <ui-form-field label="Юрособа" [required]="true">
+        <ui-select
+          ariaLabel="Юрособа"
+          placeholder="Оберіть юрособу"
+          [searchable]="true"
+          [options]="entityOptions()"
+          [value]="entityId()"
+          (valueChange)="entityId.set($event)"
+        />
+      </ui-form-field>
+      <ui-form-field label="Номер договору" [required]="true">
+        <input
+          class="input"
+          maxlength="50"
+          placeholder="напр. 12/2026"
+          [value]="number()"
+          (input)="number.set($any($event.target).value)"
+        />
+      </ui-form-field>
+      <ui-form-field label="Дата договору" [required]="true">
+        <ui-date-input
+          ariaLabel="Дата договору"
+          [value]="date()"
+          (valueChange)="date.set($event)"
+        />
+      </ui-form-field>
+    </div>
+    <div
+      class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line p-4"
+    >
+      <p class="text-sm">
+        <ui-icon name="fileText" /> {{ pdf()?.name || 'Файл договору' }}
+        <span class="block text-xs text-muted">
+          Лише PDF, до {{ maxMb }} МБ. Word (.docx) не приймаємо — збережіть як PDF.
+        </span>
+      </p>
+      <label class="btn btn-secondary cursor-pointer">
+        Обрати файл
+        <input
+          type="file"
+          class="sr-only"
+          accept=".pdf,application/pdf"
+          (change)="pickPdf($event)"
+        />
+      </label>
+    </div>
+    @if (formError()) {
+      <ui-alert class="mt-4 block" tone="danger" heading="Договір не додано">
+        {{ formError() }}
+      </ui-alert>
+    }
+    <div class="mt-4 flex justify-end">
+      <ui-button type="submit" [busy]="busy() === 'pdf'" [disabled]="!!busy()">
+        Завантажити договір
+      </ui-button>
+    </div>
+  </form>
+
+  <section class="card mb-4 p-5 opacity-60" aria-hidden="true">
+    <p class="font-semibold">2 · Підпис замовника (.p7s)</p>
+    <p class="text-sm text-muted">КЕП керівника юрособи.</p>
+  </section>
+  <section class="card mb-4 p-5 opacity-60" aria-hidden="true">
+    <p class="font-semibold">3 · Ваш підпис (.p7s)</p>
+    <p class="text-sm text-muted">КЕП підписанта з «Тарифи та реквізити».</p>
+  </section>
+}

@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { RouterLink } from '@angular/router';
 import type { MenuAction } from '../../../shared/interfaces/ui.interface';
 import {
+  CONTRACT_KIND_LABELS,
   CONTRACT_MAIL_LABELS,
   CONTRACT_MAIL_MAX_ATTEMPTS,
   CONTRACT_MAIL_TONES,
+  CONTRACT_ZIP_PREFIX,
   INVOICE_STATUS_LABELS,
   PLAN_LABELS,
   SUBSCRIPTION_STATE_LABELS,
@@ -17,11 +19,12 @@ import {
 import type {
   InvoiceView,
   VendorBillingData,
+  ServiceContractView,
   VendorContractRow,
   VendorSubscriptionRow,
 } from '../../../shared/interfaces/subscription.interface';
 import { UaDatePipe } from '../../../shared/pipes/ua-date.pipe';
-import { kyivDate } from '../../../shared/utils/date.utils';
+import { isoToDisplay, kyivDate } from '../../../shared/utils/date.utils';
 import { FileDownloadService } from '../../../shared/services/file-download.service';
 import { VendorBillingService } from '../../../shared/services/vendor-billing.service';
 import { apiErrorMessage } from '../../../shared/utils/api-error.utils';
@@ -88,6 +91,12 @@ export class VendorSubscriptionsComponent {
   protected readonly entityToBill = signal('');
 
   protected readonly contracts = computed(() => this.data().contracts);
+  /** Service contracts still waiting for a signature — «Продовжити» opens «Додати договір» on them. */
+  protected readonly draftContracts = computed(() =>
+    this.data().serviceContracts.filter((c) => c.status === 'DRAFT'),
+  );
+  protected readonly isoToDisplay = isoToDisplay;
+  protected readonly kindLabels = CONTRACT_KIND_LABELS;
   protected readonly mailLabels = CONTRACT_MAIL_LABELS;
   protected readonly mailTones = CONTRACT_MAIL_TONES;
   protected readonly maxAttempts = CONTRACT_MAIL_MAX_ATTEMPTS;
@@ -291,25 +300,50 @@ export class VendorSubscriptionsComponent {
 
   // ── signed contracts ─────────────────────────────────────────────────────────────────────────────────────────
 
+  protected draftState(c: ServiceContractView): string {
+    const customer = c.customerSigned ? 'є підпис замовника' : 'немає підпису замовника';
+    const vendor = c.vendorSigned ? 'є ваш підпис' : 'немає вашого підпису';
+    return `${customer}, ${vendor}`;
+  }
+
+  /** A wrong upload (PDF, number or date): the draft goes, its number is free again. */
+  protected async cancelContract(c: ServiceContractView) {
+    const ok = await this.dialogs.confirm({
+      title: `Скасувати договір № ${c.number}?`,
+      text: `${c.entityName}: договір і додані підписи зникнуть зі списку. Номер можна буде використати знову.`,
+      confirmLabel: 'Скасувати договір',
+      cancelLabel: 'Залишити',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    await this.run(
+      () => this.service.cancelServiceContract(c.id),
+      `Договір № ${c.number} скасовано`,
+    );
+  }
+
   protected contractUrl(row: VendorContractRow) {
-    return row.signatureId ? this.service.contractUrl(row.signatureId) : '';
+    return row.sourceId ? this.service.contractUrl(row.kind, row.sourceId) : '';
   }
 
   /** The .zip with the signed document and its .p7s, as stored. */
   protected downloadContract(row: VendorContractRow) {
-    if (!row.signatureId) return;
-    void this.files.download(this.contractUrl(row), `oferta-${row.edrpou}.zip`);
+    if (!row.sourceId) return;
+    void this.files.download(
+      this.contractUrl(row),
+      `${CONTRACT_ZIP_PREFIX[row.kind]}-${row.edrpou}.zip`,
+    );
   }
 
-  /** A new letter with the contract; the earlier one stays in the history. */
+  /** A new letter with the document; the earlier one stays in the history. */
   protected resendContract(row: VendorContractRow) {
-    const id = row.signatureId;
+    const id = row.sourceId;
     if (!id) return;
     void this.run(
-      () => this.service.resendContract(id),
+      () => this.service.resendContract(row.kind, id),
       (r) =>
         r.mail?.status === 'SENT'
-          ? `${row.entityName}: договір надіслано на пошту`
+          ? `${row.entityName}: документ надіслано на пошту`
           : `${row.entityName}: лист у черзі — піде, щойно запрацює пошта`,
     );
   }

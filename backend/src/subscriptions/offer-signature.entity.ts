@@ -32,12 +32,17 @@ export class OfferSignature {
   @Column({ type: 'varchar', length: 20 })
   termsVersion: string;
 
-  /** The exact text offered for signing (UTF-8). */
+  /** The text of the acceptance document — for search and audit; signed is the stored PDF (`documentKey`). */
   @Column({ type: 'text' })
   document: string;
 
+  /** SHA-256 of the bytes offered for signing (the PDF; the text for a legacy row). */
   @Column({ type: 'varchar', length: 64 })
   documentSha256: string;
+
+  /** The PDF offered for signing, in the storage; null — a legacy text row (`document` is the signed text). */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  documentKey: string | null;
 
   @Column({ type: 'varchar', length: 10, default: 'PENDING' })
   status: OfferSignatureStatus;

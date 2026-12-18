@@ -18,7 +18,10 @@ import { TERMS_EXEMPT_ROLES, TERMS_VERSION } from './terms.constants.js';
 @Injectable()
 export class OfferGateService {
   private readonly env = loadEnv();
-  private readonly cache = new Map<string, { version: string | null; selfRegistered: boolean; at: number }>();
+  private readonly cache = new Map<
+    string,
+    { version: string | null; selfRegistered: boolean; contract: boolean; at: number }
+  >();
 
   constructor(
     @InjectRepository(LegalEntity) private readonly entities: Repository<LegalEntity>,
@@ -38,7 +41,8 @@ export class OfferGateService {
     if (!this.required(user, true)) return true;
     const entity = await this.entity(user.legalEntityId!);
     if (!this.required(user, entity.selfRegistered)) return true;
-    return entity.version === TERMS_VERSION;
+    // a signed bilateral service contract replaces the offer
+    return entity.contract || entity.version === TERMS_VERSION;
   }
 
   private async entity(legalEntityId: string) {
@@ -46,9 +50,14 @@ export class OfferGateService {
     if (hit && Date.now() - hit.at < GATE_CACHE_MS) return hit;
     const entity = await this.entities.findOne({
       where: { id: legalEntityId },
-      select: { id: true, offerVersion: true, billingRequired: true },
+      select: { id: true, offerVersion: true, billingRequired: true, contractBasis: true },
     });
-    const row = { version: entity?.offerVersion ?? null, selfRegistered: !!entity?.billingRequired, at: Date.now() };
+    const row = {
+      version: entity?.offerVersion ?? null,
+      selfRegistered: !!entity?.billingRequired,
+      contract: entity?.contractBasis === 'CONTRACT',
+      at: Date.now(),
+    };
     this.cache.set(legalEntityId, row);
     return row;
   }

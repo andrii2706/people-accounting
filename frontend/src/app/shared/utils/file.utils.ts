@@ -16,7 +16,12 @@ export function fromBase64(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** Save bytes as a file in the browser. */
+/** The type of a document offered for signing, from its name: the PDF, or the text of a legacy one. */
+export function documentMime(fileName: string) {
+  return /\.pdf$/i.test(fileName) ? 'application/pdf' : 'text/plain;charset=utf-8';
+}
+
+/** Save bytes as a file in the browser: a Blob of the bytes themselves, never a text round trip. */
 export function saveBytes(bytes: Uint8Array<ArrayBuffer>, fileName: string, type: string) {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
   const a = document.createElement('a');

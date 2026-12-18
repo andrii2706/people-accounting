@@ -1,3 +1,4 @@
+import type { KepLevel } from './kep.interface.js';
 import type { IsoDate } from './common.interface.js';
 
 /** MONTHLY / YEARLY — a fixed price; ENTERPRISE — long-term cooperation on individual terms. */
@@ -202,17 +203,69 @@ export type OfferSignatureStatus = 'PENDING' | 'SIGNED';
 /** The letter with a signed contract: PENDING — waits (mail off, a retry); SENT — accepted by SMTP; FAILED — gave up. */
 export type ContractMailStatus = 'PENDING' | 'SENT' | 'FAILED';
 
-/** /vendor → «Підписки й рахунки»: the signed offer of one legal entity and its letter to the vendor. */
-export interface VendorContractRow {
+/** What a letter to the vendor carries: the offer acceptance, the sign-up statement or the service contract. */
+export type ContractMailKind = 'OFFER' | 'SIGNUP' | 'CONTRACT';
+
+/** What a legal entity works on: the public offer (signed by its head) or a bilateral service contract. */
+export type ContractBasis = 'OFFER' | 'CONTRACT';
+
+/** A bilateral service contract: DRAFT — the PDF is uploaded, not both signatures yet; SIGNED — both are there. */
+export type ServiceContractStatus = 'DRAFT' | 'SIGNED';
+
+/** Whose signature of a service contract: the customer's head or the vendor. */
+export type ServiceContractParty = 'customer' | 'vendor';
+
+/** /vendor → «Договори»: a service contract and how far it is signed. */
+export interface ServiceContractView {
+  id: string;
   legalEntityId: string;
   entityName: string;
   edrpou: string;
-  /** The latest signed offer; null — not signed yet. */
-  signatureId: string | null;
-  termsVersion: string;
+  /** Who must sign for the customer, per the legal entity card. */
+  headName: string;
+  number: string;
+  date: string;
+  status: ServiceContractStatus;
+  customerSigned: boolean;
+  vendorSigned: boolean;
+  customerSignerName: string;
+  vendorSignerName: string;
+  signedAt: Date | null;
+}
+
+/** A signed document as the letter to the vendor sees it — whatever its kind. */
+export interface ContractSource {
+  kind: ContractMailKind;
+  id: string;
+  legalEntityId: string;
+  /** OFFER: the version of the offer · SIGNUP: '' · CONTRACT: the number of the contract. */
+  label: string;
+  signedAt: Date;
+  signerName: string;
+  signerIssuer: string;
+  kepLevel: KepLevel | null;
+  /** The stored document (`.pdf`, or `.txt` for one signed before PDF). */
+  documentKey: string;
+  /** Its detached signatures: one; a service contract — the customer's and the vendor's. */
+  signatureKeys: string[];
+}
+
+/**
+ * /vendor → «Підписки й рахунки» → «Підписані документи»: one signed document of a legal entity and its letter to
+ * the vendor. A legal entity with no signed offer and no service contract has one OFFER row with `sourceId` null.
+ */
+export interface VendorContractRow {
+  kind: ContractMailKind;
+  /** The document (the offer signature, the sign-up request, the service contract); null — the offer not signed yet. */
+  sourceId: string | null;
+  legalEntityId: string;
+  entityName: string;
+  edrpou: string;
+  /** OFFER: the version · SIGNUP: '' · CONTRACT: the number. */
+  label: string;
   signedAt: Date | null;
   signerName: string;
-  /** The latest letter of that signature; null — none queued. */
+  /** The latest letter of that document; null — none queued. */
   mail: VendorContractMail | null;
 }
 
@@ -238,7 +291,7 @@ export interface VendorContractsView {
 export interface OfferDocument {
   id: string;
   fileName: string;
-  /** The exact bytes to sign, base64 (UTF-8 text). */
+  /** The exact bytes to sign, base64: the stored PDF (the UTF-8 text for a document formed before PDF). */
   content: string;
 }
 
@@ -255,6 +308,8 @@ export interface OfferStatus {
   entityName: string;
   /** The user may form the document and upload the head's signature (the director, the entity admin). */
   canSign: boolean;
+  /** An acceptance document is formed and waits for the signature — the page shows it again after a reload. */
+  openDocument: boolean;
   /** The IIT widget (signing right on the page). */
   widget: { enabled: boolean; scriptUrl: string; frameUrl: string };
 }

@@ -1,19 +1,19 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { IsNull, Not, type Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
-import { P7S_MIME, TEXT_MIME } from '../common/constants/mime.constants.js';
+import { P7S_MIME, PDF_MIME, TEXT_MIME } from '../common/constants/mime.constants.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { loadEnv } from '../config/env.js';
+import { documentText, renderPdf } from '../documents/utils/pdf-document.utils.js';
+import { documentFileType, keepSignature, putOnce, signedBytes } from '../documents/utils/signed-document.utils.js';
 import { KepVerifierService } from '../kep/kep-verifier.service.js';
-import { matchesSignatureName, samePerson } from '../kep/utils/person-name.utils.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
-import { LegalEntitiesService } from '../legal-entities/legal-entities.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
-import type { KepSigner } from '../shared/interfaces/kep.interface.js';
 import type { OfferDocument, OfferStatus } from '../shared/interfaces/subscription.interface.js';
 import { StorageService } from '../storage/storage.service.js';
 import { ContractMailService } from './contract-mail.service.js';
+import { HeadSignerService } from './head-signer.service.js';
 import { OfferGateService } from './offer-gate.service.js';
 import { OfferSignature } from './offer-signature.entity.js';
 import { SUBSCRIPTION_MANAGERS } from './subscriptions.constants.js';
@@ -35,7 +35,7 @@ export class OfferService {
     @InjectRepository(OfferSignature) private readonly signatures: Repository<OfferSignature>,
     @InjectRepository(LegalEntity) private readonly entities: Repository<LegalEntity>,
     private readonly subscriptions: SubscriptionsService,
-    private readonly legalEntities: LegalEntitiesService,
+    private readonly heads: HeadSignerService,
     private readonly kep: KepVerifierService,
     private readonly gate: OfferGateService,
     private readonly storage: StorageService,
@@ -54,19 +54,22 @@ export class OfferService {
 
   async status(user: AuthUser): Promise<OfferStatus> {
     const entity = await this.entityOf(user);
+    const open = entity ? await this.openDocument(entity.id) : null;
     const signed = await this.signatures.findOne({
       where: { legalEntityId: user.legalEntityId ?? undefined, termsVersion: TERMS_VERSION, status: 'SIGNED' },
       order: { signedAt: 'DESC' },
     });
     return {
       version: TERMS_VERSION,
-      required: this.gate.required(user, !!entity?.billingRequired),
+      // on a signed service contract the offer is not asked
+      required: entity?.contractBasis !== 'CONTRACT' && this.gate.required(user, !!entity?.billingRequired),
       signed: entity?.offerVersion === TERMS_VERSION,
       signedAt: entity?.offerVersion === TERMS_VERSION ? entity.offerSignedAt : null,
       signerName: signed?.signerName ?? '',
       headName: entity ? `${entity.headPosition} ${entity.headName}`.trim() : '',
       entityName: entity ? entity.shortName || entity.fullName : '',
       canSign: !!entity && this.canSign(user),
+      openDocument: !!open,
       widget: {
         enabled: !!(this.env.signWidgetScriptUrl && this.env.signWidgetFrameUrl),
         scriptUrl: this.env.signWidgetScriptUrl,
@@ -75,13 +78,23 @@ export class OfferService {
     };
   }
 
-  /** A new acceptance document for the current version — the head signs exactly these bytes. */
+  /**
+   * The acceptance document of the current version, as PDF — the head signs exactly these bytes. Rendered once and
+   * stored; asked again (a reload of the page, a second click) — the same open document while it says the same
+   * (same version, same card of the legal entity), so a file downloaded earlier still matches.
+   */
   async document(user: AuthUser): Promise<OfferDocument> {
     const entity = await this.managed(user);
     if (!entity.headName.trim()) {
       throw new BadRequestException('У картці юрособи не вказано керівника — заповніть його й сформуйте документ');
     }
     const terms = await this.subscriptions.terms();
+    const open = await this.openDocument(entity.id);
+    if (open?.documentKey) {
+      const same = documentText(buildOfferDocument({ id: open.id, createdAt: open.createdAt, terms, entity }));
+      if (same === open.document)
+        return this.documentView(entity, open.id, open.documentKey, await this.storage.get(open.documentKey));
+    }
     const row = await this.signatures.save(
       this.signatures.create({
         legalEntityId: entity.id,
@@ -91,10 +104,28 @@ export class OfferService {
         requestedByUserId: user.id,
       }),
     );
-    const text = buildOfferDocument({ id: row.id, createdAt: row.createdAt, terms, entity });
-    const bytes = Buffer.from(text, 'utf8');
-    await this.signatures.update(row.id, { document: text, documentSha256: sha256(bytes) });
-    return { id: row.id, fileName: `oferta-${entity.edrpou}-${TERMS_VERSION}.txt`, content: bytes.toString('base64') };
+    const doc = buildOfferDocument({ id: row.id, createdAt: row.createdAt, terms, entity });
+    const pdf = await renderPdf(doc, { id: row.id, createdAt: row.createdAt });
+    const documentKey = `offers/${entity.id}/${row.id}.pdf`;
+    await this.storage.put(documentKey, pdf, PDF_MIME);
+    await this.signatures.update(row.id, { document: documentText(doc), documentSha256: sha256(pdf), documentKey });
+    return this.documentView(entity, row.id, documentKey, pdf);
+  }
+
+  /** The newest acceptance document of the current version still waiting for the signature (a PDF one). */
+  private openDocument(legalEntityId: string) {
+    return this.signatures.findOne({
+      where: { legalEntityId, termsVersion: TERMS_VERSION, status: 'PENDING', documentKey: Not(IsNull()) },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  private documentView(entity: LegalEntity, id: string, key: string, bytes: Buffer): OfferDocument {
+    return {
+      id,
+      fileName: `oferta-${entity.edrpou}-${TERMS_VERSION}${documentFileType(key).ext}`,
+      content: bytes.toString('base64'),
+    };
   }
 
   async sign(user: AuthUser, id: string, signatureBase64: string): Promise<OfferStatus> {
@@ -107,12 +138,9 @@ export class OfferService {
     }
     const signature = Buffer.from(signatureBase64, 'base64');
     await this.uploads.assertSafe(signature, 'offer.p7s', 'signature', { user });
-    const check = await this.kep.verify(Buffer.from(row.document, 'utf8'), signature);
-    await this.assertHead(entity, check.signer);
-
-    const base = `offers/${entity.id}/${row.id}`;
-    await this.storage.put(`${base}.txt`, Buffer.from(row.document, 'utf8'), TEXT_MIME);
-    await this.storage.put(`${base}.txt.p7s`, check.der, P7S_MIME);
+    const check = await this.kep.verify(await signedBytes(row, this.storage), signature);
+    await this.heads.assertHead(entity, check.signer, 'Оферту');
+    const signatureKey = await this.keepProof(entity, row, check.der);
     const now = new Date();
     // SIGNED and the letter to the vendor in one transaction: a signed contract is never left without its letter
     const letterId = await this.signatures.manager.transaction(async (m) => {
@@ -125,7 +153,7 @@ export class OfferService {
           signerDrfoMasked: check.signer.drfoMasked,
           signerIssuer: check.signer.issuer.slice(0, 500),
           kepLevel: check.level,
-          signatureKey: `${base}.txt.p7s`,
+          signatureKey,
           signedByUserId: user.id,
           signedAt: now,
         },
@@ -141,7 +169,7 @@ export class OfferService {
         user,
         m,
       );
-      return this.contractMail.queue(m, row);
+      return this.contractMail.enqueue('OFFER', row.id, m);
     });
     this.gate.forget(entity.id);
     // never inline: a mail error must not fail the signing (the daily job retries)
@@ -149,29 +177,15 @@ export class OfferService {
     return this.status(user);
   }
 
-  /** The signer is the head: per the ЄДР when it answers, otherwise per the legal entity card. */
-  private async assertHead(entity: LegalEntity, signer: KepSigner) {
-    if (signer.edrpou && signer.edrpou !== entity.edrpou) {
-      throw new BadRequestException(
-        `Ключ належить іншій організації (код ${signer.edrpou}). Підпишіть ключем керівника цієї юрособи.`,
-      );
-    }
-    const registryHead = this.env.companyRegistryUrl
-      ? await this.legalEntities
-          .lookup(entity.edrpou)
-          .then((c) => c.headFullName)
-          .catch(() => '')
-      : '';
-    const ok = registryHead
-      ? samePerson(signer.fullName, registryHead)
-      : matchesSignatureName(signer.fullName, entity.headName);
-    if (!ok) {
-      const head = registryHead || entity.headName || 'не вказано';
-      throw new BadRequestException(
-        `Підписав «${signer.fullName}», а керівник ${registryHead ? 'за ЄДР' : 'в картці юрособи'} — «${head}». ` +
-          'Оферту підписує керівник своїм КЕП.',
-      );
-    }
+  /**
+   * The signature next to the stored PDF (only the .p7s is added: the PDF is in the storage since it was formed).
+   * A legacy text row keeps both as text, as before.
+   */
+  private async keepProof(entity: LegalEntity, row: OfferSignature, der: Buffer): Promise<string> {
+    if (row.documentKey) return keepSignature(this.storage, row.documentKey, der);
+    const text = `offers/${entity.id}/${row.id}.txt`;
+    await putOnce(this.storage, text, Buffer.from(row.document, 'utf8'), TEXT_MIME);
+    return keepSignature(this.storage, text, der);
   }
 
   private async managed(user: AuthUser): Promise<LegalEntity> {

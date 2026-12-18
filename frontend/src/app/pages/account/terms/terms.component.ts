@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  type OnInit,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { KepSignComponent } from '../../../shared/components/kep-sign/kep-sign.component';
 import { TermsDocumentComponent } from '../../../shared/components/terms-document/terms-document.component';
@@ -23,7 +30,7 @@ import { UiButtonComponent, UiToastService } from '@mr/ui';
   imports: [TermsDocumentComponent, KepSignComponent, UaDateTimePipe, UiButtonComponent],
   templateUrl: './terms.component.html',
 })
-export class TermsComponent {
+export class TermsComponent implements OnInit {
   private readonly account = inject(AccountService);
   private readonly router = inject(Router);
   private readonly toast = inject(UiToastService);
@@ -36,6 +43,12 @@ export class TermsComponent {
   protected readonly document = signal<OfferDocument | null>(null);
   protected readonly forming = signal(false);
   protected readonly checking = signal(false);
+
+  /** A document formed before (a reload, another tab): show the same one — the file downloaded earlier still matches. */
+  ngOnInit() {
+    const { status } = this.data();
+    if (status.openDocument && status.canSign && !status.signed) void this.form();
+  }
 
   protected async form() {
     this.forming.set(true);

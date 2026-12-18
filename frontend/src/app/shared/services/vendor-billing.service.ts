@@ -8,6 +8,9 @@ import type {
   BankTxView,
   BillingSettingsView,
   InvoiceView,
+  ContractMailKind,
+  ServiceContractParty,
+  ServiceContractView,
   VendorContractRow,
   VendorContractsView,
   VendorEntityRow,
@@ -107,21 +110,50 @@ export class VendorBillingService {
     );
   }
 
-  /** The signed offers of the legal entities and their letters to the vendor. */
+  /** The signed documents of the legal entities and their letters to the vendor. */
   contracts() {
     return this.http.get<VendorContractsView>('api/billing/contracts');
   }
 
-  /** «Надіслати ще раз»: a new letter with the signed contract (an earlier one stays in the history). */
-  resendContract(signatureId: string) {
+  /** «Надіслати ще раз»: a new letter with the signed document (an earlier one stays in the history). */
+  resendContract(kind: ContractMailKind, id: string) {
     return firstValueFrom(
-      this.http.post<VendorContractRow>(`api/billing/contracts/${signatureId}/resend`, {}),
+      this.http.post<VendorContractRow>(`api/billing/contracts/${kind}/${id}/resend`, {}),
     );
   }
 
-  /** The .zip with the signed document and its signature (.p7s). */
-  contractUrl(signatureId: string) {
-    return `api/billing/contracts/${signatureId}/download`;
+  /** The bilateral service contracts (newest first). */
+  serviceContracts() {
+    return this.http.get<ServiceContractView[]>('api/billing/service-contracts');
+  }
+
+  /** «Додати договір», step 1: the final PDF with the legal entity, the number and the date. */
+  createServiceContract(form: FormData) {
+    return firstValueFrom(
+      this.http.post<ServiceContractView>('api/billing/service-contracts', form),
+    );
+  }
+
+  /** «Скасувати» a contract not signed by both yet — its number is free again. */
+  cancelServiceContract(id: string) {
+    return firstValueFrom(this.http.delete<void>(`api/billing/service-contracts/${id}`));
+  }
+
+  /** Steps 2 and 3: a party's .p7s, checked by the server against the stored PDF. */
+  addContractSignature(id: string, party: ServiceContractParty, file: File) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return firstValueFrom(
+      this.http.post<ServiceContractView>(
+        `api/billing/service-contracts/${id}/signatures/${party}`,
+        body,
+      ),
+    );
+  }
+
+  /** The .zip with the signed document and its signature(s) (.p7s). */
+  contractUrl(kind: ContractMailKind, id: string) {
+    return `api/billing/contracts/${kind}/${id}/download`;
   }
 
   invoiceUrl(id: string) {

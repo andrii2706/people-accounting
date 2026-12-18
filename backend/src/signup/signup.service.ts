@@ -10,11 +10,13 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThan, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
-import { P7S_MIME, TEXT_MIME } from '../common/constants/mime.constants.js';
+import { P7S_MIME, PDF_MIME, TEXT_MIME } from '../common/constants/mime.constants.js';
 import { sha256 } from '../common/utils/hash.utils.js';
 import { loadEnv } from '../config/env.js';
+import { documentText, renderPdf } from '../documents/utils/pdf-document.utils.js';
+import { keepSignature, putOnce, signedBytes } from '../documents/utils/signed-document.utils.js';
 import { KepVerifierService } from '../kep/kep-verifier.service.js';
 import { samePerson } from '../kep/utils/person-name.utils.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
@@ -29,6 +31,7 @@ import type {
   SignupStatement,
 } from '../shared/interfaces/signup.interface.js';
 import { StorageService } from '../storage/storage.service.js';
+import { ContractMailService } from '../subscriptions/contract-mail.service.js';
 import { UsersService } from '../users/users.service.js';
 import { SignupRequest } from './signup-request.entity.js';
 import {
@@ -38,6 +41,7 @@ import {
   SIGNUP_REJECTED,
   SIGNUP_REJECTED_MESSAGE,
   SIGNUP_STATEMENT_MINUTES,
+  SIGNUP_STATEMENT_REUSE_MIN_LEFT_MINUTES,
   statementFileName,
 } from './signup.constants.js';
 import type { SignupStatementDto } from './signup.dto.js';
@@ -77,6 +81,7 @@ export class SignupService {
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     private readonly uploads: UploadGuardService,
+    private readonly contractMail: ContractMailService,
   ) {}
 
   get enabled() {
@@ -98,33 +103,56 @@ export class SignupService {
     if (!this.enabled) throw new NotFoundException('Самостійну реєстрацію вимкнено');
   }
 
-  /** Step 1. A bot (the hidden field filled) gets a statement too, but it is never approved. */
+  /**
+   * Step 1. The statement is rendered as PDF once and stored: the head signs exactly these bytes and the check reads
+   * them back. Asked again for the same code and e-mail while the statement is valid — the same one (a reload of the
+   * page must not make the downloaded file stale). A bot (the hidden field filled) gets a statement too, but it is
+   * never approved and nothing is written to the (write-once) storage.
+   */
   async statement(dto: SignupStatementDto, ip: string): Promise<SignupStatement> {
     this.assertEnabled();
+    const edrpou = dto.edrpou;
+    const email = dto.email.trim().toLowerCase();
+    const bot = !!dto.website;
+    if (!bot) {
+      const open = await this.requests.findOne({
+        where: {
+          edrpou,
+          email,
+          status: 'PENDING',
+          // one about to expire is not handed out again: the head would not have time to sign it
+          expiresAt: MoreThan(new Date(Date.now() + SIGNUP_STATEMENT_REUSE_MIN_LEFT_MINUTES * 60_000)),
+        },
+        order: { createdAt: 'DESC' },
+      });
+      if (open?.documentKey) return this.statementView(open, await this.storage.get(open.documentKey));
+    }
     const createdAt = new Date();
-    const draft = this.requests.create({
-      edrpou: dto.edrpou,
-      email: dto.email.trim().toLowerCase(),
-      document: '',
-      documentSha256: '',
-      status: dto.website ? 'EXPIRED' : 'PENDING',
-      ip,
-      expiresAt: new Date(createdAt.getTime() + SIGNUP_STATEMENT_MINUTES * 60_000),
-    });
-    const saved = await this.requests.save(draft);
-    const document = buildStatement({
-      id: saved.id,
-      edrpou: saved.edrpou,
-      email: saved.email,
-      createdAt: saved.createdAt,
-    });
-    const bytes = Buffer.from(document, 'utf8');
-    await this.requests.update(saved.id, { document, documentSha256: sha256(bytes) });
+    const saved = await this.requests.save(
+      this.requests.create({
+        edrpou,
+        email,
+        document: '',
+        documentSha256: '',
+        status: bot ? 'EXPIRED' : 'PENDING',
+        ip,
+        expiresAt: new Date(createdAt.getTime() + SIGNUP_STATEMENT_MINUTES * 60_000),
+      }),
+    );
+    const doc = buildStatement({ id: saved.id, edrpou, email, createdAt: saved.createdAt });
+    const pdf = await renderPdf(doc, { id: saved.id, createdAt: saved.createdAt });
+    const documentKey = bot ? null : `signups/${saved.id}/statement.pdf`;
+    if (documentKey) await this.storage.put(documentKey, pdf, PDF_MIME);
+    await this.requests.update(saved.id, { document: documentText(doc), documentSha256: sha256(pdf), documentKey });
+    return this.statementView(saved, pdf);
+  }
+
+  private statementView(request: SignupRequest, bytes: Buffer): SignupStatement {
     return {
-      id: saved.id,
-      fileName: statementFileName(saved.edrpou),
+      id: request.id,
+      fileName: statementFileName(request.edrpou),
       content: bytes.toString('base64'),
-      expiresAt: saved.expiresAt,
+      expiresAt: request.expiresAt,
     };
   }
 
@@ -139,7 +167,7 @@ export class SignupService {
       await this.requests.update(id, { status: 'EXPIRED', completedAt: new Date() });
       throw new GoneException(`Заяву можна підписати протягом ${SIGNUP_STATEMENT_MINUTES} хв — сформуйте нову`);
     }
-    const document = Buffer.from(request.document, 'utf8');
+    const document = await signedBytes(request, this.storage);
 
     const signature = Buffer.from(signatureBase64, 'base64');
     await this.uploads.assertSafe(signature, 'statement.p7s', 'signature', {});
@@ -227,15 +255,21 @@ export class SignupService {
       await this.entities.delete(entity.id);
       throw err;
     }
-    await this.entities.update(entity.id, { headUserId: userId });
-    await this.requests.update(request.id, {
-      status: 'APPROVED',
-      ...this.signerFields(check, company),
-      signatureKey,
-      legalEntityId: entity.id,
-      userId,
-      completedAt: new Date(),
+    // APPROVED and the letter to the vendor in one transaction: an approved statement never stays without its letter
+    const letterId = await this.requests.manager.transaction(async (m) => {
+      await m.update(LegalEntity, entity.id, { headUserId: userId });
+      await m.update(SignupRequest, request.id, {
+        status: 'APPROVED',
+        ...this.signerFields(check, company),
+        signatureKey,
+        legalEntityId: entity.id,
+        userId,
+        completedAt: new Date(),
+      });
+      return this.contractMail.enqueue('SIGNUP', request.id, m);
     });
+    // never inline: a mail error must not fail the sign-up (the daily job retries)
+    void this.contractMail.deliverSoon(letterId);
     await this.audit.log('legal_entity', entity.id, 'REGISTER', {
       edrpou: [null, request.edrpou],
       email: [null, request.email],
@@ -247,12 +281,15 @@ export class SignupService {
     };
   }
 
-  /** The statement and its signature, unchanged — the proof of who created the legal entity. */
+  /**
+   * The statement and its signature, unchanged — the proof of who created the legal entity. The PDF is in the
+   * storage since step 1: only its .p7s is added. A legacy text row keeps both as text, as before.
+   */
   private async keepProof(request: SignupRequest, check: KepCheck) {
-    const base = `signups/${request.id}`;
-    await this.storage.put(`${base}/statement.txt`, Buffer.from(request.document, 'utf8'), TEXT_MIME);
-    await this.storage.put(`${base}/statement.txt.p7s`, check.der, P7S_MIME);
-    return `${base}/statement.txt.p7s`;
+    if (request.documentKey) return keepSignature(this.storage, request.documentKey, check.der);
+    const text = `signups/${request.id}/statement.txt`;
+    await putOnce(this.storage, text, Buffer.from(request.document, 'utf8'), TEXT_MIME);
+    return keepSignature(this.storage, text, check.der);
   }
 
   private signerFields(check: KepCheck | null, company: RegistryCompany | null) {
