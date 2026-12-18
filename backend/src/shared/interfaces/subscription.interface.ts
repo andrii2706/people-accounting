@@ -1,3 +1,4 @@
+import type { KepLevel } from './kep.interface.js';
 import type { IsoDate } from './common.interface.js';
 
 /** MONTHLY / YEARLY — a fixed price; ENTERPRISE — long-term cooperation on individual terms. */
@@ -204,6 +205,23 @@ export type ContractMailStatus = 'PENDING' | 'SENT' | 'FAILED';
 
 /** What a letter to the vendor carries: the offer acceptance, the sign-up statement or the service contract. */
 export type ContractMailKind = 'OFFER' | 'SIGNUP' | 'CONTRACT';
+
+/** A signed document as the letter to the vendor sees it — whatever its kind. */
+export interface ContractSource {
+  kind: ContractMailKind;
+  id: string;
+  legalEntityId: string;
+  /** OFFER: the version of the offer · SIGNUP: '' · CONTRACT: the number of the contract. */
+  label: string;
+  signedAt: Date;
+  signerName: string;
+  signerIssuer: string;
+  kepLevel: KepLevel | null;
+  /** The stored document (`.pdf`, or `.txt` for one signed before PDF). */
+  documentKey: string;
+  /** Its detached signatures: one; a service contract — the customer's and the vendor's. */
+  signatureKeys: string[];
+}
 
 /** /vendor → «Підписки й рахунки»: the signed offer of one legal entity and its letter to the vendor. */
 export interface VendorContractRow {

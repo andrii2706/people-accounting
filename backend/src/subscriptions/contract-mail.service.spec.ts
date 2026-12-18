@@ -9,6 +9,7 @@ import type { MailService } from '../notifications/mail.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
 import type { MailAttachment } from '../shared/interfaces/mail.interface.js';
 import type { StorageService } from '../storage/storage.service.js';
+import { SignupRequest } from '../signup/signup-request.entity.js';
 import { User } from '../users/user.entity.js';
 import { BillingSettings } from './billing-settings.entity.js';
 import { ContractMailOutbox } from './contract-mail-outbox.entity.js';
@@ -56,7 +57,31 @@ function signed(
 
 /** Queues the letter as the signing does (in a transaction). */
 async function queued(signature: OfferSignature) {
-  return w.db.transaction((m) => service.queue(m as never, signature));
+  return w.db.transaction((m) => service.enqueue('OFFER', signature.id, m as never));
+}
+
+const signups = () => w.db.getRepository<SignupRequest>(SignupRequest);
+
+/** An approved sign-up of legal entity le1 with its statement and signature in the storage. */
+function approvedSignup(id = 'b0000000-0000-4000-8000-000000000001', ext: '.pdf' | '.txt' = '.pdf') {
+  files.set(`signups/${id}/statement${ext}`, DOCUMENT);
+  files.set(`signups/${id}/statement${ext}.p7s`, P7S);
+  return signups().seed({
+    id,
+    edrpou: '12345678',
+    email: 'head@example.com',
+    document: 'ЗАЯВА',
+    documentSha256: 'x',
+    documentKey: ext === '.pdf' ? `signups/${id}/statement.pdf` : null,
+    status: 'APPROVED',
+    signerName: 'Вигаданий Директор Тестович',
+    signerDrfoMasked: '12******90',
+    signerIssuer: 'Тестовий КНЕДП',
+    kepLevel: 'BASIC',
+    signatureKey: `signups/${id}/statement${ext}.p7s`,
+    legalEntityId: 'le1',
+    completedAt: new Date('2026-12-15T12:05:00Z'),
+  } as never)[0];
 }
 
 beforeEach(() => {
@@ -73,6 +98,7 @@ beforeEach(() => {
   service = new ContractMailService(
     outbox() as never,
     signatures() as never,
+    signups() as never,
     w.db.getRepository(LegalEntity) as never,
     w.db.getRepository(User) as never,
     w.db.getRepository(BillingSettings) as never,
@@ -123,7 +149,7 @@ describe('ContractMailService: the attachments follow the stored document', () =
 
   it('«Завантажити договір» of a PDF offer: oferta-….zip with the .pdf and its .pdf.p7s', async () => {
     const s = signed(undefined, undefined, '.pdf');
-    const { buffer, filename } = await service.download(s.id, VENDOR as AuthUser);
+    const { buffer, filename } = await service.download('OFFER', s.id, VENDOR as AuthUser);
     expect(filename).toBe('oferta-12345678-2026-11.zip');
     const zip = await JSZip.loadAsync(buffer);
     expect((await zip.file('oferta-12345678-2026-11.pdf')!.async('nodebuffer')).equals(DOCUMENT)).toBe(true);
@@ -145,7 +171,7 @@ describe('ContractMailService', () => {
     expect(await service.deliver(id)).toBe('SENT');
     const [to, subject, text, attachments] = mail.send.mock.calls[0] as [string[], string, string, MailAttachment[]];
     expect(to).toEqual(['vendor@example.com']);
-    expect(subject).toBe('Підписано оферту: ТОВ «Вигадана компанія», ЄДРПОУ 12345678');
+    expect(subject).toBe('Акцепт оферти: ТОВ «Вигадана компанія», ЄДРПОУ 12345678');
     expect(text).toContain('Вигаданий Директор Тестович');
     expect(text).toContain('Тестовий КНЕДП');
     expect(text).toContain('Підпис дійсний');
@@ -204,7 +230,7 @@ describe('ContractMailService', () => {
     expect(outbox().rows[0].attempts).toBe(CONTRACT_MAIL_MAX_ATTEMPTS);
     const alerts = mail.send.mock.calls.filter(([to]) => (to as string[]).includes('security@example.com'));
     expect(alerts).toHaveLength(1);
-    expect(alerts[0][1]).toContain('не вдалося надіслати підписаний договір');
+    expect(alerts[0][1]).toContain('не вдалося надіслати підписаний документ');
     expect(outbox().rows[0].alertedAt).toBeInstanceOf(Date);
   });
 
@@ -280,7 +306,7 @@ describe('ContractMailService', () => {
   it('«Надіслати ще раз»: новий лист, попередній SENT лишається в історії, запис у журналі', async () => {
     const s = signed();
     await service.deliver((await queued(s))!);
-    const row = await service.resend(s.id, VENDOR as AuthUser);
+    const row = await service.resend('OFFER', s.id, VENDOR as AuthUser);
     expect(outbox().rows).toHaveLength(2);
     expect(outbox().rows.map((r) => r.status)).toEqual(['SENT', 'SENT']);
     expect(outbox().rows[1].requestedById).toBe(VENDOR.id);
@@ -298,21 +324,23 @@ describe('ContractMailService', () => {
     const s = signed();
     await queued(s);
     mail.configured = false;
-    await service.resend(s.id, VENDOR as AuthUser);
+    await service.resend('OFFER', s.id, VENDOR as AuthUser);
     expect(outbox().rows).toHaveLength(1);
   });
 
   it('непідписану оферту не надіслати й не завантажити', async () => {
     const s = signed();
     s.status = 'PENDING';
-    await expect(service.resend(s.id, VENDOR as AuthUser)).rejects.toThrow('ще не підписано');
-    await expect(service.download(s.id, VENDOR as AuthUser)).rejects.toThrow('ще не підписано');
-    await expect(service.download('a0000000-0000-4000-8000-00000000ffff', ADMIN)).rejects.toThrow('не знайдено');
+    await expect(service.resend('OFFER', s.id, VENDOR as AuthUser)).rejects.toThrow('ще не підписано');
+    await expect(service.download('OFFER', s.id, VENDOR as AuthUser)).rejects.toThrow('ще не підписано');
+    await expect(service.download('OFFER', 'a0000000-0000-4000-8000-00000000ffff', ADMIN)).rejects.toThrow(
+      'не знайдено',
+    );
   });
 
   it('«Завантажити договір»: zip з документом і підписом байт у байт, запис у журналі', async () => {
     const s = signed();
-    const { buffer, filename } = await service.download(s.id, VENDOR as AuthUser);
+    const { buffer, filename } = await service.download('OFFER', s.id, VENDOR as AuthUser);
     expect(filename).toBe('oferta-12345678-2026-11.zip');
     const zip = await JSZip.loadAsync(buffer);
     expect((await zip.file('oferta-12345678-2026-11.txt')!.async('nodebuffer')).equals(DOCUMENT)).toBe(true);
@@ -327,5 +355,91 @@ describe('ContractMailService', () => {
       // no method-level @Roles that would widen the class-level one
       expect(Reflect.getMetadata(ROLES, proto[m])).toBeUndefined();
     }
+  });
+});
+
+describe('ContractMailService: every kind of signed document', () => {
+  it('enqueue is idempotent per (kind, sourceId); the same id under another kind is another letter', async () => {
+    const s = signed();
+    approvedSignup(s.id);
+    expect(await queued(s)).toBeTruthy();
+    expect(await queued(s)).toBeNull();
+    expect(await service.enqueue('SIGNUP', s.id)).toBeTruthy();
+    expect(await service.enqueue('SIGNUP', s.id)).toBeNull();
+    expect(outbox().rows.map((r) => [r.kind, r.sourceId, r.legalEntityId])).toEqual([
+      ['OFFER', s.id, 'le1'],
+      ['SIGNUP', s.id, 'le1'],
+    ]);
+  });
+
+  it('SIGNUP attachments are the stored statement.pdf and .p7s byte for byte', async () => {
+    const r = approvedSignup();
+    const id = (await service.enqueue('SIGNUP', r.id))!;
+    expect(await service.deliver(id)).toBe('SENT');
+    const [, subject, , attachments] = mail.send.mock.calls[0] as [string[], string, string, MailAttachment[]];
+    expect(subject).toBe('Заява про реєстрацію: ТОВ «Вигадана компанія», ЄДРПОУ 12345678');
+    expect(attachments.map((a) => [a.filename, a.contentType])).toEqual([
+      ['zayava-reiestratsiia-12345678.pdf', 'application/pdf'],
+      ['zayava-reiestratsiia-12345678.pdf.p7s', 'application/pkcs7-signature'],
+    ]);
+    expect(attachments[0].content.equals(DOCUMENT)).toBe(true);
+    expect(attachments[1].content.equals(P7S)).toBe(true);
+  });
+
+  it('SIGNUP legacy .txt keeps its names and type', async () => {
+    const r = approvedSignup(undefined, '.txt');
+    await service.deliver((await service.enqueue('SIGNUP', r.id))!);
+    const [, , , attachments] = mail.send.mock.calls[0] as [string[], string, string, MailAttachment[]];
+    expect(attachments.map((a) => [a.filename, a.contentType])).toEqual([
+      ['zayava-reiestratsiia-12345678.txt', 'text/plain; charset=utf-8'],
+      ['zayava-reiestratsiia-12345678.txt.p7s', 'application/pkcs7-signature'],
+    ]);
+  });
+
+  it('the body: type, short name, code, signer, level, Kyiv time, document id — nothing else', async () => {
+    const r = approvedSignup();
+    await service.deliver((await service.enqueue('SIGNUP', r.id))!);
+    const [, , text] = mail.send.mock.calls[0] as [string[], string, string];
+    expect(text).toContain('заяву про реєстрацію');
+    expect(text).toContain('ТОВ «Вигадана компанія»');
+    expect(text).toContain('ЄДРПОУ: 12345678');
+    expect(text).toContain('Вигаданий Директор Тестович');
+    expect(text).toContain('Рівень підпису:');
+    expect(text).toContain('15.12.2026, 14:05 (за Києвом)');
+    expect(text).toContain(`Номер документа: ${r.id}`);
+    expect(text).not.toContain('12******90');
+    expect(text).not.toContain('head@example.com');
+    expect(text).not.toMatch(/коментар|опис:|чек-?ліст|checklist|РНОКПП|ДРФО/i);
+    expect(text).not.toContain('Відповідальна Тестова');
+  });
+
+  it('an unapproved sign-up is never queued nor resent', async () => {
+    const r = approvedSignup();
+    signups().rows[0].status = 'REJECTED';
+    await expect(service.enqueue('SIGNUP', r.id)).rejects.toThrow();
+    await expect(service.resend('SIGNUP', r.id, VENDOR as AuthUser)).rejects.toThrow('ще не підписано');
+    expect(outbox().rows).toHaveLength(0);
+  });
+
+  it('a mail failure on the last attempt: FAILED, short error; deliverSoon never throws', async () => {
+    const r = approvedSignup();
+    const id = (await service.enqueue('SIGNUP', r.id))!;
+    outbox().rows[0].attempts = CONTRACT_MAIL_MAX_ATTEMPTS - 1;
+    mail.send.mockImplementation(async (to: string[]) => {
+      if (to.includes('security@example.com')) return true;
+      throw Object.assign(new Error('down'), { code: 'ECONNECTION' });
+    });
+    await expect(service.deliverSoon(id)).resolves.toBeUndefined();
+    expect(outbox().rows[0]).toMatchObject({ status: 'FAILED', lastError: 'Error · ECONNECTION' });
+  });
+
+  it('«Надіслати ще раз» and «Завантажити» of a sign-up statement', async () => {
+    const r = approvedSignup();
+    await service.resend('SIGNUP', r.id, VENDOR as AuthUser);
+    expect(outbox().rows[0]).toMatchObject({ kind: 'SIGNUP', sourceId: r.id, requestedById: VENDOR.id });
+    const { buffer, filename } = await service.download('SIGNUP', r.id, VENDOR as AuthUser);
+    expect(filename).toBe('zayava-reiestratsiia-12345678.zip');
+    const zip = await JSZip.loadAsync(buffer);
+    expect((await zip.file('zayava-reiestratsiia-12345678.pdf.p7s')!.async('nodebuffer')).equals(P7S)).toBe(true);
   });
 });

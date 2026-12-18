@@ -536,10 +536,11 @@ async function happyPath(ctx: Context, opts: HappyPathOptions): Promise<SignedUp
     );
     check(signed?.signedAt, 'підпис оферти не записано');
     const letter = contractLetter({
+      kind: 'OFFER',
       legalEntityId: entity.id,
       entityName: entity.shortName || entity.fullName,
       edrpou: opts.edrpou,
-      termsVersion: signed.termsVersion,
+      label: signed.termsVersion,
       signedAt: signed.signedAt,
       signerName: signed.signerName,
       signerIssuer: signed.signerIssuer,

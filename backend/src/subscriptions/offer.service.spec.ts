@@ -12,6 +12,7 @@ import { OfferService } from './offer.service.js';
 import type { SubscriptionsService } from './subscriptions.service.js';
 import { TERMS_VERSION } from './terms.constants.js';
 import type { MailService } from '../notifications/mail.service.js';
+import { SignupRequest } from '../signup/signup-request.entity.js';
 import { User } from '../users/user.entity.js';
 import { BillingSettings } from './billing-settings.entity.js';
 import { ContractMailOutbox } from './contract-mail-outbox.entity.js';
@@ -56,6 +57,7 @@ beforeEach(() => {
   contractMail = new ContractMailService(
     w.db.getRepository(ContractMailOutbox) as never,
     rows() as never,
+    w.db.getRepository(SignupRequest) as never,
     w.db.getRepository(LegalEntity) as never,
     w.db.getRepository(User) as never,
     w.db.getRepository(BillingSettings) as never,

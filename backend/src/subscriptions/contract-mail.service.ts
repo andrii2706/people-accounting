@@ -8,8 +8,11 @@ import { documentFileType } from '../documents/utils/signed-document.utils.js';
 import { LegalEntity } from '../legal-entities/legal-entity.entity.js';
 import { MailService } from '../notifications/mail.service.js';
 import type { AuthUser } from '../shared/interfaces/auth.interface.js';
+import { SignupRequest } from '../signup/signup-request.entity.js';
 import type {
+  ContractMailKind,
   ContractMailStatus,
+  ContractSource,
   VendorContractMail,
   VendorContractRow,
   VendorContractsView,
@@ -19,7 +22,12 @@ import { User } from '../users/user.entity.js';
 import { BillingSettings } from './billing-settings.entity.js';
 import { ContractMailOutbox } from './contract-mail-outbox.entity.js';
 import { OfferSignature } from './offer-signature.entity.js';
-import { BILLING_SETTINGS_ID, CONTRACT_MAIL_BATCH, CONTRACT_MAIL_MAX_ATTEMPTS } from './subscriptions.constants.js';
+import {
+  BILLING_SETTINGS_ID,
+  CONTRACT_MAIL_AUDIT_ENTITY,
+  CONTRACT_MAIL_BATCH,
+  CONTRACT_MAIL_MAX_ATTEMPTS,
+} from './subscriptions.constants.js';
 import {
   contractAttachments,
   contractFileNames,
@@ -27,6 +35,18 @@ import {
   parseEmailList,
   shortMailError,
 } from './utils/contract-mail.utils.js';
+
+/** The columns of a sign-up this service reads: never the statement text, the e-mail or the IP. */
+const SIGNUP_COLUMNS = {
+  id: true,
+  status: true,
+  legalEntityId: true,
+  signerName: true,
+  signerIssuer: true,
+  kepLevel: true,
+  signatureKey: true,
+  completedAt: true,
+} as const;
 
 /** The columns of a signature this service reads: never the document text from the database. */
 const SIGNATURE_COLUMNS = {
@@ -42,8 +62,8 @@ const SIGNATURE_COLUMNS = {
 } as const;
 
 /**
- * Every offer signed with KEP goes to the vendor by e-mail: the document and its signature, byte for byte from the
- * storage. Through an outbox: the signing only queues the letter (in its own transaction), sending is tried right
+ * Every document signed with KEP goes to the vendor by e-mail — the sign-up statement, the offer acceptance, the
+ * service contract: the document and its signature(s), byte for byte from the storage. Through an outbox: the signing only queues the letter (in its own transaction), sending is tried right
  * after it and by the daily job, and a row is SENT only when the SMTP server accepted the letter.
  * Logs carry ids and statuses only — never the document, names or addresses.
  */
@@ -55,6 +75,7 @@ export class ContractMailService {
   constructor(
     @InjectRepository(ContractMailOutbox) private readonly outbox: Repository<ContractMailOutbox>,
     @InjectRepository(OfferSignature) private readonly signatures: Repository<OfferSignature>,
+    @InjectRepository(SignupRequest) private readonly signups: Repository<SignupRequest>,
     @InjectRepository(LegalEntity) private readonly entities: Repository<LegalEntity>,
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(BillingSettings) private readonly settingsRepo: Repository<BillingSettings>,
@@ -63,12 +84,18 @@ export class ContractMailService {
     private readonly audit: AuditService,
   ) {}
 
-  /** Queues the letter of a just signed offer — inside the transaction that marks it SIGNED; once per signature. */
-  async queue(manager: EntityManager, signature: Pick<OfferSignature, 'id' | 'legalEntityId'>): Promise<string | null> {
-    const repo = manager.getRepository(ContractMailOutbox);
-    if (await repo.existsBy({ kind: 'OFFER', sourceId: signature.id, requestedById: IsNull() })) return null;
+  /**
+   * Queues the letter of a just signed document — inside the transaction that marks it signed (`manager`); once per
+   * document. Returns the row to try after the commit, or null when it is queued already.
+   */
+  async enqueue(kind: ContractMailKind, sourceId: string, manager?: EntityManager): Promise<string | null> {
+    const m = manager ?? this.outbox.manager;
+    const source = await this.source(kind, sourceId, m);
+    if (!source) throw Object.assign(new Error(`${kind} ${sourceId} is not signed`), { name: 'NotSigned' });
+    const repo = m.getRepository(ContractMailOutbox);
+    if (await repo.existsBy({ kind, sourceId, requestedById: IsNull() })) return null;
     const row = await repo.save(
-      repo.create({ kind: 'OFFER', sourceId: signature.id, legalEntityId: signature.legalEntityId, status: 'PENDING' }),
+      repo.create({ kind, sourceId, legalEntityId: source.legalEntityId, status: 'PENDING' }),
     );
     return row.id;
   }
@@ -154,15 +181,15 @@ export class ContractMailService {
   }
 
   /**
-   * «Надіслати ще раз»: a new letter of a signed offer (an earlier SENT stays in the history). A letter that still
-   * waits is tried now instead of adding a second one. Audited.
+   * «Надіслати ще раз»: a new letter of a signed document (an earlier SENT stays in the history). A letter that
+   * still waits is tried now instead of adding a second one. Audited.
    */
-  async resend(signatureId: string, by: AuthUser): Promise<VendorContractRow> {
-    const signature = await this.signed(signatureId);
+  async resend(kind: ContractMailKind, sourceId: string, by: AuthUser): Promise<VendorContractRow> {
+    const source = await this.signedSource(kind, sourceId);
     const waiting = await this.outbox.findOne({
       where: {
-        kind: 'OFFER',
-        sourceId: signatureId,
+        kind,
+        sourceId,
         status: 'PENDING',
         attempts: LessThan(CONTRACT_MAIL_MAX_ATTEMPTS),
       },
@@ -173,32 +200,35 @@ export class ContractMailService {
       (
         await this.outbox.save(
           this.outbox.create({
-            kind: 'OFFER',
-            sourceId: signatureId,
-            legalEntityId: signature.legalEntityId,
+            kind,
+            sourceId,
+            legalEntityId: source.legalEntityId,
             status: 'PENDING',
             requestedById: by.id,
           }),
         )
       ).id;
-    await this.audit.log('offer-signature', signatureId, 'SEND', { contractMail: [null, 'RESEND'] }, by);
+    await this.audit.log(CONTRACT_MAIL_AUDIT_ENTITY[kind], sourceId, 'SEND', { contractMail: [null, 'RESEND'] }, by);
     await this.deliverSoon(id);
     const view = await this.view();
-    return view.rows.find((r) => r.legalEntityId === signature.legalEntityId)!;
+    return view.rows.find((r) => r.legalEntityId === source.legalEntityId)!;
   }
 
-  /** «Завантажити договір»: a .zip with the signed document and its signature, as stored. Audited. */
-  async download(signatureId: string, by: AuthUser): Promise<{ buffer: Buffer; filename: string }> {
-    const signature = await this.signed(signatureId);
-    const entity = await this.entities.findOneBy({ id: signature.legalEntityId });
-    const { ext } = documentFileType(signature.signatureKey ?? '');
-    const names = contractFileNames(entity?.edrpou ?? '', signature.termsVersion, ext);
-    const [document, p7s] = await this.files(signature);
+  /** «Завантажити»: a .zip with the signed document and its signature(s), as stored. Audited. */
+  async download(
+    kind: ContractMailKind,
+    sourceId: string,
+    by: AuthUser,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const source = await this.signedSource(kind, sourceId);
+    const entity = await this.entities.findOneBy({ id: source.legalEntityId });
+    const names = this.names(source, entity?.edrpou ?? '');
+    const [document, ...signatures] = await this.files(source);
     const zip = new JSZip();
     zip.file(names.document, document);
-    zip.file(names.signature, p7s);
+    signatures.forEach((signature, i) => zip.file(names.signatures[i], signature));
     const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
-    await this.audit.log('offer-signature', signatureId, 'EXPORT', {}, by);
+    await this.audit.log(CONTRACT_MAIL_AUDIT_ENTITY[kind], sourceId, 'EXPORT', {}, by);
     return { buffer, filename: `${names.base}.zip` };
   }
 
@@ -260,45 +290,98 @@ export class ContractMailService {
   }
 
   private async letter(row: ContractMailOutbox) {
-    const signature = await this.signatures.findOne({ where: { id: row.sourceId }, select: SIGNATURE_COLUMNS });
-    if (!signature || signature.status !== 'SIGNED' || !signature.signedAt) {
-      throw Object.assign(new Error('signature not signed'), { name: 'NotSigned' });
-    }
-    const entity = await this.entities.findOneBy({ id: signature.legalEntityId });
+    const source = await this.source(row.kind, row.sourceId);
+    if (!source) throw Object.assign(new Error('document not signed'), { name: 'NotSigned' });
+    const entity = await this.entities.findOneBy({ id: source.legalEntityId });
     if (!entity) throw Object.assign(new Error('legal entity not found'), { name: 'NoLegalEntity' });
-    const [document, p7s] = await this.files(signature);
-    const type = documentFileType(signature.signatureKey ?? '');
-    const names = contractFileNames(entity.edrpou, signature.termsVersion, type.ext);
+    const [document, ...signatures] = await this.files(source);
+    const type = documentFileType(source.documentKey);
     return {
       ...contractLetter({
+        kind: source.kind,
         legalEntityId: entity.id,
         entityName: entity.shortName || entity.fullName,
         edrpou: entity.edrpou,
-        termsVersion: signature.termsVersion,
-        signedAt: signature.signedAt,
-        signerName: signature.signerName,
-        signerIssuer: signature.signerIssuer,
-        kepLevel: signature.kepLevel,
+        label: source.label,
+        signedAt: source.signedAt,
+        signerName: source.signerName,
+        signerIssuer: source.signerIssuer,
+        kepLevel: source.kepLevel,
         appUrl: this.env.appUrl,
-        documentId: signature.id,
+        documentId: source.id,
         ext: type.ext,
       }),
-      files: contractAttachments(names, document, p7s, type.mime),
+      files: contractAttachments(this.names(source, entity.edrpou), document, signatures, type.mime),
     };
   }
 
-  /** The stored document and its signature (`offers/<entity>/<id>.pdf` and `.pdf.p7s`; `.txt` before), byte for byte. */
-  private async files(signature: Pick<OfferSignature, 'signatureKey'>): Promise<[Buffer, Buffer]> {
-    const key = signature.signatureKey ?? '';
-    if (!key.endsWith('.p7s')) throw Object.assign(new Error('no signature key'), { name: 'NoSignatureFile' });
-    return Promise.all([this.storage.get(key.slice(0, -'.p7s'.length)), this.storage.get(key)]);
+  private names(source: ContractSource, edrpou: string) {
+    return contractFileNames(source.kind, {
+      edrpou,
+      label: source.label,
+      ext: documentFileType(source.documentKey).ext,
+    });
   }
 
-  private async signed(signatureId: string): Promise<OfferSignature> {
-    const signature = await this.signatures.findOne({ where: { id: signatureId }, select: SIGNATURE_COLUMNS });
-    if (!signature) throw new NotFoundException('Підписаний договір не знайдено');
-    if (signature.status !== 'SIGNED') throw new BadRequestException('Оферту ще не підписано');
-    return signature;
+  /** The stored document and its signature(s), byte for byte — never rebuilt from the database. */
+  private files(source: ContractSource): Promise<Buffer[]> {
+    if (!source.documentKey || !source.signatureKeys.length || source.signatureKeys.some((k) => !k.endsWith('.p7s'))) {
+      throw Object.assign(new Error('no signature key'), { name: 'NoSignatureFile' });
+    }
+    return Promise.all([source.documentKey, ...source.signatureKeys].map((key) => this.storage.get(key)));
+  }
+
+  /** A signed document of any kind; null — none, or not signed (yet). Reads no document text from the database. */
+  private async source(kind: ContractMailKind, id: string, manager?: EntityManager): Promise<ContractSource | null> {
+    const m = manager ?? this.outbox.manager;
+    if (kind === 'OFFER') {
+      const s = await m.getRepository(OfferSignature).findOne({ where: { id }, select: SIGNATURE_COLUMNS });
+      if (!s || s.status !== 'SIGNED' || !s.signedAt || !s.signatureKey) return null;
+      return {
+        kind,
+        id,
+        legalEntityId: s.legalEntityId,
+        label: s.termsVersion,
+        signedAt: s.signedAt,
+        signerName: s.signerName,
+        signerIssuer: s.signerIssuer,
+        kepLevel: s.kepLevel,
+        documentKey: s.signatureKey.replace(/\.p7s$/, ''),
+        signatureKeys: [s.signatureKey],
+      };
+    }
+    if (kind === 'SIGNUP') {
+      const r = await m.getRepository(SignupRequest).findOne({ where: { id }, select: SIGNUP_COLUMNS });
+      if (!r || r.status !== 'APPROVED' || !r.legalEntityId || !r.signatureKey || !r.completedAt) return null;
+      return {
+        kind,
+        id,
+        legalEntityId: r.legalEntityId,
+        label: '',
+        signedAt: r.completedAt,
+        signerName: r.signerName,
+        signerIssuer: r.signerIssuer,
+        kepLevel: r.kepLevel,
+        documentKey: r.signatureKey.replace(/\.p7s$/, ''),
+        signatureKeys: [r.signatureKey],
+      };
+    }
+    // CONTRACT — the bilateral service contract (its own task)
+    return null;
+  }
+
+  /** For the vendor's actions: a signed document, or 404 / 400 with the reason. */
+  private async signedSource(kind: ContractMailKind, id: string): Promise<ContractSource> {
+    const source = await this.source(kind, id);
+    if (source) return source;
+    const exists =
+      kind === 'OFFER'
+        ? await this.signatures.existsBy({ id })
+        : kind === 'SIGNUP'
+          ? await this.signups.existsBy({ id })
+          : false;
+    if (!exists) throw new NotFoundException('Підписаний документ не знайдено');
+    throw new BadRequestException('Документ ще не підписано');
   }
 
   /** The letter gave up: once to SECURITY_ALERT_EMAILS (true — sent and marked). Never throws. */
@@ -315,8 +398,8 @@ export class ContractMailService {
       const name = entity ? `${entity.shortName || entity.fullName}, ЄДРПОУ ${entity.edrpou}` : row.legalEntityId;
       const ok = await this.mail.send(
         to,
-        `Увага: не вдалося надіслати підписаний договір (${name})`,
-        `Лист постачальнику з підписаною офертою не надіслано після ${row.attempts} спроб.\n\n` +
+        `Увага: не вдалося надіслати підписаний документ (${name})`,
+        `Лист постачальнику з підписаним документом не надіслано після ${row.attempts} спроб.\n\n` +
           `Юрособа: ${name}\nОстання помилка: ${row.lastError || 'невідома'}\n\n` +
           'Перевірте налаштування пошти (SMTP_URL / MAIL_FROM) і натисніть «Надіслати ще раз»:\n' +
           `${this.env.appUrl}/vendor/subscriptions?entity=${row.legalEntityId}`,

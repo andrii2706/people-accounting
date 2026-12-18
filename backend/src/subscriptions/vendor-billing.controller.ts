@@ -94,7 +94,7 @@ export class VendorBillingController {
     @Param('signatureId', ParseUUIDPipe) signatureId: string,
     @CurrentUser() user: AuthUser,
   ): Promise<StreamableFile> {
-    const { buffer, filename } = await this.contractMail.download(signatureId, user);
+    const { buffer, filename } = await this.contractMail.download('OFFER', signatureId, user);
     return attachmentFile(buffer, filename, ZIP_MIME);
   }
 
@@ -105,7 +105,7 @@ export class VendorBillingController {
     @Param('signatureId', ParseUUIDPipe) signatureId: string,
     @CurrentUser() user: AuthUser,
   ): Promise<VendorContractRow> {
-    return this.contractMail.resend(signatureId, user);
+    return this.contractMail.resend('OFFER', signatureId, user);
   }
 
   @Post('invoices/:id/send')

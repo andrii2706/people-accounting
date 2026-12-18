@@ -2,20 +2,28 @@ import { P7S_MIME } from '../../common/constants/mime.constants.js';
 import { PATTERN } from '../../military/employee-rules.js';
 import type { KepLevel } from '../../shared/interfaces/kep.interface.js';
 import type { MailAttachment } from '../../shared/interfaces/mail.interface.js';
-import { CONTRACT_MAIL_MAX_ADDRESSES, KEP_LEVEL_LABELS } from '../subscriptions.constants.js';
+import type { ContractMailKind } from '../../shared/interfaces/subscription.interface.js';
+import {
+  CONTRACT_MAIL_MAX_ADDRESSES,
+  CONTRACT_MAIL_SUBJECTS,
+  CONTRACT_MAIL_TITLES,
+  KEP_LEVEL_LABELS,
+} from '../subscriptions.constants.js';
 
-/** What the letter about a signed offer says — no РНОКПП (not even masked), no employee data. */
+/** What the letter about a signed document says — no РНОКПП (not even masked), no employee data. */
 export interface ContractLetterInput {
+  kind: ContractMailKind;
   legalEntityId: string;
   entityName: string;
   edrpou: string;
-  termsVersion: string;
+  /** OFFER: the version · SIGNUP: '' · CONTRACT: the contract number. */
+  label: string;
   signedAt: Date;
   signerName: string;
   signerIssuer: string;
   kepLevel: KepLevel | null;
   appUrl: string;
-  /** The id of the signed document (the offer signature). */
+  /** The id of the signed document (the offer signature, the sign-up request, the service contract). */
   documentId: string;
   /** The stored document's extension: `.pdf`, or `.txt` for one signed before PDF. */
   ext: '.pdf' | '.txt';
@@ -55,47 +63,63 @@ export function validContractsEmails(value: string): boolean {
 }
 
 /**
- * The file names of the signed document and its signature: `oferta-<ЄДРПОУ>-<version><ext>(.p7s)` — the extension
- * of the stored document (`.pdf`; `.txt` for one signed before PDF).
+ * The file names of a signed document and its signature(s), one scheme per kind, ASCII-safe; the extension is the
+ * stored document's (`.pdf`; `.txt` for one signed before PDF):
+ * SIGNUP `zayava-reiestratsiia-<ЄДРПОУ>`, OFFER `oferta-<ЄДРПОУ>-<version>`, CONTRACT `dohovir-<number>-<ЄДРПОУ>`
+ * with the customer's (`-zamovnyk.p7s`) and the vendor's (`-vykonavets.p7s`) signatures.
  */
-export function contractFileNames(edrpou: string, termsVersion: string, ext: '.pdf' | '.txt') {
-  const base = `oferta-${edrpou}-${termsVersion}`.replace(/[\\/:*?"<>|\s]/g, '-');
-  return { base, document: `${base}${ext}`, signature: `${base}${ext}.p7s` };
+export function contractFileNames(
+  kind: ContractMailKind,
+  input: { edrpou: string; label: string; ext: '.pdf' | '.txt' },
+): { base: string; document: string; signatures: string[] } {
+  const raw =
+    kind === 'SIGNUP'
+      ? `zayava-reiestratsiia-${input.edrpou}`
+      : kind === 'OFFER'
+        ? `oferta-${input.edrpou}-${input.label}`
+        : `dohovir-${input.label}-${input.edrpou}`;
+  const base = raw.replace(/[^A-Za-z0-9._-]/g, '-');
+  const document = `${base}${input.ext}`;
+  const signatures = kind === 'CONTRACT' ? [`${base}-zamovnyk.p7s`, `${base}-vykonavets.p7s`] : [`${document}.p7s`];
+  return { base, document, signatures };
 }
 
-/** The attachments, byte for byte as stored: the document and its detached KEP signature. */
+/** The attachments, byte for byte as stored: the document and its detached KEP signature(s). */
 export function contractAttachments(
   names: ReturnType<typeof contractFileNames>,
   document: Buffer,
-  signature: Buffer,
+  signatures: Buffer[],
   mime: string,
 ): MailAttachment[] {
   return [
     { filename: names.document, content: document, contentType: mime },
-    { filename: names.signature, content: signature, contentType: P7S_MIME },
+    ...signatures.map((content, i) => ({ filename: names.signatures[i], content, contentType: P7S_MIME })),
   ];
 }
 
 export function contractLetter(input: ContractLetterInput): { subject: string; text: string } {
   const level = input.kepLevel ? KEP_LEVEL_LABELS[input.kepLevel] : 'не вказано';
+  const many = input.kind === 'CONTRACT';
   return {
-    subject: `Підписано оферту: ${input.entityName}, ЄДРПОУ ${input.edrpou}`,
+    subject: CONTRACT_MAIL_SUBJECTS[input.kind](input.entityName, input.edrpou, input.label),
     text: [
-      'Клієнт підписав Договір публічної оферти кваліфікованим електронним підписом керівника.',
+      CONTRACT_MAIL_TITLES[input.kind],
       '',
       `Юридична особа: ${input.entityName}`,
       `ЄДРПОУ: ${input.edrpou}`,
-      `Редакція оферти: ${input.termsVersion}`,
+      ...(input.kind === 'OFFER' ? [`Редакція оферти: ${input.label}`] : []),
+      ...(input.kind === 'CONTRACT' ? [`Договір № ${input.label}`] : []),
       `Підписано: ${kyivDateTime(input.signedAt)}`,
       `Номер документа: ${input.documentId}`,
       '',
-      `Підписувач (за сертифікатом): ${input.signerName}`,
+      `${many ? 'Підписувачі (за сертифікатами)' : 'Підписувач (за сертифікатом)'}: ${input.signerName}`,
       `Надавач (КНЕДП): ${input.signerIssuer || 'не вказано'}`,
       `Рівень підпису: ${level}`,
       'Результат перевірки: Підпис дійсний',
       '',
-      `У вкладенні — підписаний документ (${input.ext}) і підпис до нього (.p7s). Підпис можна перевірити ще раз на`,
-      'https://czo.gov.ua/verify — завантажте обидва файли.',
+      `У вкладенні — підписаний документ (${input.ext}) і ${many ? 'підписи сторін' : 'підпис до нього'} (.p7s). ` +
+        'Підпис можна перевірити ще раз на',
+      'https://czo.gov.ua/verify — завантажте документ і файл підпису.',
       '',
       `Юрособа в кабінеті постачальника: ${input.appUrl}/vendor/subscriptions?entity=${input.legalEntityId}`,
     ].join('\n'),

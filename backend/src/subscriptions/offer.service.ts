@@ -170,7 +170,7 @@ export class OfferService {
         user,
         m,
       );
-      return this.contractMail.queue(m, row);
+      return this.contractMail.enqueue('OFFER', row.id, m);
     });
     this.gate.forget(entity.id);
     // never inline: a mail error must not fail the signing (the daily job retries)
